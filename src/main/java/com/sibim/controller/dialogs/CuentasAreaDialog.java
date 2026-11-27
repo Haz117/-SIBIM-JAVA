@@ -294,7 +294,12 @@ public final class CuentasAreaDialog {
             estado = new Label("Nunca ha entrado");
             estado.getStyleClass().addAll("cuentas-estado", "cuentas-estado-nunca");
         }
-        fijo(estado, 170);
+        // The column keeps its 170 px; the pill its own width (27-nov-2026: «Sin cuenta» was a pill
+        // 170 px wide with its words at one end).
+        estado.setMaxWidth(Region.USE_PREF_SIZE);
+        StackPane estadoCaja = new StackPane(estado);
+        StackPane.setAlignment(estado, Pos.CENTER_LEFT);
+        fijo(estadoCaja, 170);
 
         Node accion;
         if (p.tieneCuenta() && editable) {
@@ -311,7 +316,7 @@ public final class CuentasAreaDialog {
         StackPane.setAlignment(accion, Pos.CENTER_RIGHT);
         fijo(accionCaja, 160);
 
-        HBox h = new HBox(14, caja, textos, permisos, estado, accionCaja);
+        HBox h = new HBox(14, caja, textos, permisos, estadoCaja, accionCaja);
         h.setAlignment(Pos.CENTER_LEFT);
         h.getStyleClass().add("cuentas-renglon");
         if (marcadas.contains(p.area())) h.getStyleClass().add("cuentas-renglon-marcado");
