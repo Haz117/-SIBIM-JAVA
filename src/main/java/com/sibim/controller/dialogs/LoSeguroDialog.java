@@ -163,6 +163,7 @@ public final class LoSeguroDialog {
         for (Producto b : p.arreglo() == LoSeguro.Arreglo.FACTURA ? List.<Producto>of() : p.bienes()) {
             String que = switch (p.arreglo()) {
                 case FACTURA -> "";
+                case ESCRITA -> "«" + b.getNumeroFactura() + "» → «" + CalidadDatosService.escribirFactura(b.getNumeroFactura()) + "»";
                 case FOLIO -> "«" + Objects.requireNonNullElse(b.getNumeroFactura(), "").trim() + "» a «Folio fiscal»";
                 case TIPO -> "MUEBLE";
                 case RESIDUAL -> FormatUtils.formatCurrency(b.getPrecioCompra()) + " → "

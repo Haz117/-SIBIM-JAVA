@@ -457,10 +457,7 @@ public final class MovimientoDialogFactory {
 
         // Hide the standard DialogPane ButtonBar — the action buttons live
         // inside the content so they're always visible even when the form is tall.
-        dialog.setOnShowing(ev -> {
-            Node bar = dialog.getDialogPane().lookup(".button-bar");
-            if (bar != null) { bar.setVisible(false); bar.setManaged(false); }
-        });
+        dialog.setOnShowing(ev -> DialogUtil.sinBarraDeBotones(dialog.getDialogPane()));
         // The window was measured with that bar still counted, which left an empty
         // band under our own buttons; re-fit it to the real content once shown.
         dialog.setOnShown(ev -> dialog.getDialogPane().getScene().getWindow().sizeToScene());

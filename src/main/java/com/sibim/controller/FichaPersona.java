@@ -1,9 +1,11 @@
 package com.sibim.controller;
 
 import com.sibim.controller.dialogs.NuevoResguardoDialog;
+import com.sibim.controller.dialogs.OtraPersonaDialog;
 import com.sibim.controller.dialogs.ResguardantePdfDialog;
 import com.sibim.model.Producto;
 import com.sibim.model.Resguardo;
+import com.sibim.service.CalidadDatosService;
 import com.sibim.service.ProductoService;
 import com.sibim.service.ResguardoService;
 import com.sibim.session.NavigationContext;
@@ -52,13 +54,17 @@ public final class FichaPersona {
                         generarUno(resguardo, scene);
                 }),
             persona -> verSusBienes(persona.nombre()),
-            !com.sibim.session.SessionManager.isAdmin() ? null : persona -> corregirNombre(persona, bienes, scene));
+            !com.sibim.session.SessionManager.isAdmin() ? null : persona -> corregirNombre(persona, personas, bienes, resguardos, persona.nombre(), scene),
+            !com.sibim.session.SessionManager.isAdmin() ? null : persona -> PasarBienes.deUnaPersona(persona, null, bienes, resguardos, scene));
     }
 
     /** Patrimonio fixes how the name is written ("GÓNZALEZ"), everywhere at once, and
-     *  the ficha opens again on the new name; Deshacer puts it back. */
-    private static void corregirNombre(ResguardoService.Resguardante persona, List<Producto> bienes, Scene scene) {
-        javafx.scene.control.TextInputDialog d = new javafx.scene.control.TextInputDialog(persona.nombre());
+     *  the ficha opens again on the new name; Deshacer puts it back. A name that is somebody
+     *  else's is asked about first: it was used to change who holds the bienes (27-nov-2026).
+     *  @param escrito what the box starts with */
+    private static void corregirNombre(ResguardoService.Resguardante persona, List<ResguardoService.Resguardante> personas,
+                                       List<Producto> bienes, List<Resguardo> resguardos, String escrito, Scene scene) {
+        javafx.scene.control.TextInputDialog d = new javafx.scene.control.TextInputDialog(escrito);
         DialogUtil.applyOwner(d);
         d.setTitle("Corregir nombre");
         d.setHeaderText("Se corrige en sus bienes, en sus resguardos vigentes y donde sea titular de área. "
@@ -73,7 +79,20 @@ public final class FichaPersona {
             return t.isEmpty() || t.equals(persona.nombre());
         }, d.getEditor().textProperty()));
         d.showAndWait().map(String::trim).filter(t -> !t.isEmpty() && !t.equals(persona.nombre())).ifPresent(nuevo -> {
-            com.sibim.service.CalidadDatosService calidad = new com.sibim.service.CalidadDatosService();
+            List<String> conocidos = personas.stream().map(ResguardoService.Resguardante::nombre).toList();
+            CalidadDatosService.DeQuien deQuien = CalidadDatosService.deQuienEs(persona.nombre(), nuevo, conocidos);
+            if (deQuien != CalidadDatosService.DeQuien.LA_MISMA) {
+                String clave = ResguardoService.clavePersona(nuevo);
+                ResguardoService.Resguardante esa = deQuien != CalidadDatosService.DeQuien.OTRA_QUE_YA_ESTA ? null
+                    : personas.stream().filter(p -> ResguardoService.clavePersona(p.nombre()).equals(clave)).findFirst().orElse(null);
+                switch (OtraPersonaDialog.preguntar(persona, nuevo, esa)) {
+                    case PASAR -> { PasarBienes.deUnaPersona(persona, esa != null ? esa.nombre() : nuevo, bienes, resguardos, scene); return; }
+                    case REGRESAR -> { corregirNombre(persona, personas, bienes, resguardos, nuevo, scene); return; }
+                    case CERRAR -> { return; }
+                    case ES_LA_MISMA -> { }
+                }
+            }
+            CalidadDatosService calidad = new CalidadDatosService();
             List<Producto> activos = bienes.stream().filter(p -> p.getFechaBaja() == null).toList();
             DialogUtil.runAsyncWithProgress(scene, "Corrigiendo el nombre…",
                 () -> calidad.corregirNombre(persona, nuevo, activos),
@@ -98,7 +117,7 @@ public final class FichaPersona {
             e -> NotificacionUtil.error(scene, "No se pudo generar el PDF: " + com.sibim.util.MensajeError.de(e)));
     }
 
-    private static void generarUno(Resguardo r, Scene scene) {
+    static void generarUno(Resguardo r, Scene scene) {
         DialogUtil.runAsyncWithProgress(scene, "Generando reporte…",
             () -> new ResguardoService().exportarPdf(r),
             file -> DialogUtil.showExportResultDialog(scene, file),

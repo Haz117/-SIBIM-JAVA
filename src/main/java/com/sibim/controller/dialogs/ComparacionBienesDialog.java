@@ -40,7 +40,7 @@ public final class ComparacionBienesDialog {
 
         HBox header = DialogUtil.gradientHeader(
             "mdi2c-compare", "Comparación de Bienes",
-            a.getNombre() + "  vs  " + b.getNombre(),
+            titulo(a) + "  y  " + titulo(b),
             AppColors.PRIMARY, AppColors.INDIGO);
 
         List<String[]> rows = buildRows(a, b);
@@ -50,7 +50,9 @@ public final class ComparacionBienesDialog {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<String[], String> colCampo = new TableColumn<>("Campo");
-        colCampo.setPrefWidth(160);
+        colCampo.setPrefWidth(176);
+        colCampo.setMinWidth(176);
+        colCampo.setMaxWidth(176);
         colCampo.setSortable(false);
         colCampo.setCellValueFactory(cd -> new SimpleStringProperty(cd.getValue()[0]));
         colCampo.setCellFactory(tc -> new TableCell<>() {
@@ -62,13 +64,13 @@ public final class ComparacionBienesDialog {
             }
         });
 
-        TableColumn<String[], String> colA = new TableColumn<>(a.getNombre());
+        TableColumn<String[], String> colA = new TableColumn<>(titulo(a));
         colA.setPrefWidth(270);
         colA.setSortable(false);
         colA.setCellValueFactory(cd -> new SimpleStringProperty(cd.getValue()[1]));
         colA.setCellFactory(tc -> diffCell(1));
 
-        TableColumn<String[], String> colB = new TableColumn<>(b.getNombre());
+        TableColumn<String[], String> colB = new TableColumn<>(titulo(b));
         colB.setPrefWidth(270);
         colB.setSortable(false);
         colB.setCellValueFactory(cd -> new SimpleStringProperty(cd.getValue()[2]));
@@ -89,7 +91,7 @@ public final class ComparacionBienesDialog {
         summaryBar.setPadding(new Insets(8, 0, 4, 0));
 
         VBox content = new VBox(0, header, summaryBar, table);
-        content.setPadding(new Insets(0, 18, 0, 18));
+        content.setPadding(new Insets(0, 18, 14, 18));
         VBox.setVgrow(table, Priority.ALWAYS);
         dlg.getDialogPane().setContent(DialogUtil.conEncabezadoArriba(content));
         AnimationUtils.staggeredFadeInUp(
@@ -97,13 +99,20 @@ public final class ComparacionBienesDialog {
         dlg.showAndWait();
     }
 
+    /** Its number: two of the same kind have the same name, and the columns said the same. */
+    static String titulo(Producto p) {
+        return p.getCodigo() != null && !p.getCodigo().isBlank() ? p.getCodigo() : str(p.getNombre());
+    }
+
     private static TableCell<String[], String> diffCell(int colIndex) {
         return new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 getStyleClass().remove("compare-diff");
+                setTooltip(null);
                 if (empty || item == null) { setText(null); return; }
                 setText(item);
+                if (item.length() > 34) setTooltip(new Tooltip(item));
                 TableRow<?> row = getTableRow();
                 Object rowItem = row != null ? row.getItem() : null;
                 if (rowItem instanceof String[] r && r.length == 3 && !Objects.equals(r[1], r[2])) {

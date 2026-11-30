@@ -50,7 +50,7 @@ public final class ErroresEquipoDialog {
             AppColors.DANGER, AppColors.DANGER_D);
 
         VBox list = new VBox(6);
-        list.setPadding(new Insets(4));
+        list.setPadding(new Insets(12, 22, 12, 22));
         if (errores.isEmpty()) {
             Label vacio = new Label("Cuando SIBIM falle en alguna computadora, el error aparecerá aquí con el "
                 + "equipo, la cuenta y la versión instalada.");
@@ -70,18 +70,25 @@ public final class ErroresEquipoDialog {
                 detalle);
             fila.setExpanded(false);
             fila.setAnimated(false);
+            // A long message ends in «…» instead of widening the list past the window.
+            fila.setMinWidth(0);
+            fila.setPrefWidth(0);
+            fila.setMaxWidth(Double.MAX_VALUE);
+            fila.setTooltip(new javafx.scene.control.Tooltip(e.mensaje()));
             list.getChildren().add(fila);
         }
 
         ScrollPane scroll = new ScrollPane(list);
         scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setPrefHeight(440);
         scroll.getStyleClass().add("dlg-tabs-scroll");
 
         VBox contenido = new VBox(0, header, scroll);
         if (!errores.isEmpty()) {
             Button borrar = new Button("Borrar todos");
-            borrar.getStyleClass().add("btn-ghost");
+            borrar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2d-delete-outline"));
+            borrar.getStyleClass().add("btn-secondary");
             borrar.setOnAction(ev -> {
                 if (!ConfirmacionUtil.confirmarPeligro("Borrar reportes", "¿Borrar todos los errores reportados?", "Borrar todos")) return;
                 DialogUtil.runAsync(
@@ -90,7 +97,7 @@ public final class ErroresEquipoDialog {
                     ex -> NotificacionUtil.error(dialog.getDialogPane().getScene(), "No se pudieron borrar"));
             });
             HBox pie = new HBox(borrar);
-            pie.setPadding(new Insets(8, 6, 0, 6));
+            pie.setPadding(new Insets(8, 22, 10, 22));
             contenido.getChildren().add(pie);
         }
         AnimationUtils.staggeredFadeInUp(List.of(header, scroll), 260, 70);

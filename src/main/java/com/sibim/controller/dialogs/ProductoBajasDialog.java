@@ -61,7 +61,10 @@ public final class ProductoBajasDialog {
     /** …and the folio of its signed formato, when Recursos Materiales y Patrimonio already received it. */
     public static Optional<BajaResult> showBajaInputDialog(Producto bien, javafx.scene.Scene scene, String motivoInicial,
                                                            String oficioInicial) {
-        String nombreBien = bien.getNombre();
+        // The number, and the name only as far as a line: a camera's took five.
+        String nombre = java.util.Objects.requireNonNullElse(bien.getNombre(), "").trim();
+        String quien = (bien.getCodigo() != null && !bien.getCodigo().isBlank() ? bien.getCodigo() + " · " : "")
+            + (nombre.length() > 42 ? nombre.substring(0, 41).trim() + "…" : nombre);
         Dialog<BajaResult> dlg = new Dialog<>();
         dlg.setTitle("Dar de baja");
         dlg.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
@@ -71,7 +74,7 @@ public final class ProductoBajasDialog {
         HBox header = DialogUtil.gradientHeader(
             "mdi2d-delete-outline",
             "Dar de baja",
-            "¿Dar de baja \"" + nombreBien + "\"?\nQuedará fuera del inventario activo, pero su historial se conserva.",
+            quien + "\nSale del inventario activo; su historial se conserva",
             AppColors.WARNING_D, AppColors.WARNING_DD
         );
 
@@ -83,8 +86,7 @@ public final class ProductoBajasDialog {
         ComboBox<String> cbDestino = new ComboBox<>();
         cbDestino.getItems().addAll("", "Destrucción", "Donación", "Subasta",
             "Transferencia a otro ente", "Otro");
-        cbDestino.setValue("");
-        cbDestino.setPrefWidth(360);
+        cbDestino.setMaxWidth(Double.MAX_VALUE);
         cbDestino.setPromptText("Tipo de destino (opcional)");
 
         TextField tfDictamen = new TextField();
@@ -97,7 +99,8 @@ public final class ProductoBajasDialog {
 
         DatePicker dpFechaDictamen = new DatePicker();
         dpFechaDictamen.setPromptText("Fecha del dictamen (opcional)");
-        dpFechaDictamen.setPrefWidth(360);
+        dpFechaDictamen.setMaxWidth(Double.MAX_VALUE);
+        dpFechaDictamen.setConverter(FormatUtils.datePickerConverter());
 
         TextField tfOficio = new TextField();
         tfOficio.setPromptText("Oficio o folio de la solicitud firmada (obligatorio)");
@@ -116,6 +119,7 @@ public final class ProductoBajasDialog {
         lblSolicitud.getStyleClass().add("muted-sm");
 
         Node btnOk = dlg.getDialogPane().lookupButton(ButtonType.OK);
+        if (btnOk instanceof Button b) b.setText("Dar de baja");
         btnOk.setDisable(true);
         Runnable validar = () -> btnOk.setDisable(tfMotivo.getText() == null || tfMotivo.getText().isBlank()
             || tfOficio.getText() == null || tfOficio.getText().isBlank());

@@ -40,11 +40,12 @@ public class ReporteParqueVehicularService extends ReporteService {
      *  or it has the vehicle data the heavy machinery of the vehicle list came with —
      *  a motor number, or a vehicle or machinery tipo de bien (the field also takes
      *  "Oficina" for furniture). "Has a marca" took 1,666 bienes on 28-oct-2026
-     *  (desks, computers, cameras…) for 124 vehicles, and left out the 10 without one. */
+     *  (desks, computers, cameras…) for 124 vehicles, and left out the 10 without one. A motor
+     *  has a figure: on 30-nov-2026 four desks and chairs were vehicles for «MUEBLE» typed there. */
     public static boolean esVehiculo(Producto p) {
         String clave = p.getClaveArmonizada();
         if (clave != null && clave.trim().startsWith("1.2.4.4")) return true;
-        if (p.getNoMotor() != null && !p.getNoMotor().isBlank()) return true;
+        if (p.getNoMotor() != null && p.getNoMotor().chars().anyMatch(Character::isDigit)) return true;
         String tipo = p.getTipoBien() == null ? "" : java.text.Normalizer
             .normalize(p.getTipoBien().trim(), java.text.Normalizer.Form.NFD)
             .replaceAll("\\p{M}+", "").toUpperCase(java.util.Locale.ROOT);

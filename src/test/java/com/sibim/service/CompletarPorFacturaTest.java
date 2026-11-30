@@ -188,4 +188,23 @@ class CompletarPorFacturaTest {
         assertEquals("NOGAL", p.get(LoSeguro.Arreglo.COLOR).colores().get(sinResidual));
         assertEquals(3, LoSeguro.cambios(new ArrayList<>(p.values())));
     }
+
+    /** 27 to 29-nov-2026: «CFDI905» written «CFDI 905» by hand on 16 bienes; undone apart, like the others. */
+    @Test
+    void loSeguro_facturasEscritasIgual_yDeshacer() throws Exception {
+        List<Producto> todos = new ArrayList<>();
+        for (int i = 0; i < 2; i++) todos.add(bien("MODULO", "Tesorería Municipal", "CFDI905", null));
+        todos.add(bien("MODULO", "Tesorería Municipal", "CFDI 905", null));
+        LoSeguro.Propuesta p = LoSeguro.proponer(todos).stream().filter(x -> x.arreglo() == LoSeguro.Arreglo.ESCRITA).findFirst().orElseThrow();
+        assertEquals(2, p.bienes().size());
+        assertEquals("«CFDI905» → «CFDI 905» en 2 bienes", p.ejemplo());
+
+        CalidadDatosService calidad = org.mockito.Mockito.mock(CalidadDatosService.class);
+        List<CalidadDatosService.Unido> unido = List.of(new CalidadDatosService.Unido(p.escritas().get(0), List.of("1", "2")));
+        org.mockito.Mockito.when(calidad.unirEscritos(p.escritas())).thenReturn(unido);
+        org.mockito.Mockito.when(calidad.separarEscritos(unido)).thenReturn(2);
+        LoSeguro.Hecho h = LoSeguro.aplicar(calidad, null, p);
+        assertEquals(2, h.cuantos());
+        assertEquals(2, LoSeguro.deshacer(calidad, null, h));
+    }
 }

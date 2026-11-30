@@ -87,6 +87,27 @@ class FichaPersonaVentanaTest extends ApplicationTest {
         assertFalse(ventana.isShowing());
     }
 
+    /** 27-nov-2026: «Corregir nombre» joined three people of one área; now it asks first. */
+    @Test
+    void elNombreDeOtraPersona_sePregunta_yLoPrimeroEsPasarleLosBienes() throws Exception {
+        List<Producto> bienes = List.of(bien("1", "LUIS PRUEBA SOTO"), bien("2", "LUIS PRUEBA SOTO"), bien("3", "ANA EJEMPLO RUIZ"));
+        var personas = com.sibim.service.ResguardoService.porResguardante(List.<Resguardo>of(), bienes);
+        var luis = personas.stream().filter(p -> p.nombre().startsWith("LUIS")).findFirst().orElseThrow();
+        var ana = personas.stream().filter(p -> p.nombre().startsWith("ANA")).findFirst().orElseThrow();
+        var respuesta = new java.util.concurrent.atomic.AtomicReference<com.sibim.controller.dialogs.OtraPersonaDialog.Respuesta>();
+        Platform.runLater(() -> respuesta.set(com.sibim.controller.dialogs.OtraPersonaDialog.preguntar(luis, "ANA EJEMPLO RUIZ", ana)));
+        DialogPane panel = abierto();
+        String dice = String.join(" ", panel.lookupAll(".muted-sm").stream().map(n -> ((Label) n).getText()).toList());
+        assertTrue(dice.contains("«ANA EJEMPLO RUIZ» ya está en el inventario, con 1 bien. Si las juntas, los 2 bienes de «LUIS PRUEBA SOTO»"), dice);
+        List<Button> botones = panel.getButtonTypes().stream().map(t -> (Button) panel.lookupButton(t)).toList();
+        assertEquals(List.of("Es otra persona: pasarle los bienes", "Es la misma: juntar", "Regresar"), botones.stream().map(Button::getText).toList());
+        assertTrue(botones.get(0).isDefaultButton());
+        assertFalse(botones.get(1).isDefaultButton(), "juntar no sale con Enter");
+        interact(botones.get(0)::fire);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> respuesta.get() != null);
+        assertEquals(com.sibim.controller.dialogs.OtraPersonaDialog.Respuesta.PASAR, respuesta.get());
+    }
+
     @Test
     void sinPersonaPedida_abreSinNadieElegido() throws Exception {
         Platform.runLater(() -> FichaPersona.mostrar(List.<Resguardo>of(), List.of(bien("1", "ANA RUIZ")), null, escena));

@@ -89,11 +89,11 @@ public final class SolicitudesDialog {
             titulo, subtitulo, AppColors.PRIMARY_D, AppColors.INDIGO);
 
         VBox list = new VBox(6);
-        list.setPadding(new Insets(4));
+        list.setPadding(new Insets(12, 22, 12, 22));
         if (solicitudes.isEmpty()) {
-            Label empty = new Label(vacio);
-            empty.getStyleClass().add("muted");
-            list.getChildren().add(empty);
+            VBox nada = com.sibim.util.EmptyStateUtil.build(bajas ? "mdi2f-file-remove-outline" : "mdi2t-timer-sand", vacio, "");
+            nada.setPadding(new Insets(70, 0, 0, 0));
+            list.getChildren().add(nada);
         }
         for (Solicitud s : solicitudes) list.getChildren().add(fila(s, admin, list, dialog, onCambio));
 

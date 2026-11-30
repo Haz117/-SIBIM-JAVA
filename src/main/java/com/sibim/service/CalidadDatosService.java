@@ -255,6 +255,41 @@ public class CalidadDatosService {
 
     // ── Corregir el nombre de una persona (6-nov-2026) ────────────────────────
 
+    /** Whose the corrected name is, as far as the names tell. */
+    public enum DeQuien { LA_MISMA, OTRA_QUE_YA_ESTA, OTRA }
+
+    /** «Corregir nombre» is for how a name is written. On 27-nov-2026 it was used to change who holds
+     *  the bienes, and three people of one área ended as one: 19 bienes and 4 resguardos with no way
+     *  back. Asked before: a name already somebody's else, or nothing like the one it corrects.
+     *  @param conocidos the names in use, the corrected one among them */
+    public static DeQuien deQuienEs(String antes, String nuevo, Collection<String> conocidos) {
+        String a = clavePalabras(antes), n = clavePalabras(nuevo);
+        if (a.equals(n)) return DeQuien.LA_MISMA;
+        String clave = ResguardoService.clavePersona(nuevo);
+        for (String c : conocidos)
+            if (c != null && !c.isBlank() && ResguardoService.clavePersona(c).equals(clave)) return DeQuien.OTRA_QUE_YA_ESTA;
+        return seParecen(a, n) ? DeQuien.LA_MISMA : DeQuien.OTRA;
+    }
+
+    /** The same name written otherwise: a surname added, a word or a couple of letters changed. All
+     *  the words of the shorter one but one have to be in the longer (two at least, unless it is
+     *  a single word). */
+    private static boolean seParecen(String claveA, String claveB) {
+        List<String> corta = new ArrayList<>(List.of(claveA.split(" "))), larga = new ArrayList<>(List.of(claveB.split(" ")));
+        if (corta.size() > larga.size()) { List<String> x = corta; corta = larga; larga = x; }
+        int iguales = 0;
+        for (String p : corta)
+            for (int i = 0; i < larga.size(); i++) {
+                String q = larga.get(i);
+                int menor = Math.min(p.length(), q.length());
+                if (!p.equals(q) && (menor < 4 || letrasDistintas(p, q) > (menor >= 7 ? 2 : 1))) continue;
+                larga.remove(i);
+                iguales++;
+                break;
+            }
+        return iguales >= Math.max(Math.min(2, corta.size()), corta.size() - 1);
+    }
+
     /** A name fixed everywhere, and what it was in each place, to put it back. */
     public record Correccion(Union union, Map<String, String> titularesAntes) {
         public int cuantosResguardos() { return union.resguardos().values().stream().mapToInt(List::size).sum(); }
@@ -271,8 +306,12 @@ public class CalidadDatosService {
         String nombre = nuevo == null ? "" : nuevo.trim().replaceAll("\\s+", " ");
         if (nombre.isEmpty()) throw new IllegalArgumentException("Escribe el nombre como debe quedar");
         if (nombre.equals(persona.nombre())) throw new IllegalArgumentException("El nombre no cambió");
-        Union u = aplicarNombre(nombre, List.of(persona), inventario);
         String clave = ResguardoService.clavePersona(persona.nombre());
+        // Joined to somebody else's, only Auditoría can tell afterwards which ones were whose.
+        boolean seJunta = !clave.equals(ResguardoService.clavePersona(nombre)) && inventario.stream()
+            .anyMatch(p -> p.getResguardante() != null && !p.getResguardante().isBlank()
+                && ResguardoService.clavePersona(p.getResguardante()).equals(ResguardoService.clavePersona(nombre)));
+        Union u = aplicarNombre(nombre, List.of(persona), inventario);
         Map<String, String> titularesAntes = new LinkedHashMap<>();
         titularesDe(config.findAll()).forEach((area, t) -> {
             if (ResguardoService.clavePersona(t).equals(clave) && !t.equals(nombre)) titularesAntes.put(area, t);
@@ -283,8 +322,21 @@ public class CalidadDatosService {
                 + com.sibim.util.FormatUtils.plural(u.cuantosBienes(), "bien", "bienes") + ", "
                 + com.sibim.util.FormatUtils.plural(u.resguardos().values().stream().mapToInt(List::size).sum(),
                     "resguardo vigente", "resguardos vigentes")
-                + (titularesAntes.isEmpty() ? "" : " y como titular de " + String.join(", ", titularesAntes.keySet())));
+                + (titularesAntes.isEmpty() ? "" : " y como titular de " + String.join(", ", titularesAntes.keySet()))
+                + (seJunta ? " · Se juntaron con los que ya tenía; eran de «" + persona.nombre() + "»: " + cualesEran(persona, u, inventario) : ""));
         return new Correccion(u, titularesAntes);
+    }
+
+    /** Every número and folio that changed of name, none left out: to give them back if it was a mistake. */
+    private static String cualesEran(Resguardante persona, Union u, List<Producto> inventario) {
+        Set<String> ids = u.bienes().values().stream().flatMap(List::stream).collect(Collectors.toSet());
+        String bienes = inventario.stream().filter(p -> ids.contains(p.getId()))
+            .map(p -> Objects.requireNonNullElse(p.getCodigo(), p.getId())).sorted(com.sibim.util.OrdenCodigo.POR_CODIGO)
+            .collect(Collectors.joining(", "));
+        Set<String> suyos = u.resguardos().values().stream().flatMap(List::stream).collect(Collectors.toSet());
+        String folios = persona.resguardos().stream().filter(r -> suyos.contains(r.getId())).map(Resguardo::getNumero)
+            .filter(Objects::nonNull).sorted().collect(Collectors.joining(", "));
+        return bienes + (folios.isEmpty() ? "" : (bienes.isEmpty() ? "" : "; ") + folios);
     }
 
     /** Puts back what {@link #corregirNombre} changed. */
@@ -736,7 +788,9 @@ public class CalidadDatosService {
         PROVEEDOR("Proveedor", CalidadDatosRepository.CampoTexto.PROVEEDOR, Producto::getProveedor),
         MARCA("Marca", CalidadDatosRepository.CampoTexto.MARCA, Producto::getMarca),
         COLOR("Color", CalidadDatosRepository.CampoTexto.COLOR, Producto::getColor),
-        TIPO("Tipo de bien", CalidadDatosRepository.CampoTexto.TIPO_BIEN, Producto::getTipoBien);
+        TIPO("Tipo de bien", CalidadDatosRepository.CampoTexto.TIPO_BIEN, Producto::getTipoBien),
+        /** Not looked for by «Unir lo escrito de dos formas»: {@link #facturasPorEscribir}. */
+        FACTURA("Factura", CalidadDatosRepository.CampoTexto.FACTURA, Producto::getNumeroFactura);
 
         public final String etiqueta;
         final CalidadDatosRepository.CampoTexto campo;
@@ -947,6 +1001,34 @@ public class CalidadDatosService {
             "Se deshizo unir lo escrito de dos formas: " + com.sibim.util.FormatUtils.plural(n, "bien regresó", "bienes regresaron") + " a como estaba escrito");
         ProductosEnMemoria.invalidar();
         return n;
+    }
+
+    // ── Facturas escritas igual ───────────────────────────────────────────────
+
+    /** Up to four letters and up to six digits with no zero in front: a serie and its número. A
+     *  longer one, or «N00099», may be one code as the factura prints it, and stays. */
+    private static final java.util.regex.Pattern SERIE_Y_NUMERO = java.util.regex.Pattern.compile("([A-Za-z]{1,4})([1-9][0-9]{0,5})");
+
+    /** A factura as its XML gives it, the serie apart from the número: «CFDI 905» for «CFDI905»
+     *  (from 27 to 29-nov-2026 Patrimonio put that space by hand on 16 bienes, while 9 facturas
+     *  were written both ways). Anything else is left as it is. */
+    public static String escribirFactura(String factura) {
+        if (factura == null) return null;
+        java.util.regex.Matcher m = SERIE_Y_NUMERO.matcher(factura.trim());
+        return m.matches() ? m.group(1).toUpperCase(Locale.ROOT) + " " + m.group(2) : factura;
+    }
+
+    /** The facturas of the bienes in force with the serie and the número together, and how they
+     *  are written apart; the one in more bienes first. */
+    public static List<Repetido> facturasPorEscribir(List<Producto> bienes) {
+        Map<String, Integer> cuantos = new LinkedHashMap<>();
+        for (Producto p : bienes) {
+            String f = p.getNumeroFactura();
+            if (p.getFechaBaja() == null && f != null && !escribirFactura(f).equals(f)) cuantos.merge(f, 1, Integer::sum);
+        }
+        return cuantos.entrySet().stream()
+            .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+            .map(e -> new Repetido(Campo.FACTURA, e.getKey(), e.getValue(), escribirFactura(e.getKey()))).toList();
     }
 
     // ── Tipo de bien y color que ya se saben ──────────────────────────────────
@@ -1360,6 +1442,7 @@ public class CalidadDatosService {
         agregar(out, LoSeguro.cambios(seguro), "cambios que SIBIM hace sin dudas: "
                 + seguro.stream().map(p -> switch (p.arreglo()) {
                     case FACTURA -> "lo que ya tiene su factura";
+                    case ESCRITA -> "facturas escritas igual";
                     case FOLIO -> "folio fiscal a su lugar";
                     case TIPO -> "MUEBLE";
                     case RESIDUAL -> "el 15 % de valor residual";

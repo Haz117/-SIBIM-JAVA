@@ -3,6 +3,7 @@ package com.sibim.controller.dialogs;
 import com.sibim.model.Producto;
 import com.sibim.model.Resguardo;
 import com.sibim.model.ResguardoItem;
+import com.sibim.service.CalidadDatosService;
 import com.sibim.service.ResguardoService.Resguardante;
 import com.sibim.util.AppColors;
 import com.sibim.util.DialogUtil;
@@ -59,6 +60,9 @@ public final class ResguardantePdfDialog {
     /** "Corregir nombre": Patrimonio only, null for everyone else (6-nov-2026). */
     private java.util.function.Consumer<Resguardante> alCorregir;
     private Resguardante aCorregir;
+    /** "Pasar a otra persona": Patrimonio only, null for everyone else (30-nov-2026). */
+    private java.util.function.Consumer<Resguardante> alPasar;
+    private Resguardante aPasar;
     private String inicial;
     /** Who "Ver sus bienes" was pressed for: it runs once this window closes. */
     private Resguardante aVerBienes;
@@ -91,12 +95,15 @@ public final class ResguardantePdfDialog {
         d.abrir(alGenerar);
     }
 
-    /** The same, with "Corregir nombre" for whoever may fix a person's name everywhere. */
+    /** The same, with "Corregir nombre" for whoever may fix a person's name everywhere, and "Pasar
+     *  a otra persona" for whoever may give their bienes to somebody else. */
     public static void show(List<Resguardante> personas, String inicial, AlGenerar alGenerar,
                             java.util.function.Consumer<Resguardante> alRegistrar,
                             java.util.function.Consumer<Resguardante> alVerBienes,
-                            java.util.function.Consumer<Resguardante> alCorregir) {
+                            java.util.function.Consumer<Resguardante> alCorregir,
+                            java.util.function.Consumer<Resguardante> alPasar) {
         ResguardantePdfDialog d = new ResguardantePdfDialog(personas);
+        d.alPasar = alPasar;
         d.alRegistrar = alRegistrar;
         d.alVerBienes = alVerBienes;
         d.alCorregir = alCorregir;
@@ -150,6 +157,7 @@ public final class ResguardantePdfDialog {
         if (aRegistrar != null) alRegistrar.accept(aRegistrar);
         if (aVerBienes != null) alVerBienes.accept(aVerBienes);
         if (aCorregir != null) alCorregir.accept(aCorregir);
+        if (aPasar != null) alPasar.accept(aPasar);
     }
 
     // ── Paso 1: la persona ─────────────────────────────────────────────────────
@@ -251,28 +259,15 @@ public final class ResguardantePdfDialog {
             datos.getStyleClass().add("org-table-sub");
             datos.setWrapText(true);
             persona.getChildren().addAll(nombre, datos);
-            if (alVerBienes != null) {
-                Hyperlink verBienes = new Hyperlink("Ver sus bienes");
-                verBienes.setPadding(Insets.EMPTY);
-                verBienes.setOnAction(e -> {
-                    aVerBienes = p;
-                    dialog.setResult(ButtonType.CANCEL);
-                    dialog.close();
-                });
-                persona.getChildren().add(verBienes);
-            }
-            if (alCorregir != null) {
-                Hyperlink corregir = new Hyperlink("Corregir nombre");
-                corregir.setPadding(Insets.EMPTY);
-                corregir.setTooltip(new Tooltip("Corrige cómo está escrito el nombre en todos sus bienes, "
-                    + "resguardos vigentes y donde sea titular de área, de una vez"));
-                corregir.setOnAction(e -> {
-                    aCorregir = p;
-                    dialog.setResult(ButtonType.CANCEL);
-                    dialog.close();
-                });
-                persona.getChildren().add(corregir);
-            }
+            FlowPane ligas = new FlowPane(14, 2);
+            if (alVerBienes != null) ligas.getChildren().add(liga("Ver sus bienes", null, () -> aVerBienes = p));
+            if (alCorregir != null) ligas.getChildren().add(liga("Corregir nombre",
+                "Corrige cómo está escrito el nombre en todos sus bienes, resguardos vigentes y donde sea titular de área, "
+                    + "de una vez. Si ahora los tiene otra persona, es «Pasar a otra persona»", () -> aCorregir = p));
+            if (alPasar != null && CalidadDatosService.bienesDe(p) > 0) ligas.getChildren().add(liga("Pasar a otra persona",
+                "Sus bienes los tiene ahora otra persona: se cancelan sus resguardos, como se firmaron, y se hace uno nuevo a "
+                    + "nombre de quien los recibe", () -> aPasar = p));
+            if (!ligas.getChildren().isEmpty()) persona.getChildren().add(ligas);
 
             // What is in force first: it is what gets signed. Newest first within each.
             p.resguardos().stream().sorted(Comparator.comparing(r -> !r.isActivo())).forEach(r -> {
@@ -309,6 +304,19 @@ public final class ResguardantePdfDialog {
             scroll.setVvalue(0);
         }
         actualizar();
+    }
+
+    /** What it does runs once this window closes (see {@link #abrir}). */
+    private Hyperlink liga(String texto, String ayuda, Runnable recordar) {
+        Hyperlink h = new Hyperlink(texto);
+        h.setPadding(Insets.EMPTY);
+        if (ayuda != null) h.setTooltip(new Tooltip(ayuda));
+        h.setOnAction(e -> {
+            recordar.run();
+            dialog.setResult(ButtonType.CANCEL);
+            dialog.close();
+        });
+        return h;
     }
 
     /** The way out of "PENDIENTE": these bienes become a resguardo in force, with its folio. */

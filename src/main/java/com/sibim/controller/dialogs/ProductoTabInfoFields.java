@@ -111,9 +111,12 @@ class ProductoTabInfoFields {
         });
 
         // ── Descripción ─────────────────────────────────────────────────────
-        fDesc = new TextArea(existing != null && existing.getDescripcion() != null
-                ? existing.getDescripcion() : "");
+        // Without the placas, the estatus and the papers of a vehicle: they have their own fields
+        // (CamposVehiculo), and 29 were lost on 29-nov-2026 typing the descripción again.
+        String descripcion = existing != null ? existing.getDescripcion() : null;
+        fDesc = new TextArea(com.sibim.service.SituacionVehiculos.libre(descripcion));
         fDesc.setPrefRowCount(2);
+        fDesc.setWrapText(true);
         fDesc.setPromptText("Descripción opcional");
         fDesc.getStyleClass().add("form-input");
 
@@ -408,7 +411,12 @@ class ProductoTabInfoFields {
         grid.add(DialogUtil.fieldLabel("Código *"),    0, r); grid.add(codigoBox,  1, r++);
         grid.add(DialogUtil.fieldLabel("Categoría *"), 0, r); grid.add(new VBox(2, fCat, lblCatHint), 1, r++);
         grid.add(new javafx.scene.control.Separator(), 0, r, 2, 1); r++;
-        grid.add(DialogUtil.fieldLabel("Descripción"), 0, r); grid.add(fDesc,      1, r++);
+        Label aparte = new Label("Las placas, el estatus y los papeles del vehículo van en el paso «Patrimonio», en «Vehículos»");
+        aparte.getStyleClass().addAll("field-hint", "muted-sm");
+        aparte.setWrapText(true);
+        aparte.setVisible(!com.sibim.service.SituacionVehiculos.datos(descripcion).vacio());
+        aparte.setManaged(aparte.isVisible());
+        grid.add(DialogUtil.fieldLabel("Descripción"), 0, r); grid.add(new VBox(2, fDesc, aparte), 1, r++);
         grid.add(DialogUtil.fieldLabel("Imagen"),      0, r); grid.add(imgSection, 1, r++);
         grid.add(DialogUtil.fieldLabel("Foto factura"), 0, r); grid.add(factSection, 1, r++);
         grid.add(lblInfoReq,                           1, r);

@@ -73,11 +73,13 @@ public final class MismaFactura {
         "NA", "SINDATO", "SINNUMERO", "NOTIENE", "PND", "COMODATO", "NINGUNA", "NOAPLICA");
 
     /** The factura as a key: spaces, dashes, case and leading zeros don't make another one
-     *  ("F-MR-03343" is "F-MR-003343"; "AA 362" is "AA362"). Null when it isn't one. */
+     *  ("F-MR-03343" is "F-MR-003343"; "AA 362" is "AA362"). Null when it isn't one: without a
+     *  figure («SIN DOCUEMNTO», «NO HAY DOCUMENTOS», «DONACION») it names no purchase, and seven
+     *  bienes of two áreas were one (30-nov-2026). */
     public static String clave(String factura) {
         if (factura == null) return null;
         String f = sinAcentos(factura).replace(" ", "").replaceAll("(?<![0-9])0+(?=[0-9])", "");
-        if (f.length() < 2 || NO_ES_FACTURA.contains(f) || f.contains("SINFACTURA") || f.contains("SINDOCUMENT")) return null;
+        if (f.length() < 2 || f.chars().noneMatch(Character::isDigit) || NO_ES_FACTURA.contains(f) || f.contains("SINFACTURA") || f.contains("SINDOCUMENT")) return null;
         return f;
     }
 

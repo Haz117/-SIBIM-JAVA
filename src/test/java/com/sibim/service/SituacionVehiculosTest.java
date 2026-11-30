@@ -88,4 +88,49 @@ class SituacionVehiculosTest {
             xlsx.delete();
         }
     }
+
+    private static final String COMPLETA = "Inventario anterior: PRU-154. Placas: PRU0001. Estatus: Funcionando. Tarjeta de circulación: si. "
+        + "Tenencia pagada: no. Seguro: no. Verificación: no. Nota: EN EL TALLER.";
+
+    /** 29-nov-2026: 29 vehicles lost their papers when their descripción was typed again. */
+    @Test
+    void cadaDatoAparteDeLaDescripcion_yAlEscribirlaNoSePierden() {
+        assertEquals("Inventario anterior: PRU-154. Nota: EN EL TALLER.", SituacionVehiculos.libre(COMPLETA));
+        var d = SituacionVehiculos.datos(COMPLETA);
+        assertEquals(new SituacionVehiculos.Datos("PRU0001", "Funcionando", "si", "no", "no", "no"), d);
+
+        String otra = SituacionVehiculos.cambiada(COMPLETA, "Inventario anterior: PRU-154. PICK UP 4 CILINDROS", d);
+        assertEquals("Inventario anterior: PRU-154. PICK UP 4 CILINDROS. Placas: PRU0001. Estatus: Funcionando. Tarjeta de circulación: si. "
+            + "Tenencia pagada: no. Seguro: no. Verificación: no.", otra);
+        assertEquals(d, SituacionVehiculos.datos(otra), "se vuelven a leer igual");
+        assertEquals("Inventario anterior: PRU-154. PICK UP 4 CILINDROS.", SituacionVehiculos.libre(otra));
+        var s = SituacionVehiculos.de(vehiculo("PRU/01", "Área A", otra));
+        assertEquals(Tiene.NO, s.tenencia());
+        assertEquals("PRU0001", s.placas());
+
+        assertSame(COMPLETA, SituacionVehiculos.cambiada(COMPLETA, " Inventario anterior: PRU-154. Nota: EN EL TALLER. ", d),
+            "sin cambios se queda como estaba escrita: no sale en Auditoría");
+    }
+
+    @Test
+    void loQueNoEsVehiculo_niUnaDescripcionVacia_cambian() {
+        String silla = "SILLA CON SEGURO EN EL RESPALDO. Observaciones: sin una rueda.";
+        assertEquals(silla, SituacionVehiculos.libre(silla));
+        assertTrue(SituacionVehiculos.datos(silla).vacio());
+        assertEquals("", SituacionVehiculos.libre(null));
+        assertEquals("", SituacionVehiculos.cambiada(null, "", SituacionVehiculos.datos(null)));
+        assertEquals("Línea uno\nLínea dos", SituacionVehiculos.libre("Línea uno\nLínea dos"), "los renglones se conservan");
+        assertEquals("Placas: PRU 1.", SituacionVehiculos.con("", new SituacionVehiculos.Datos("PRU.1", "", "", "", "", "")),
+            "un punto cortaría el dato");
+    }
+
+    @Test
+    void losFormatos_sinLosPapeles_peroConPlacasYEstatus() {
+        assertEquals("Inventario anterior: PRU-154. Placas: PRU0001. Estatus: Funcionando. Nota: EN EL TALLER.",
+            SituacionVehiculos.sinPapeles(COMPLETA));
+        assertNull(SituacionVehiculos.sinPapeles(null));
+        Producto p = vehiculo("PRU/01", "Área A", COMPLETA);
+        assertFalse(ReporteEntregaRecepcionService.descripcionFisica(p).contains("Tenencia"));
+        assertTrue(ReporteEntregaRecepcionService.descripcionFisica(p).contains("Placas: PRU0001."));
+    }
 }

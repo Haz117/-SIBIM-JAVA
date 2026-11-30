@@ -47,7 +47,12 @@ public final class EditarVariosDialog {
     private final TextField tfFactura = campo("Ej. A 667"), tfFolio = campo("36 caracteres, del PDF o XML de la factura"),
         tfProveedor = campo("Ej. RAUL FICTICIO LOPEZ"), tfCosto = campo("Costo de cada uno, ej. 1500.00"),
         tfVida = campo("Años, ej. 10"), tfResidual = campo("Ej. 225.00"), tfColor = campo("Ej. NEGRO"),
-        tfTipo = campo("Ej. MUEBLE"), tfMarca = campo(""), tfModelo = campo(""), tfUbicacion = campo("Ej. OFICINA DE TESORERÍA");
+        tfTipo = campo("Ej. MUEBLE"), tfMarca = campo(""), tfModelo = campo(""), tfUbicacion = campo("Ej. OFICINA DE TESORERÍA"),
+        tfPoliza = campo("La misma para los vehículos seleccionados"),
+        // Goes after what each descripción says; it never replaces it.
+        tfDescripcion = campo("Se agrega después de lo que ya dice cada una");
+    private final ComboBox<String> cbEstatus = new ComboBox<>(), cbSeguro = new ComboBox<>(), cbTenencia = new ComboBox<>(),
+        cbVerificacion = new ComboBox<>();
     private final DatePicker dpFecha = new DatePicker();
     private final CheckBox cbIva = new CheckBox("Sumarle el IVA (16 %) al costo de cada uno");
     private final CheckBox cbResidual = new CheckBox("El " + ProductoUtils.PORCENTAJE_RESIDUAL.toPlainString() + " % del costo de cada uno");
@@ -196,6 +201,25 @@ public final class EditarVariosDialog {
         renglon(Dato.MODELO, tfModelo, tfModelo);
         seccion("Dónde está", true);
         renglon(Dato.UBICACION, tfUbicacion, tfUbicacion);
+        seccion("Descripción", true);
+        renglon(Dato.DESCRIPCION, "Agregar", tfDescripcion, tfDescripcion);
+        // Only when there is a vehicle among them: for the others these mean nothing.
+        if (bienes.stream().noneMatch(com.sibim.service.ReporteParqueVehicularService::esVehiculo)) return;
+        seccion("Vehículos", true);
+        renglon(Dato.POLIZA, tfPoliza, tfPoliza);
+        cbEstatus.getItems().setAll(CamposVehiculo.ESTATUS);
+        cbEstatus.setEditable(true);
+        cbEstatus.setPromptText("Ej. Funcionando");
+        for (ComboBox<String> c : List.of(cbSeguro, cbTenencia, cbVerificacion)) {
+            c.getItems().setAll("", "Sí", "No");
+            c.setPromptText("Sí o No");
+        }
+        for (var c : Map.of(Dato.ESTATUS, cbEstatus, Dato.SEGURO, cbSeguro, Dato.TENENCIA, cbTenencia, Dato.VERIFICACION, cbVerificacion)
+                .entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
+            c.getValue().getStyleClass().add("form-input");
+            c.getValue().setMaxWidth(Double.MAX_VALUE);
+            renglon(c.getKey(), c.getValue(), c.getValue());
+        }
     }
 
     /** What the inventory already says, most used first: what the autocomplete offers. */
@@ -214,7 +238,11 @@ public final class EditarVariosDialog {
     }
 
     private void renglon(Dato dato, Control campo, Node caja) {
-        Label etiqueta = DialogUtil.fieldLabel(dato.etiqueta);
+        renglon(dato, dato.etiqueta, campo, caja);
+    }
+
+    private void renglon(Dato dato, String titulo, Control campo, Node caja) {
+        Label etiqueta = DialogUtil.fieldLabel(titulo);
         etiqueta.setLabelFor(campo);
         campo.setAccessibleText(dato.etiqueta + ". Ahora: " + EditarVarios.ahora(dato, bienes));
         Label ahora = new Label(EditarVarios.ahora(dato, bienes));
@@ -258,7 +286,7 @@ public final class EditarVariosDialog {
     /** The changes asked for, in the order of the form. */
     List<Cambio> leer() throws Invalido {
         List<Cambio> c = new ArrayList<>();
-        String factura = texto(tfFactura);
+        String factura = CalidadDatosService.escribirFactura(texto(tfFactura));
         if (factura != null) c.add(Cambio.fijo(Dato.FACTURA, factura));
         String folio = texto(tfFolio);
         if (folio != null) {
@@ -300,6 +328,15 @@ public final class EditarVariosDialog {
             String v = texto(t.getValue());
             if (v != null) c.add(Cambio.fijo(t.getKey(), v));
         }
+        String agregar = tfDescripcion.getText() == null ? "" : tfDescripcion.getText().trim().replaceAll("\\s+", " ");
+        if (!agregar.isEmpty()) c.add(EditarVarios.agregarALaDescripcion(agregar));
+        String poliza = texto(tfPoliza);
+        if (poliza != null) c.add(EditarVarios.deVehiculo(Dato.POLIZA, poliza));
+        String estatus = cbEstatus.getEditor().getText();
+        if (estatus != null && !estatus.isBlank()) c.add(EditarVarios.deVehiculo(Dato.ESTATUS, estatus.trim()));
+        for (var t : List.of(Map.entry(Dato.SEGURO, cbSeguro), Map.entry(Dato.TENENCIA, cbTenencia), Map.entry(Dato.VERIFICACION, cbVerificacion)))
+            if (t.getValue().getValue() != null && !t.getValue().getValue().isBlank())
+                c.add(EditarVarios.deVehiculo(t.getKey(), "Sí".equals(t.getValue().getValue()) ? "si" : "no"));
         return c;
     }
 

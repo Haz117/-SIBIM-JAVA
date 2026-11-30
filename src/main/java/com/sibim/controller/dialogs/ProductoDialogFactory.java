@@ -540,7 +540,8 @@ public final class ProductoDialogFactory {
         // the rest of the record is Patrimonio's (ProductoService keeps it for them).
         boolean soloDatosDeArea = !isNewProduct && !com.sibim.session.Permisos.editaFichaCompleta();
         if (soloDatosDeArea) {
-            for (javafx.scene.control.Control c : java.util.List.<javafx.scene.control.Control>of(
+            java.util.List<javafx.scene.control.Control> dePatrimonio = new java.util.ArrayList<>(patrimonioTab.vehiculo.controles());
+            dePatrimonio.addAll(java.util.Arrays.<javafx.scene.control.Control>asList(
                     infoTab.fNombre, infoTab.fCodigo, infoTab.fCat, infoTab.fArea,
                     stockTab.fUnidad, stockTab.fPrecioC, stockTab.fVenc,
                     patrimonioTab.fProveedor, patrimonioTab.fMarca, patrimonioTab.fModelo, patrimonioTab.fNumeroSerie,
@@ -549,7 +550,8 @@ public final class ProductoDialogFactory {
                     patrimonioTab.fFechaAdq, patrimonioTab.fProximaRevision, patrimonioTab.fVidaUtil,
                     patrimonioTab.fValorResidual, patrimonioTab.fNotasMant, patrimonioTab.fClaveArm,
                     patrimonioTab.fColor, patrimonioTab.fTipoBien, patrimonioTab.fNoMotor, patrimonioTab.fNoTarjeta,
-                    patrimonioTab.fNoPoliza, patrimonioTab.lnkXml)) {
+                    patrimonioTab.fNoPoliza, patrimonioTab.lnkXml));
+            for (javafx.scene.control.Control c : dePatrimonio) {
                 if (c == null) continue;
                 c.setDisable(true);
                 c.setTooltip(new javafx.scene.control.Tooltip("Solo Patrimonio (administrador) puede cambiar este dato"));
@@ -608,7 +610,7 @@ public final class ProductoDialogFactory {
             Producto p = isNewProduct ? new Producto() : existing.copia();
             p.setNombre(infoTab.fNombre.getText().trim());
             p.setCodigo(infoTab.fCodigo.getText().trim());
-            p.setDescripcion(infoTab.fDesc.getText().trim());
+            p.setDescripcion(patrimonioTab.vehiculo.descripcion(isNewProduct ? null : existing.getDescripcion(), infoTab.fDesc.getText()));
             if (infoTab.fCat.getValue() != null) {
                 p.setCategoriaId(infoTab.fCat.getValue().getId());
                 p.setCategoriaNombre(infoTab.fCat.getValue().getNombre());
@@ -643,6 +645,7 @@ public final class ProductoDialogFactory {
             String estadoFisicoVal = patrimonioTab.fEstadoFisico.getValue();
             p.setEstadoFisico(estadoFisicoVal == null || estadoFisicoVal.isBlank() ? null : estadoFisicoVal);
             patrimonioTab.pasarFolioFiscal();   // saved with Enter, the field never lost focus
+            patrimonioTab.escribirFactura();
             String numFactTxt = patrimonioTab.fNumeroFactura.getText().trim();
             p.setNumeroFactura(numFactTxt.isEmpty() ? null : numFactTxt);
             String folioTxt = patrimonioTab.fFolioFiscal.getText().trim();

@@ -51,7 +51,8 @@ public final class ActualizarBienDialog {
         fEstado.getStyleClass().add("form-input");
         fEstado.setAccessibleText("Estado físico");
 
-        TextArea fDesc = new TextArea(bien.getDescripcion() != null ? bien.getDescripcion() : "");
+        // The placas and the papers of a vehicle, kept in its descripción, are Patrimonio's.
+        TextArea fDesc = new TextArea(com.sibim.service.SituacionVehiculos.libre(bien.getDescripcion()));
         fDesc.setPromptText("Descripción, señas particulares, accesorios…");
         fDesc.setPrefRowCount(3);
         fDesc.setWrapText(true);
@@ -93,7 +94,8 @@ public final class ActualizarBienDialog {
             p.setUbicacion(fUbicacion.getText().trim().isEmpty() ? null : fUbicacion.getText().trim());
             String estado = fEstado.getValue();
             p.setEstadoFisico(estado == null || estado.isBlank() ? null : estado);
-            p.setDescripcion(fDesc.getText().trim());
+            p.setDescripcion(com.sibim.service.SituacionVehiculos.cambiada(bien.getDescripcion(), fDesc.getText(),
+                com.sibim.service.SituacionVehiculos.datos(bien.getDescripcion())));
             p.setFotosUrls(new ArrayList<>(galeria.fotos));
             return p;
         });

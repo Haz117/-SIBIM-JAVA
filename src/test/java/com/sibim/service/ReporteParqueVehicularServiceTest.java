@@ -170,6 +170,8 @@ class ReporteParqueVehicularServiceTest {
         Producto tractor = new Producto(); tractor.setClaveArmonizada("1.2.4.6.3.563"); tractor.setTipoBien("maquinaria");
         Producto motobomba = new Producto(); motobomba.setClaveArmonizada("1.2.4.6.2.562"); motobomba.setNoMotor("E1-99812");
         assertFalse(ReporteParqueVehicularService.esVehiculo(escritorio), "«Oficina» no es tipo de vehículo");
+        escritorio.setNoMotor("MUEBLE");
+        assertFalse(ReporteParqueVehicularService.esVehiculo(escritorio), "un motor sin ninguna cifra no es un motor");
         assertTrue(ReporteParqueVehicularService.esVehiculo(tractor));
         assertTrue(ReporteParqueVehicularService.esVehiculo(motobomba), "con número de motor");
         assertTrue(ReporteParqueVehicularService.esVehiculo(camioneta));

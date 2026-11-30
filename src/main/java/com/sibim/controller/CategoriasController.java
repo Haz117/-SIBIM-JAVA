@@ -398,6 +398,7 @@ public class CategoriasController {
 
         // OK button starts disabled until nombre is filled
         Node okBtn = DialogUtil.getOkButton(dialog.getDialogPane());
+        if (okBtn instanceof Button b) b.setText(isNew ? "Registrar" : "Guardar");
 
         TextField fNombre = new TextField(existing != null ? existing.getNombre() : "");
         fNombre.setPromptText("ej. Mobiliario, Equipo de Cómputo...");
@@ -406,6 +407,7 @@ public class CategoriasController {
         TextArea fDesc = new TextArea(existing != null && existing.getDescripcion() != null
             ? existing.getDescripcion() : "");
         fDesc.setPrefRowCount(2); fDesc.setMaxWidth(Double.MAX_VALUE);
+        fDesc.setWrapText(true);
         fDesc.setPromptText("Descripción opcional de la categoría");
 
         TextField fCodigoConac = new TextField(existing != null && existing.getCodigoConac() != null
@@ -450,6 +452,7 @@ public class CategoriasController {
             ToggleButton swatch = new ToggleButton();
             swatch.setToggleGroup(colorGroup);
             swatch.getStyleClass().add("color-swatch");
+            swatch.setAccessibleText("Color " + hex);
             swatch.setStyle("-fx-background-color: " + hex + ";");
             if (hex.equalsIgnoreCase(selectedColor[0])) swatch.setSelected(true);
             swatch.setOnAction(e -> { selectedColor[0] = hex; updateDot.run(); updatePreview.run(); });

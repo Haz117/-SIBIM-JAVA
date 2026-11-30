@@ -52,7 +52,7 @@ class PorRecibirDialog {
             AppColors.PURPLE, AppColors.PURPLE_D);
 
         VBox list = new VBox(10);
-        list.setPadding(new Insets(4));
+        list.setPadding(new Insets(12, 22, 12, 22));
 
         if (porRecibir.isEmpty()) {
             Label empty = new Label("No hay bienes por recibir");

@@ -939,7 +939,7 @@ public final class ConteoFisicoDialog {
             nombre.setText(grupo);
             nombre.setTooltip(new Tooltip(grupo));
             int[] avance = avanceGrupos.getOrDefault(grupo, new int[2]);
-            cuenta.setText(avance[0] > 0 ? avance[0] + " de " + avance[1] : String.valueOf(avance[1]));
+            cuenta.setText(avance[0] > 0 ? FormatUtils.miles(avance[0]) + " de " + FormatUtils.miles(avance[1]) : FormatUtils.miles(avance[1]));
             barra.setProgress(avance[1] > 0 ? (double) avance[0] / avance[1] : 0);
             ver(barra, avance[0] > 0);
             setGraphic(caja);

@@ -50,6 +50,8 @@ class ProductoTabPatrimonioFields {
     final TextField fNoMotor;
     final TextField fNoTarjeta;
     final TextField fNoPoliza;
+    /** Placas, estatus and papers of a vehicle, kept in its descripción. */
+    final CamposVehiculo vehiculo;
 
     ProductoTabPatrimonioFields(
             Producto existing,
@@ -150,7 +152,7 @@ class ProductoTabPatrimonioFields {
             return c;
         }));
         facturaOriginal = existing != null ? existing.getNumeroFactura() : null;
-        fNumeroFactura.focusedProperty().addListener((o, antes, ahora) -> { if (!ahora) pasarFolioFiscal(); });
+        fNumeroFactura.focusedProperty().addListener((o, antes, ahora) -> { if (!ahora) { pasarFolioFiscal(); escribirFactura(); } });
         lnkFolioALugar.setPadding(javafx.geometry.Insets.EMPTY);
         lnkFolioALugar.setOnAction(e -> ponerFolioEnSuLugar());
         fNumeroFactura.textProperty().addListener((o, a, b) -> verFolioALugar());
@@ -231,13 +233,15 @@ class ProductoTabPatrimonioFields {
 
         fNoTarjeta = new TextField(existing != null && existing.getNoTarjetaCirculacion() != null
                 ? existing.getNoTarjetaCirculacion() : "");
-        fNoTarjeta.setPromptText("Número de tarjeta de circulación");
+        fNoTarjeta.setPromptText("Número de la tarjeta");
         fNoTarjeta.getStyleClass().add("form-input");
 
         fNoPoliza = new TextField(existing != null && existing.getNoPolizaSeguro() != null
                 ? existing.getNoPolizaSeguro() : "");
-        fNoPoliza.setPromptText("Número de póliza de seguro");
+        fNoPoliza.setPromptText("Número de la póliza");
         fNoPoliza.getStyleClass().add("form-input");
+        vehiculo = new CamposVehiculo(existing, fNoTarjeta, fNoPoliza);
+        fClaveArm.textProperty().addListener((o, a, b) -> vehiculo.segunClave(b));
 
         // A folio with another shape is said while typing (12-nov-2026: 25 of 288 had an O for
         // a zero, a character short or the factura's own number); it is not blocked.
@@ -339,9 +343,8 @@ class ProductoTabPatrimonioFields {
 
         g = gridVeh;
         rp = seccion(g, "Vehículos", 0, false);
-        g.add(DialogUtil.fieldLabel("N° de Motor"), 0, rp); g.add(fNoMotor, 1, rp++);
-        g.add(DialogUtil.fieldLabel("N° Tarjeta Circ."), 0, rp); g.add(fNoTarjeta, 1, rp++);
-        g.add(DialogUtil.fieldLabel("N° Póliza Seguro"), 0, rp); g.add(fNoPoliza, 1, rp);
+        vehiculo.agregar(g, rp, fNoMotor);
+        vehiculo.segunClave(fClaveArm.getText());
 
         vista = armarVista();
     }
@@ -831,6 +834,7 @@ class ProductoTabPatrimonioFields {
         fNoMotor.textProperty().addListener((o, a, b)          -> markDirty.run());
         fNoTarjeta.textProperty().addListener((o, a, b)        -> markDirty.run());
         fNoPoliza.textProperty().addListener((o, a, b)         -> markDirty.run());
+        vehiculo.wireDirty(markDirty);
     }
 
     /** What to save as marca, modelo and serie: empty ("No tiene", or "SIN MARCA" typed) is null. */
@@ -974,6 +978,15 @@ class ProductoTabPatrimonioFields {
         fFolioFiscal.setText(texto.toUpperCase());
         fNumeroFactura.setText(facturaOriginal != null && !Producto.pareceFolioFiscal(facturaOriginal)
             ? facturaOriginal : "");
+    }
+
+    /** A factura typed now with the serie and the número together is written apart («A667» → «A 667»),
+     *  as its XML gives it. One the bien already had stays until «Lo seguro» writes them all. */
+    void escribirFactura() {
+        String texto = fNumeroFactura.getText().trim();
+        if (texto.equals(facturaOriginal == null ? "" : facturaOriginal.trim())) return;
+        String bien = com.sibim.service.CalidadDatosService.escribirFactura(texto);
+        if (!bien.equals(texto)) fNumeroFactura.setText(bien);
     }
 
     /** What the vida útil field says now, text being typed included; emptied = none

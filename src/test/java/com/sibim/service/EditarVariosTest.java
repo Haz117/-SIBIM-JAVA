@@ -124,4 +124,55 @@ class EditarVariosTest {
         assertNull(ProductoUtils.residualSugerido(BigDecimal.ZERO));
         assertNull(ProductoUtils.residualSugerido(null));
     }
+
+    /** 27 to 29-nov-2026: one póliza typed on 29 vehicles and the descripción on 39 bienes, one by one. */
+    @Test
+    void agregarALaDescripcion_despuesDeLoSuyo_sinRepetirlo_yConLosDatosDelVehiculo() {
+        Producto a = bien("SOP/1", "1"), b = bien("SOP/2", "1"), c = bien("SOP/3", "1"), d = bien("SOP/4", "1");
+        a.setDescripcion("Inventario anterior: PRU-1. Placas: PRU0001. Seguro: no.");
+        b.setDescripcion("Inventario anterior: PRU-2. Pick up, 4 cilindros.");
+        d.setDescripcion("CON RACK");
+
+        List<Renglon> r = EditarVarios.revisar(List.of(a, b, c, d), List.of(EditarVarios.agregarALaDescripcion(" PICK UP 4 CILINDROS ")));
+
+        assertEquals(List.of("SOP/1", "SOP/3", "SOP/4"), r.stream().map(x -> x.bien().getCodigo()).toList(), "SOP/2 ya lo dice");
+        assertEquals("Inventario anterior: PRU-1. PICK UP 4 CILINDROS. Placas: PRU0001. Seguro: no.", r.get(0).nuevo().getDescripcion());
+        assertEquals("PICK UP 4 CILINDROS", r.get(1).nuevo().getDescripcion());
+        assertEquals("CON RACK. PICK UP 4 CILINDROS", r.get(2).nuevo().getDescripcion());
+        assertEquals("Descripción: Inventario anterior: PRU-1. → Inventario anterior: PRU-1. PICK UP 4 CILINDROS.", r.get(0).resumen());
+    }
+
+    @Test
+    void agregarALaDescripcion_unNumeroDentroDeOtro_noEsElMismo() {
+        Producto a = bien("SOP/1", "1"), b = bien("SOP/2", "1");
+        a.setDescripcion("CAJA 123");
+        b.setDescripcion("CAJA 12, AZUL");
+        List<Renglon> r = EditarVarios.revisar(List.of(a, b), List.of(EditarVarios.agregarALaDescripcion("CAJA 12")));
+        assertEquals(List.of("CAJA 123. CAJA 12"), r.stream().map(x -> x.nuevo().getDescripcion()).toList());
+    }
+
+    @Test
+    void polizaYPapeles_soloALosVehiculos_yDeshacerRegresaSoloEsos() {
+        List<Producto> guardados = new ArrayList<>();
+        ProductoService servicio = new ProductoService(mock(ProductoRepository.class), mock(AuditLogRepository.class)) {
+            @Override public Producto save(Producto p) { guardados.add(p.copia()); return p.copia(); }
+        };
+        Producto camioneta = bien("SOP/1", "1"), silla = bien("SOP/2", "1");
+        camioneta.setTipoBien("Camioneta");
+        camioneta.setDescripcion("Inventario anterior: PRU-1. Placas: PRU0001. Tenencia pagada: no.");
+
+        List<Renglon> r = EditarVarios.revisar(List.of(camioneta, silla), List.of(EditarVarios.deVehiculo(Dato.POLIZA, "POL-1"),
+            EditarVarios.deVehiculo(Dato.TENENCIA, "si"), EditarVarios.deVehiculo(Dato.ESTATUS, "Funcionando")));
+
+        assertEquals(1, r.size(), "la silla no tiene póliza");
+        assertEquals("Póliza de seguro: (vacío) → POL-1 · Estatus: (vacío) → Funcionando · Tenencia pagada: No → Sí", r.get(0).resumen());
+        EditarVarios.Resultado res = EditarVarios.aplicar(servicio, r);
+        assertEquals("POL-1", guardados.get(0).getNoPolizaSeguro());
+        assertEquals("Inventario anterior: PRU-1. Placas: PRU0001. Estatus: Funcionando. Tenencia pagada: si.", guardados.get(0).getDescripcion());
+
+        guardados.clear();
+        EditarVarios.deshacer(servicio, res);
+        assertNull(guardados.get(0).getNoPolizaSeguro());
+        assertEquals("Inventario anterior: PRU-1. Placas: PRU0001. Tenencia pagada: no.", guardados.get(0).getDescripcion());
+    }
 }

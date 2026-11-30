@@ -68,11 +68,21 @@ public final class UnirEscritosDialog {
         si.setMinWidth(60);
         si.setMaxWidth(70);
         TableColumn<Repetido, String> dato = columna("Dato", 110, r -> r.campo().etiqueta);
-        dato.setMinWidth(100);
-        TableColumn<Repetido, String> antes = columna("Se escribe así", 300, Repetido::variante);
-        TableColumn<Repetido, String> cuantos = columna("Bienes", 90, r -> String.valueOf(r.bienes()));
-        cuantos.setMinWidth(90);
+        dato.setMinWidth(110);
+        dato.setMaxWidth(130);
+        TableColumn<Repetido, String> antes = columna("Se escribe así", 340, Repetido::variante);
+        // The width the two names need goes to them: this one took 160 px for a number.
+        TableColumn<Repetido, String> cuantos = columna("Bienes", 84, r -> FormatUtils.miles(r.bienes()));
+        cuantos.setMinWidth(84);
+        cuantos.setMaxWidth(92);
         TableColumn<Repetido, String> queda = columna("Queda como", 340, Repetido::queda);
+        for (TableColumn<Repetido, String> c : List.of(antes, queda)) c.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String t, boolean vacio) {
+                super.updateItem(t, vacio);
+                setText(vacio ? null : t);
+                setTooltip(vacio || t == null ? null : new Tooltip(t));
+            }
+        });
         tabla.getColumns().addAll(List.of(si, dato, antes, cuantos, queda));
         // Space ticks the row the keyboard is on, as in the other lists to pick from.
         tabla.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {

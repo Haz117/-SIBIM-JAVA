@@ -119,12 +119,12 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Aquí está solo lo nuevo: lo seguro de una vez, completar por factura, las fotos de una carpeta y la foto junto a su serie, los candidatos a baja, completar por grupos, el color que ya dice su nombre, lo que quedó más ordenado (Bienes › Más, Por hacer y las categorías), Movimientos y Depreciación, los QR hechos para el teléfono y lo que se ve mejor",
+                "Aquí está solo lo nuevo: lo seguro de una vez, completar por factura, las fotos de una carpeta y la foto junto a su serie, los candidatos a baja, completar por grupos, el color que ya dice su nombre, lo que quedó más ordenado (Bienes › Más, Por hacer y las categorías), Movimientos y Depreciación, los QR hechos para el teléfono, «Corregir nombre» y «Pasar a otra persona», los datos de los vehículos y lo que se ve mejor",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores (el valor residual, las facturas en PDF, la Auditoría, los vehículos…) está en las guías por tema (F2): «Corregir o registrar varios bienes seguidos», «Completar los datos de los bienes», «Encontrar y corregir bienes», «SIBIM más cómodo» y las demás"));
             p.add(probar(paso("mdi2c-check-decagram", VERDE, VERDE_D, "Lo seguro, de una vez", "productos", "#btnMasBienes",
-                "Inicio › Por hacer › «cambios que SIBIM hace sin dudas» (y Bienes › Más › «Lo seguro, de una vez…»): en una ventana, lo que ya tiene su factura, el folio fiscal a su lugar, MUEBLE a lo que no es vehículo, el 15 % de valor residual y el color que dice su nombre",
+                "Inicio › Por hacer › «cambios que SIBIM hace sin dudas» (y Bienes › Más › «Lo seguro, de una vez…»): en una ventana, lo que ya tiene su factura, las facturas escritas igual («CFDI905» queda «CFDI 905»), el folio fiscal a su lugar, MUEBLE a lo que no es vehículo, el 15 % de valor residual y el color que dice su nombre",
                 "Cada uno dice a cuántos bienes y trae un ejemplo; «Ver cuáles» enseña la lista. Quita la marca a lo que no quieras y pulsa «Aplicar lo marcado»",
                 "Cada arreglo hecho tiene su «Deshacer»; el valor residual solo va a las categorías donde ya se usa el 15 % (las demás, en Bienes › Más › «Valor residual»)",
                 "Por eso en Por hacer ya no salen por separado «Copiar datos», «Poner MUEBLE», «Poner el 15 %», «Pasarlo a su lugar» ni «Tomar el color»"),
@@ -192,6 +192,26 @@ final class TutorialGuias {
                 "El QR chico de la etiqueta oficial dice «Resguardante:» y «Adquirido:» completos (antes «Resg:» y «Adq:»)",
                 "«Imprimir etiquetas QR (PDF)»: todas del mismo tamaño, doce por hoja con línea punteada para recortar, el número grande en guinda y el QR igual en todas (antes cada una medía lo que su texto pedía)",
                 "La ventana del QR (botón «QR» o el QR de la ficha) se ve como la etiqueta: el número grande, el nombre completo y su área"));
+            // 30-nov-2026: «Corregir nombre» used to change who holds the bienes joined three people.
+            p.add(probar(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "¿La misma persona, u otra?", "reportes", "#listaListados .report-row",
+                "«Corregir nombre» es para arreglar cómo está escrito el nombre de una persona. Si el nombre que escribes es de otra que ya está, o no se parece, SIBIM lo pregunta antes: juntar a dos personas revuelve sus bienes",
+                "Si los bienes los tiene ahora otra persona, «Pasar a otra persona» (junto a «Corregir nombre» en la ficha de la persona, y en Resguardos › Más): sus resguardos se cancelan como se firmaron y se hace uno nuevo, para firma de quien recibe",
+                "Pasa lo que tiene en todas sus áreas, una por una, y al final pregunta por los bienes que tenga sin resguardo",
+                "Si de verdad juntas a dos, la Auditoría guarda los números y los folios que eran de cada una"),
+                "Abrir el reporte", abrir("reportes", "resguardante")));
+            // 27 to 29-nov-2026: one póliza on 29 vehicles and the descripción of 39 bienes, one by one.
+            p.add(paso("mdi2c-car-info", VERDE, VERDE_D, "Los datos de cada vehículo, en su campo", "productos", "#btnEditar",
+                "En el formulario, paso «Patrimonio» › «Vehículos»: placas, estatus, tarjeta de circulación, seguro, tenencia y verificación tienen su campo. Antes iban dentro de la descripción, y se perdían al escribirla otra vez",
+                "Reportes › «Situación de los vehículos» los lee de ahí; con el número de la tarjeta o de la póliza ya cuenta como «Sí»",
+                "Los formatos (anexo V.4, entrega-recepción y el resguardo del inventario) y la ficha que abre el QR ya no dicen los papeles en la descripción; las placas y el estatus, sí",
+                "La ficha que abre el QR tampoco lleva los números de motor, tarjeta y póliza: la puede abrir cualquiera que escanee la etiqueta. La ficha técnica de SIBIM, sí",
+                "La misma póliza a varios: selecciona los vehículos en Bienes, «Cambiar datos» y abajo, en «Vehículos», la póliza, el estatus, el seguro, la tenencia y la verificación",
+                "En «Cambiar datos» también está «Descripción › Agregar»: el texto va después de lo que ya dice cada bien, sin borrar su número anterior"));
+            p.add(paso("mdi2r-receipt", DORADO, DORADO_D, "Las facturas, escritas igual", "productos", "#btnEditar",
+                "Al escribir la factura, la serie y el número se separan solos: «A667» queda «A 667», como viene en su XML",
+                "Las que ya estaban juntas se arreglan en Bienes › Más › «Lo seguro, de una vez…», con «Ver cuáles» y «Deshacer»",
+                "Lo que no lleva ningún número («NO HAY DOCUMENTOS», «DONACION») ya no junta bienes como si fueran una sola compra, aunque esté mal escrito",
+                "No se tocan las que son una sola clave («N00099», «F-PRU-000001») ni los folios fiscales; el buscador las encuentra de las dos formas"));
             // 27-nov-2026: «mejora en UX, UI y diseño para que se vea mejor».
             p.add(paso("mdi2e-eye-check-outline", GUINDA, GUINDA_D, "Se ve mejor", "productos", "#table",
                 "En las fotos del formulario, la × para quitar una ya se ve (era un círculo blanco vacío); la principal dice «Principal» en guinda y las demás traen «Hacer principal»",
@@ -207,6 +227,13 @@ final class TutorialGuias {
                 "Abajo del menú tu nombre se lee completo, en dos renglones, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
                 "Con «Texto: Extra»: «Entrega-recepción» cabe en el menú, el título de cada pantalla se lee entero (sus botones pasan a solo ícono antes de cortarlo) y en Movimientos se leen los números de cada transferencia",
                 "La Auditoría dice «fotos (1 → 2)» cuando se agrega una foto y la principal no cambia (antes: «Se guardó sin cambios»)"));
+            p.add(paso("mdi2w-window-restore", GUINDA, GUINDA_D, "Las ventanas, más claras", null, null,
+                "Un botón que espera a que elijas algo se lee: es gris con su texto (antes, blanco sobre rosa pálido)",
+                "Las casillas marcadas son guinda en todas las ventanas, y los cuadros de texto grandes ya no llevan otro cuadro gris adentro",
+                "«Bienes por recibir», las solicitudes y «Errores de los equipos» ya no van pegados a la orilla; préstamos, comodatos y el acta de entrega llevan el mismo encabezado que las demás",
+                "«Comparar» dice el número de cada bien (dos iguales se llaman igual), y el Panel ejecutivo lo pone antes del nombre",
+                "«Dar de baja» dice de qué bien se trata en un renglón, y sus botones dicen lo que hacen",
+                "«Unir lo escrito de dos formas» da el espacio a los nombres, que salían cortados"));
             // Only what is new in this version; what came before is in the guides by topic (F2).
             enGrupo(p, 1, p.size(), NUEVO);
         } else {
@@ -222,6 +249,7 @@ final class TutorialGuias {
                 "En «Actualizar datos», un clic en una foto la abre en grande con la serie y el resguardante del bien abajo, para ver que sea la suya",
                 "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
                 "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
+                "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
                 "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado"));
             enGrupo(p, 1, p.size(), NUEVO);
         }
@@ -904,6 +932,7 @@ final class TutorialGuias {
             p.add(probar(paso("mdi2a-account-edit-outline", DORADO, DORADO_D, "Corregir el nombre de una persona", "reportes", "#listaListados .report-row",
                 "Busca a la persona en «Resguardos por resguardante» y pulsa «Corregir nombre»",
                 "Se corrige de una vez en sus bienes, sus resguardos vigentes y donde sea titular de área",
+                "Es para cómo está escrito el nombre. Si los bienes los tiene ahora otra persona, usa «Pasar a otra persona», ahí mismo: se hace un resguardo nuevo para firma",
                 "Al terminar, «Deshacer» lo regresa"),
                 "Abrir el reporte", abrir("reportes", "resguardante")));
             p.add(paso("mdi2p-paw-outline", VERDE, VERDE_D, "Activos Biológicos", "categorias", null,

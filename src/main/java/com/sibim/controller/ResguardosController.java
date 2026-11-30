@@ -407,29 +407,8 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
                         && ResguardoService.mismaPersona(r.getResguardanteNombre(), sel.getResguardanteNombre()))
                     .toList();
                 int bienes = suyos.stream().mapToInt(r -> r.getItems() == null ? 0 : r.getItems().size()).sum();
-                java.util.Optional<String> aQuien = com.sibim.controller.dialogs.ElegirPersonaDialog.show(c.inventario(), bienes);
-                if (aQuien.isEmpty()) return;
-                if (ResguardoService.mismaPersona(aQuien.get(), sel.getResguardanteNombre())) {
-                    NotificacionUtil.advertencia(scene, "Es la misma persona: elige a quien recibe los bienes");
-                    return;
-                }
-                List<Resguardo> delQueRecibe = c.resguardos().stream()
-                    .filter(r -> r.isActivo() && java.util.Objects.equals(r.getResguardanteArea(), sel.getResguardanteArea())
-                        && !suyos.contains(r) && ResguardoService.mismaPersona(r.getResguardanteNombre(), aQuien.get()))
-                    .toList();
-                com.sibim.controller.dialogs.PasarResguardoDialog.pedir(suyos, aQuien.get(), delQueRecibe).ifPresent(d ->
-                    DialogUtil.runAsyncWithProgress(scene, "Pasando los bienes…",
-                        () -> service.pasarAOtraPersona(suyos, aQuien.get(), d.cargo(), d.motivo()),
-                        nuevo -> {
-                            loadData();
-                            int n = nuevo.getItems() == null ? bienes : nuevo.getItems().size();
-                            NotificacionUtil.exito(scene, FormatUtils.plural(n, "bien pasó", "bienes pasaron") + " a "
-                                + nuevo.getResguardanteNombre() + " en el resguardo " + nuevo.getNumero());
-                            if (ConfirmacionUtil.elegir("Resguardo " + nuevo.getNumero(),
-                                    "¿Abrir el PDF para que " + nuevo.getResguardanteNombre() + " lo firme?", "Abrir el PDF", "Ahora no"))
-                                exportarPdfAsync(nuevo, scene);
-                        },
-                        e -> NotificacionUtil.error(scene, "No se pasaron los bienes: " + com.sibim.util.MensajeError.de(e))));
+                PasarBienes.elegir(sel.getResguardanteNombre(), c.inventario(), bienes, scene).ifPresent(aQuien ->
+                    PasarBienes.deUnArea(suyos, aQuien, c.resguardos(), scene, nuevo -> loadData()));
             },
             e -> NotificacionUtil.error(scene, "No se pudo cargar el inventario"));
     }

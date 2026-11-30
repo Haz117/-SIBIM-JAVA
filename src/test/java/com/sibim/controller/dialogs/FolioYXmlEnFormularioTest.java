@@ -133,4 +133,48 @@ class FolioYXmlEnFormularioTest extends ApplicationTest {
         conAmbos.setNumeroFactura("B 5630");
         assertFalse(campos(conAmbos).lnkFolioALugar.isVisible(), "un número de factura se queda");
     }
+
+    /** 29-nov-2026: «A667» typed and, two minutes later, corrected to «A 667». */
+    @Test
+    void laFacturaTecleada_seEscribeConSuEspacio_yLaQueYaTeniaSeQueda() {
+        Producto p = new Producto();
+        p.setId("p-fac"); p.setNombre("SILLA"); p.setCodigo("PRU/3"); p.setNumeroFactura("CFDI905");
+        ProductoTabPatrimonioFields f = campos(p);
+        interact(f::escribirFactura);
+        assertEquals("CFDI905", f.fNumeroFactura.getText(), "sin tocarla no cambia");
+        interact(() -> { f.fNumeroFactura.setText("a667"); f.escribirFactura(); });
+        assertEquals("A 667", f.fNumeroFactura.getText());
+        interact(() -> { f.fNumeroFactura.setText("F-PRU-000001"); f.escribirFactura(); });
+        assertEquals("F-PRU-000001", f.fNumeroFactura.getText());
+    }
+
+    /** 29-nov-2026: the papers of 29 vehicles were lost when their descripción was typed again. */
+    @Test
+    void elVehiculo_suPlacaYSusPapelesEnSuCampo_yLaDescripcionCompletaAlGuardar() {
+        Producto p = new Producto();
+        p.setId("p-veh"); p.setNombre("CAMIONETA"); p.setCodigo("PRU/4"); p.setTipoBien("Camioneta");
+        p.setDescripcion("Inventario anterior: PRU-9. Placas: PRU0009. Estatus: Funcionando. Seguro: no. Tenencia pagada: no.");
+        ProductoTabPatrimonioFields f = campos(p);
+        assertTrue(f.vehiculo.fPlacas.isVisible());
+        assertEquals("PRU0009", f.vehiculo.fPlacas.getText());
+        assertEquals(com.sibim.service.SituacionVehiculos.Tiene.NO, f.vehiculo.fTenencia.getValue());
+        assertEquals(com.sibim.service.SituacionVehiculos.Tiene.SIN_DATO, f.vehiculo.fVerificacion.getValue());
+        assertSame(p.getDescripcion(), f.vehiculo.descripcion(p.getDescripcion(), "Inventario anterior: PRU-9."), "sin cambios, igual");
+
+        interact(() -> {
+            f.vehiculo.fTenencia.setValue(com.sibim.service.SituacionVehiculos.Tiene.SI);
+            f.fNoPoliza.setText("POL-1");
+        });
+        assertTrue(f.vehiculo.fSeguro.isDisabled(), "con su póliza, tiene seguro");
+        assertEquals("Inventario anterior: PRU-9. PICK UP. Placas: PRU0009. Estatus: Funcionando. Tenencia pagada: si. Seguro: si.",
+            f.vehiculo.descripcion(p.getDescripcion(), "Inventario anterior: PRU-9. PICK UP"));
+
+        Producto silla = new Producto();
+        silla.setId("p-silla"); silla.setNombre("SILLA"); silla.setCodigo("PRU/5"); silla.setClaveArmonizada("1.2.4.1.1.511");
+        ProductoTabPatrimonioFields g = campos(silla);
+        assertFalse(g.vehiculo.fPlacas.isVisible(), "una silla no tiene placas");
+        assertEquals("CON RUEDAS", g.vehiculo.descripcion(null, " CON RUEDAS "));
+        interact(() -> g.fClaveArm.setText("1.2.4.4.1.541"));
+        assertTrue(g.vehiculo.fPlacas.isVisible(), "al elegir la categoría de vehículos");
+    }
 }

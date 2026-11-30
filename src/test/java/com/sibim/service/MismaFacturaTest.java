@@ -52,6 +52,8 @@ class MismaFacturaTest {
         assertNull(MismaFactura.clave("SIN DOCUMENTO"));
         assertNull(MismaFactura.clave("SIN FACTURA , COMODATO"));
         assertNull(MismaFactura.clave("s/f"));
+        for (String nada : List.of("SIN DOCUEMNTO", "NO HAY DOCUMENTOS", "S/FECHA", "NO DETERMINADO", "DONACION", "CFDI"))
+            assertNull(MismaFactura.clave(nada), nada);
         assertNull(MismaFactura.clave(" "));
         assertNull(MismaFactura.clave(null));
     }

@@ -72,7 +72,9 @@ public class ReporteFichaTecnicaService extends ReporteService {
      * at a tenth of its size on a phone, with a QR of its own to scan again and «—» in every empty
      * field). One column the width of a phone, the photo large, what tells where the bien is and who
      * holds it first, only the data it has, and whom to tell if it isn't where it should be. Anyone
-     * who scans the label can open it: no amounts, no history, no signatures.
+     * who scans the label can open it: no amounts, no history, no signatures and, of a vehicle, no
+     * papers nor the numbers of its motor, tarjeta and póliza (30-nov-2026: with the placas and the
+     * serie, enough to pass another vehicle off as it).
      */
     File exportFichaPublica(Producto p, String enlace) throws Exception {
         String safeName = p.getCodigo() != null ? p.getCodigo().replaceAll("[^a-zA-Z0-9_\\-]", "_") : "bien";
@@ -114,9 +116,7 @@ public class ReporteFichaTecnicaService extends ReporteService {
             List<String[]> datos = new ArrayList<>(List.of(
                 par("Marca", p.getMarca()), par("Modelo", p.getModelo()),
                 par("No. de serie", p.getNumeroSerie()), par("Color", p.getColor()),
-                par("Categoría", p.getCategoriaNombre()), par("Tipo de bien", p.getTipoBien()),
-                par("No. de motor", p.getNoMotor()), par("Tarjeta de circulación", p.getNoTarjetaCirculacion()),
-                par("Póliza de seguro", p.getNoPolizaSeguro())));
+                par("Categoría", p.getCategoriaNombre()), par("Tipo de bien", p.getTipoBien())));
             if (p.getStockActual() > 1) datos.add(par("Cantidad", FormatUtils.plural(p.getStockActual(), "pieza", "piezas")));
             seccionTelefono(cuerpo, "DATOS DEL BIEN", datos, 2, bold, reg);
 
@@ -132,7 +132,8 @@ public class ReporteFichaTecnicaService extends ReporteService {
             }
             seccionTelefono(cuerpo, "ADQUISICIÓN", compra, 2, bold, reg);
 
-            String obs = observaciones(p);
+            // Without the papers of a vehicle: whoever scans it read «Seguro: no. Tenencia pagada: no.»
+            String obs = observaciones(p, SituacionVehiculos.sinPapeles(p.getDescripcion()));
             if (!obs.isBlank()) {
                 cuerpo.add(tituloTelefono("DESCRIPCIÓN", bold));
                 cuerpo.add(new Paragraph(recortar(obs, 700)).setFont(reg).setFontSize(10f).setFontColor(TEXTO)
@@ -294,7 +295,7 @@ public class ReporteFichaTecnicaService extends ReporteService {
             doc.add(titulo("ADQUISICIÓN Y VALOR", bold));
             doc.add(cuadricula(adquisicion(p), bold, reg));
 
-            String obs = observaciones(p);
+            String obs = observaciones(p, p.getDescripcion());
             if (!obs.isBlank()) {
                 doc.add(titulo("DESCRIPCIÓN Y OBSERVACIONES", bold));
                 doc.add(new Paragraph(obs).setFont(reg).setFontSize(8.5f).setFontColor(TEXTO)
@@ -452,9 +453,9 @@ public class ReporteFichaTecnicaService extends ReporteService {
         return l;
     }
 
-    private static String observaciones(Producto p) {
+    private static String observaciones(Producto p, String descripcion) {
         StringBuilder sb = new StringBuilder();
-        if (hay(p.getDescripcion())) sb.append(p.getDescripcion().trim());
+        if (hay(descripcion)) sb.append(descripcion.trim());
         if (hay(p.getNotasMantenimiento())) {
             if (!sb.isEmpty()) sb.append("\n");
             sb.append("Mantenimiento: ").append(p.getNotasMantenimiento().trim());

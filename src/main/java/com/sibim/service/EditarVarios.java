@@ -42,7 +42,16 @@ public final class EditarVarios {
         TIPO_BIEN("Tipo de bien", Producto::getTipoBien, (p, v) -> p.setTipoBien((String) v)),
         MARCA("Marca", Producto::getMarca, (p, v) -> p.setMarca((String) v)),
         MODELO("Modelo", Producto::getModelo, (p, v) -> p.setModelo((String) v)),
-        UBICACION("Ubicación", Producto::getUbicacion, (p, v) -> p.setUbicacion((String) v));
+        UBICACION("Ubicación", Producto::getUbicacion, (p, v) -> p.setUbicacion((String) v)),
+        // Its own text, without what it keeps of a vehicle (SituacionVehiculos): those are the next ones.
+        DESCRIPCION("Descripción", p -> SituacionVehiculos.libre(p.getDescripcion()),
+            (p, v) -> p.setDescripcion(SituacionVehiculos.con((String) v, SituacionVehiculos.datos(p.getDescripcion())))),
+        // 27-nov-2026: one póliza typed on 29 vehicles, a minute each.
+        POLIZA("Póliza de seguro", Producto::getNoPolizaSeguro, (p, v) -> p.setNoPolizaSeguro((String) v)),
+        ESTATUS("Estatus", p -> SituacionVehiculos.datos(p.getDescripcion()).estatus(), (p, v) -> SituacionVehiculos.poner(p, 'E', (String) v)),
+        SEGURO("Seguro", p -> SituacionVehiculos.datos(p.getDescripcion()).seguro(), (p, v) -> SituacionVehiculos.poner(p, 'S', (String) v)),
+        TENENCIA("Tenencia pagada", p -> SituacionVehiculos.datos(p.getDescripcion()).tenencia(), (p, v) -> SituacionVehiculos.poner(p, 'T', (String) v)),
+        VERIFICACION("Verificación", p -> SituacionVehiculos.datos(p.getDescripcion()).verificacion(), (p, v) -> SituacionVehiculos.poner(p, 'V', (String) v));
 
         public final String etiqueta;
         private final Function<Producto, Object> leer;
@@ -62,6 +71,10 @@ public final class EditarVarios {
             if (v instanceof BigDecimal b) return FormatUtils.formatCurrency(b);
             if (v instanceof LocalDate d) return FormatUtils.formatDate(d);
             if (v instanceof Integer i) return i + (i == 1 ? " año" : " años");
+            if (this == SEGURO || this == TENENCIA || this == VERIFICACION) {
+                SituacionVehiculos.Tiene t = SituacionVehiculos.tiene(v.toString());
+                if (t != SituacionVehiculos.Tiene.SIN_DATO) return t.texto();
+            }
             return v.toString().trim();
         }
     }
@@ -90,6 +103,23 @@ public final class EditarVarios {
     public static Cambio residualDeCadaUno() {
         return new Cambio(Dato.VALOR_RESIDUAL, p -> ProductoUtils.residualSugerido(p.getPrecioCompra()),
             "el " + ProductoUtils.PORCENTAJE_RESIDUAL.toPlainString() + " % del costo de cada uno");
+    }
+
+    /** A dato only of the vehicles among the selected ones: a desk has no póliza. */
+    public static Cambio deVehiculo(Dato dato, String valor) {
+        return new Cambio(dato, p -> ReporteParqueVehicularService.esVehiculo(p) ? valor : null, dato.texto(valor));
+    }
+
+    /** «Agregar a la descripción»: the text after what each descripción already says, as Patrimonio
+     *  typed it bien by bien on 39 (27 to 29-nov-2026). One that already says it is left as it is. */
+    public static Cambio agregarALaDescripcion(String texto) {
+        String t = texto.trim();
+        return new Cambio(Dato.DESCRIPCION, p -> {
+            String antes = SituacionVehiculos.libre(p.getDescripcion());
+            // Whole words: «SERIE 12» is not said by «SERIE 123».
+            if ((" " + CalidadDatosService.claveTexto(antes) + " ").contains(" " + CalidadDatosService.claveTexto(t) + " ")) return null;
+            return antes.isEmpty() ? t : antes + (antes.matches("(?s).*[.!?]") ? " " : ". ") + t;
+        }, "lo que dice, y después «" + t + "»");
     }
 
     /** One bien in the review: what it has and what it gets, only for what changes. */

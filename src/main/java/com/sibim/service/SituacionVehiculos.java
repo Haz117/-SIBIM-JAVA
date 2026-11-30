@@ -13,6 +13,10 @@ import java.util.regex.Pattern;
  * vehicles, 45 without seguro, 70 without verificación, 64 without the tenencia paid, 16 broken
  * down, 6 retained and 19 without placas, and no screen said so). A tarjeta de circulación or a
  * póliza captured in their fields counts as having it.
+ *
+ * <p>Written too since 30-nov-2026: in the form each one has its own field, apart from the
+ * descripción, which still keeps them (29 vehicles lost theirs when their descripción was typed
+ * again). The formats print the descripción without the papers.
  */
 public final class SituacionVehiculos {
 
@@ -89,6 +93,93 @@ public final class SituacionVehiculos {
         if (t.startsWith("SI") || t.equals("S") || t.startsWith("VIGENTE") || t.startsWith("PAGAD")) return Tiene.SI;
         if (t.startsWith("NO") || t.equals("N") || t.startsWith("VENCID")) return Tiene.NO;
         return Tiene.SIN_DATO;
+    }
+
+    // ── Escribirlos ───────────────────────────────────────────────────────────
+
+    /** What the descripción says of the vehicle, each one as it is written; "" when it doesn't say. */
+    public record Datos(String placas, String estatus, String tarjeta, String tenencia, String seguro, String verificacion) {
+        public Datos {
+            placas = limpio(placas);
+            estatus = limpio(estatus);
+            tarjeta = limpio(tarjeta);
+            tenencia = limpio(tenencia);
+            seguro = limpio(seguro);
+            verificacion = limpio(verificacion);
+        }
+        public boolean vacio() {
+            return (placas + estatus + tarjeta + tenencia + seguro + verificacion).isEmpty();
+        }
+        /** A period would end the sentence it is read back from. */
+        private static String limpio(String v) {
+            return v == null ? "" : v.replace('.', ' ').replaceAll("\\s+", " ").trim();
+        }
+    }
+
+    /** One of the six sentences, with the space after it. */
+    private static final Pattern DATO = Pattern.compile("(?iu)(?<!\\p{L})(?:placas|estatus|tarjeta de circulaci[oó]n"
+        + "|tenencia(?:\\s+pagada)?|seguro|verificaci[oó]n)\\s*:[^.]*\\.[ \\t]*");
+    /** The four papers alone: what the formats don't print (29-nov-2026: erased by hand from 29 vehicles). */
+    private static final Pattern PAPEL = Pattern.compile("(?iu)(?<!\\p{L})(?:tarjeta de circulaci[oó]n"
+        + "|tenencia(?:\\s+pagada)?|seguro|verificaci[oó]n)\\s*:[^.]*\\.[ \\t]*");
+
+    public static Datos datos(String descripcion) {
+        String d = Objects.requireNonNullElse(descripcion, "");
+        return new Datos(grupo(PLACAS, d), grupo(ESTATUS, d), grupo(TARJETA, d), grupo(TENENCIA, d), grupo(SEGURO, d), grupo(VERIFICACION, d));
+    }
+
+    /** The descripción without those six: what is written in its own box of the form. */
+    public static String libre(String descripcion) {
+        return descripcion == null ? "" : DATO.matcher(descripcion).replaceAll("").replaceAll("[ \\t]{2,}", " ").trim();
+    }
+
+    /** The descripción for a format: without the papers (tarjeta, tenencia, seguro, verificación). */
+    public static String sinPapeles(String descripcion) {
+        return descripcion == null ? null : PAPEL.matcher(descripcion).replaceAll("").replaceAll("[ \\t]{2,}", " ").trim();
+    }
+
+    /** The descripción whole again: what was written in its box, and the six after it. */
+    public static String con(String libre, Datos d) {
+        StringBuilder t = new StringBuilder(libre == null ? "" : libre.trim());
+        if (d == null || d.vacio()) return t.toString();
+        if (!t.isEmpty() && !t.toString().matches("(?s).*[.!?]")) t.append('.');
+        agregar(t, "Placas", d.placas());
+        agregar(t, "Estatus", d.estatus());
+        agregar(t, "Tarjeta de circulación", d.tarjeta());
+        agregar(t, "Tenencia pagada", d.tenencia());
+        agregar(t, "Seguro", d.seguro());
+        agregar(t, "Verificación", d.verificacion());
+        return t.toString();
+    }
+
+    /** {@link #con}, leaving {@code antes} as it was written when nothing of it changed. */
+    public static String cambiada(String antes, String libre, Datos d) {
+        String l = libre == null ? "" : libre.trim();
+        return antes != null && l.equals(libre(antes)) && d.equals(datos(antes)) ? antes : con(l, d);
+    }
+
+    /** One of the six on a bien: the Estatus, the Seguro, the Tenencia or the Verificación, by its letter. */
+    static void poner(Producto p, char cual, String valor) {
+        Datos d = datos(p.getDescripcion());
+        p.setDescripcion(con(libre(p.getDescripcion()), new Datos(d.placas(), cual == 'E' ? valor : d.estatus(), d.tarjeta(),
+            cual == 'T' ? valor : d.tenencia(), cual == 'S' ? valor : d.seguro(), cual == 'V' ? valor : d.verificacion())));
+    }
+
+    private static void agregar(StringBuilder t, String que, String valor) {
+        if (valor.isEmpty()) return;
+        if (!t.isEmpty()) t.append(' ');
+        t.append(que).append(": ").append(valor).append('.');
+    }
+
+    /** «si», «no» or nothing written, as {@link #de} understands it. */
+    public static Tiene tiene(String escrito) {
+        return siNo(Objects.requireNonNullElse(escrito, ""));
+    }
+
+    /** What is written for {@code t}, keeping {@code antes} when it already says so («Pagada»). */
+    public static String escrito(Tiene t, String antes) {
+        if (t == tiene(antes) && t != Tiene.SIN_DATO) return antes;
+        return t == Tiene.SI ? "si" : t == Tiene.NO ? "no" : "";
     }
 
     private static String grupo(Pattern p, String s) {

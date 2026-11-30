@@ -69,7 +69,7 @@ public final class PanelEjecutivoDialog {
         bar.getStyleClass().add("toast-countdown");
         VBox barBox = new VBox(4, barLbl, bar);
 
-        Label coverage = new Label(r.bienesConDatosDepreciacion() + " de " + r.totalBienes()
+        Label coverage = new Label(FormatUtils.miles(r.bienesConDatosDepreciacion()) + " de " + FormatUtils.miles(r.totalBienes())
             + " bienes activos tienen datos completos de depreciación (fecha de adquisición y vida útil)"
             + (r.totalBienes() > r.bienesConDatosDepreciacion()
                 ? " — el resto no se incluye en este cálculo." : "."));
@@ -104,7 +104,9 @@ public final class PanelEjecutivoDialog {
                 ico.getStyleClass().add("timeline-icon");
 
                 VBox details = new VBox(1);
-                Label nombreLbl = new Label(p.getNombre() + (p.getCodigo() != null ? "  [" + p.getCodigo() + "]" : ""));
+                // The number first: after a long name it was the part cut off.
+                Label nombreLbl = new Label((p.getCodigo() != null ? p.getCodigo() + " · " : "") + p.getNombre());
+                nombreLbl.setTooltip(new javafx.scene.control.Tooltip(nombreLbl.getText()));
                 nombreLbl.getStyleClass().add("timeline-detail");
                 var finVidaUtil = p.getFechaAdquisicion().plusYears(p.getVidaUtilAnios());
                 Label detLbl = new Label((p.getArea() != null ? p.getArea() : "—")

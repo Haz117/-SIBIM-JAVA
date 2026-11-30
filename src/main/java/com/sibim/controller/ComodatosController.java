@@ -395,7 +395,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         lblError.setVisible(false);
 
         VBox content = new VBox(10, header, form, lblError);
-        content.setPadding(new Insets(0, 16, 16, 16));
+        VBox.setMargin(lblError, new Insets(0, 22, 12, 22));
         DialogUtil.setScrollableContent(dialog.getDialogPane(), content);
 
         Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);

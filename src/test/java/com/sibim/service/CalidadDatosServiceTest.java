@@ -460,4 +460,61 @@ class CalidadDatosServiceTest {
         assertTrue(CalidadDatosService.parecidoA("", conocidos).isEmpty());
         assertTrue(CalidadDatosService.parecidoA("LIC. TANYA EJEMPLO FICTICIO", List.of()).isEmpty());
     }
+
+    // ── ¿De quién es el nombre nuevo? ─────────────────────────────────────────
+
+    /** 27-nov-2026: «Corregir nombre» used to change who holds the bienes left three people as one. */
+    @Test
+    void corregirNombre_distingueLaMismaPersonaDeOtra() {
+        List<String> conocidos = List.of("PEDRO GÓNZALEZ RUIZ", "ANA EJEMPLO FICTICIA", "TANYA PRUEBA LOPEZ", "TANIA PRUEBA LOPEZ");
+        var misma = CalidadDatosService.DeQuien.LA_MISMA;
+        for (String[] par : new String[][]{{"PEDRO GÓNZALEZ RUIZ", "PEDRO GONZÁLEZ RUIZ"}, {"PEDRO GÓNZALEZ RUIZ", "LIC. PEDRO GONZALEZ RUIZ"},
+                {"PEDRO GÓNZALEZ RUIZ", "RUIZ GONZALEZ PEDRO"}, {"PEDRO GÓNZALEZ RUIZ", "PEDRO GONZALEZ RUIS"}, {"ANA EJEMPLO", "ANA LUISA EJEMPLO FICTICIO"},
+                {"PEDRO GÓNZALEZ RUIZ", "PEDRO GONZALEZ RUEDA"}, {"ANA", "ANA EJEMPLO"}})
+            assertEquals(misma, CalidadDatosService.deQuienEs(par[0], par[1], conocidos), par[0] + " → " + par[1]);
+
+        assertEquals(CalidadDatosService.DeQuien.OTRA_QUE_YA_ESTA,
+            CalidadDatosService.deQuienEs("PEDRO GÓNZALEZ RUIZ", "Ana Ejemplo  Ficticia", conocidos));
+        assertEquals(CalidadDatosService.DeQuien.OTRA_QUE_YA_ESTA,
+            CalidadDatosService.deQuienEs("TANYA PRUEBA LOPEZ", "TANIA PRUEBA LOPEZ", conocidos), "juntar dos no se deshace solo: se pregunta");
+        assertEquals(CalidadDatosService.DeQuien.OTRA, CalidadDatosService.deQuienEs("PEDRO GÓNZALEZ RUIZ", "LUIS INVENTADO SOTO", conocidos));
+    }
+
+    @Test
+    void corregirNombre_siSeJuntaConOtra_AuditoriaGuardaCualesEran() throws Exception {
+        List<Producto> inventario = List.of(bien("a", "A/10", "PEDRO PRUEBA RUIZ"), bien("b", "A/2", "PEDRO PRUEBA RUIZ"),
+            bien("c", "A/3", "ANA EJEMPLO SOTO"));
+        List<Resguardo> resguardos = List.of(resguardo("vig", "PEDRO PRUEBA RUIZ", Resguardo.ESTADO_ACTIVO, "a"));
+        Resguardante persona = ResguardoService.porResguardante(resguardos, inventario).stream()
+            .filter(p -> p.nombre().startsWith("PEDRO")).findFirst().orElseThrow();
+
+        service.corregirNombre(persona, "ANA EJEMPLO SOTO", inventario);
+        verify(audit).log(eq("persona"), anyString(), eq("ANA EJEMPLO SOTO"), eq("actualizar"),
+            endsWith("eran de «PEDRO PRUEBA RUIZ»: A/2, A/10; RSG-vig"));
+
+        service.corregirNombre(persona, "PEDRO PRUEBA RUÍZ", inventario);
+        verify(audit).log(eq("persona"), anyString(), eq("PEDRO PRUEBA RUÍZ"), eq("actualizar"), endsWith("1 resguardo vigente"));
+    }
+
+    // ── Facturas escritas igual ───────────────────────────────────────────────
+
+    @Test
+    void facturas_laSerieAparteDelNumero_yLoDemasSeQueda() {
+        assertEquals("CFDI 905", CalidadDatosService.escribirFactura("CFDI905"));
+        assertEquals("A 98765", CalidadDatosService.escribirFactura(" a98765 "));
+        for (String igual : List.of("A 667", "N00099", "F-PRU-000001", "INV2000000000000001", "PRUEBA8199", "139", "DONACION", "A-9999",
+                "3822637C-8B6A-410A-B1C2-0123456789AB", "A667 BIS"))
+            assertEquals(igual, CalidadDatosService.escribirFactura(igual));
+        assertNull(CalidadDatosService.escribirFactura(null));
+
+        Producto a = bien("a", "A/1", "X"), b = bien("b", "A/2", "X"), c = bien("c", "A/3", "X"), baja = bien("d", "A/4", "X");
+        a.setNumeroFactura("CFDI905"); b.setNumeroFactura("CFDI905"); c.setNumeroFactura("A 667"); baja.setNumeroFactura("B12");
+        baja.setFechaBaja(LocalDate.of(2026, 1, 1));
+        var r = CalidadDatosService.facturasPorEscribir(List.of(a, b, c, baja));
+        assertEquals(1, r.size());
+        assertEquals("CFDI905", r.get(0).variante());
+        assertEquals(2, r.get(0).bienes());
+        assertEquals("CFDI 905", r.get(0).queda());
+        assertEquals(MismaFactura.clave("CFDI905"), MismaFactura.clave("CFDI 905"), "la misma compra de las dos formas");
+    }
 }

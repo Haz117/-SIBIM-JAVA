@@ -219,7 +219,8 @@ public class ImportacionBienesDialog {
         VBox.setMargin(dropZone, new Insets(0, 18, 0, 18));
         VBox.setMargin(preview, new Insets(0, 18, 0, 18));
         VBox content = new VBox(12, header, instructions, new Separator(), dropZone, fileRow, lblResumen, preview);
-        content.setPadding(new Insets(0, 0, 12, 0));
+        // As a margin: the dialog stylesheet sets the content's own padding to 0.
+        VBox.setMargin(fileRow, new Insets(0, 0, 14, 0));
         dialog.getDialogPane().setContent(content);
 
         // Mutable state shared between closures

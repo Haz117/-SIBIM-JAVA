@@ -21,6 +21,7 @@ public final class LoSeguro {
         // change many at once and move that time.
         FACTURA("Lo que ya tiene su factura", "Proveedor, folio fiscal y fecha que tienen otros bienes de la misma compra, a los que no los "
             + "tienen; costo, vida útil, color, marca, modelo y tipo, solo entre los del mismo nombre. Solo cuando todos los que lo tienen dicen lo mismo"),
+        ESCRITA("Las facturas, escritas igual", "La serie y el número separados, como vienen en su XML: «CFDI905» queda «CFDI 905»"),
         FOLIO("El folio fiscal, a su lugar", "El UUID que quedó escrito en «Factura» pasa a «Folio fiscal»; en los formatos se imprime igual"),
         TIPO("MUEBLE a lo que no es vehículo", "El tipo de bien de los que no lo tienen y, por su clave CONAC, no son vehículo; los vehículos no se tocan"),
         RESIDUAL("El valor residual, el 15 % del costo", "A los que tienen costo y el residual en $0, de las categorías donde ya se usa el 15 %"),
@@ -35,12 +36,13 @@ public final class LoSeguro {
      * bien has the 15 % yet: there is no criterion to follow there).
      * @param colores for {@link Arreglo#COLOR}, each bien's color; empty for the others
      * @param deSuFactura for {@link Arreglo#FACTURA}, what each dato puts on which bienes; empty for the others
+     * @param escritas for {@link Arreglo#ESCRITA}, each factura and how it is to be written; empty for the others
      */
     public record Propuesta(Arreglo arreglo, List<Producto> bienes, Map<Producto, String> colores,
-                            List<MismaFactura.Cambio> deSuFactura, String ejemplo, String fuera) {
+                            List<MismaFactura.Cambio> deSuFactura, List<CalidadDatosService.Repetido> escritas, String ejemplo, String fuera) {
 
         Propuesta(Arreglo arreglo, List<Producto> bienes, Map<Producto, String> colores, String ejemplo, String fuera) {
-            this(arreglo, bienes, colores, List.of(), ejemplo, fuera);
+            this(arreglo, bienes, colores, List.of(), List.of(), ejemplo, fuera);
         }
 
         /** The datos it puts: one per bien, or each dato of each bien for «lo de su factura». */
@@ -58,9 +60,19 @@ public final class LoSeguro {
             Map<String, Producto> suyos = new LinkedHashMap<>();
             deSuFactura.forEach(c -> c.bienes().forEach(p -> suyos.putIfAbsent(p.getId(), p)));
             MismaFactura.Cambio e = deSuFactura.get(0);
-            out.add(new Propuesta(Arreglo.FACTURA, new ArrayList<>(suyos.values()), Map.of(), deSuFactura,
+            out.add(new Propuesta(Arreglo.FACTURA, new ArrayList<>(suyos.values()), Map.of(), deSuFactura, List.of(),
                 e.dato().etiqueta.toLowerCase(Locale.forLanguageTag("es-MX")) + " " + e.dato().texto(e.nuevo()) + " a "
                     + FormatUtils.plural(e.bienes().size(), "bien", "bienes") + " de la factura " + e.factura(), null));
+        }
+        List<CalidadDatosService.Repetido> escritas = CalidadDatosService.facturasPorEscribir(bienes);
+        if (!escritas.isEmpty()) {
+            Set<String> variantes = new HashSet<>();
+            escritas.forEach(r -> variantes.add(r.variante()));
+            List<Producto> suyos = bienes.stream()
+                .filter(p -> p.getFechaBaja() == null && p.getNumeroFactura() != null && variantes.contains(p.getNumeroFactura())).toList();
+            CalidadDatosService.Repetido e = escritas.get(0);
+            out.add(new Propuesta(Arreglo.ESCRITA, suyos, Map.of(), List.of(), escritas,
+                "«" + e.variante() + "» → «" + e.queda() + "» en " + FormatUtils.plural(e.bienes(), "bien", "bienes"), null));
         }
         List<Producto> folios = CalidadDatosService.folioEnFactura(bienes);
         if (!folios.isEmpty()) {
@@ -103,11 +115,13 @@ public final class LoSeguro {
     }
 
     /** What was done, to undo it: ids for the tipo and the residual, the bienes as they were for the
-     *  folios, each color's ids for the colors, what was saved for «lo de su factura» (and what failed). */
+     *  folios, each color's ids for the colors, what was saved for «lo de su factura» (and what failed),
+     *  each factura written again and its bienes. */
     public record Hecho(Arreglo arreglo, int cuantos, List<String> ids, List<Producto> antes, Map<String, List<String>> colores,
-                        MismaFactura.Resultado deSuFactura, List<MismaFactura.Cambio> cambios, List<String> fallas) {
+                        MismaFactura.Resultado deSuFactura, List<MismaFactura.Cambio> cambios,
+                        List<CalidadDatosService.Unido> escritas, List<String> fallas) {
         Hecho(Arreglo arreglo, int cuantos, List<String> ids, List<Producto> antes, Map<String, List<String>> colores) {
-            this(arreglo, cuantos, ids, antes, colores, null, List.of(), List.of());
+            this(arreglo, cuantos, ids, antes, colores, null, List.of(), List.of(), List.of());
         }
     }
 
@@ -116,7 +130,12 @@ public final class LoSeguro {
         return switch (p.arreglo()) {
             case FACTURA -> {
                 MismaFactura.Resultado r = MismaFactura.aplicar(servicio, p.deSuFactura());
-                yield new Hecho(p.arreglo(), r.guardados().size(), List.of(), List.of(), Map.of(), r, p.deSuFactura(), r.fallas());
+                yield new Hecho(p.arreglo(), r.guardados().size(), List.of(), List.of(), Map.of(), r, p.deSuFactura(), List.of(), r.fallas());
+            }
+            case ESCRITA -> {
+                List<CalidadDatosService.Unido> u = calidad.unirEscritos(p.escritas());
+                yield new Hecho(p.arreglo(), u.stream().mapToInt(x -> x.ids().size()).sum(), List.of(), List.of(), Map.of(),
+                    null, List.of(), u, List.of());
             }
             case FOLIO -> {
                 List<Producto> antes = p.bienes().stream().map(Producto::copia).toList();
@@ -141,6 +160,7 @@ public final class LoSeguro {
     public static int deshacer(CalidadDatosService calidad, ProductoService servicio, Hecho h) throws java.sql.SQLException {
         return switch (h.arreglo()) {
             case FACTURA -> MismaFactura.deshacer(servicio, h.deSuFactura(), h.cambios());
+            case ESCRITA -> calidad.separarEscritos(h.escritas());
             case FOLIO -> calidad.regresarFolioFiscal(h.antes());
             case TIPO -> calidad.quitarTexto(CalidadDatosService.Dato.TIPO, "MUEBLE", h.ids());
             case RESIDUAL -> calidad.quitarResidual(h.ids());

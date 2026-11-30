@@ -190,7 +190,8 @@ public class ReporteBienesMueblesService extends ReporteService {
                 table.addCell(dataCell(nvl(p.getCodigo()), reg, bg, linea, TextAlignment.CENTER));
                 table.addCell(dataCell(nvl(p.getUbicacion()), reg, bg, linea, TextAlignment.LEFT));
                 table.addCell(dataCell(String.valueOf(p.getStockActual()), reg, bg, linea, TextAlignment.CENTER));
-                table.addCell(dataCell(nvl(p.getNombre()) + (p.getDescripcion() != null && !p.getDescripcion().isBlank() ? ". " + p.getDescripcion() : ""), reg, bg, linea, TextAlignment.LEFT));
+                String desc = nvl(SituacionVehiculos.sinPapeles(p.getDescripcion()));
+                table.addCell(dataCell(nvl(p.getNombre()) + (desc.isBlank() ? "" : ". " + desc), reg, bg, linea, TextAlignment.LEFT));
                 table.addCell(dataCell(nvl(p.getMarca()), reg, bg, linea, TextAlignment.LEFT));
                 table.addCell(dataCell(nvl(p.getModelo()), reg, bg, linea, TextAlignment.LEFT));
                 table.addCell(dataCell(nvl(p.getNumeroSerie()), reg, bg, linea, TextAlignment.CENTER));

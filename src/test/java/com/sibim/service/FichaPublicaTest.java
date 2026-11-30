@@ -66,6 +66,25 @@ class FichaPublicaTest {
             "la ficha interna sí conserva los montos: " + interna);
     }
 
+    /** 30-nov-2026: the descripción of 60 vehicles says which papers they don't have; whoever scans
+     *  the label read it. Placas and estatus stay, and the internal ficha says it all. */
+    @Test
+    void laFichaQueSeDescarga_noDiceLosPapelesDelVehiculo() throws Exception {
+        Producto p = bien();
+        p.setDescripcion("Pick up. Placas: PRU0001. Estatus: Funcionando. Tarjeta de circulación: no. Tenencia pagada: no. Seguro: no. Verificación: no.");
+        p.setNumeroSerie("SERIE-PRUEBA-1");
+        p.setNoMotor("MOT-777");
+        p.setNoTarjetaCirculacion("TAR-888");
+        p.setNoPolizaSeguro("POL-999");
+        String publica = texto(new ReporteFichaTecnicaService().exportFichaPublica(p, "https://x/fichas/b-1.pdf"));
+        assertTrue(publica.contains("Pick up. Placas: PRU0001. Estatus: Funcionando."), publica);
+        assertFalse(publica.contains("Seguro") || publica.contains("Tenencia") || publica.contains("Verificaci"), publica);
+        assertTrue(publica.contains("SERIE-PRUEBA-1"), "con la serie se reconoce el bien: " + publica);
+        assertFalse(publica.contains("MOT-777") || publica.contains("TAR-888") || publica.contains("POL-999"), publica);
+        String interna = texto(new ReporteFichaTecnicaService().exportFichaTecnica(p, List.of()));
+        assertTrue(interna.contains("Seguro: no.") && interna.contains("MOT-777") && interna.contains("TAR-888") && interna.contains("POL-999"), interna);
+    }
+
     /** 27-nov-2026: it was the letter-size ficha, read at a tenth of its size on the phone that
      *  scanned the label. Now one page the width of a phone, as long as what it says, with no QR
      *  of its own to scan again and no «—» for each empty field. */

@@ -74,7 +74,7 @@ public class ReporteResguardoService extends ReporteService {
             ResguardoItem it = new ResguardoItem();
             it.setProductoNombre(p.getNombre());
             it.setProductoCodigo(p.getCodigo());
-            it.setDescripcion(p.getDescripcion());
+            it.setDescripcion(SituacionVehiculos.sinPapeles(p.getDescripcion()));
             it.setNumeroSerie(p.getNumeroSerie());
             it.setArea(p.getArea() != null ? p.getArea() : area);
             it.setCantidad(p.getStockActual());

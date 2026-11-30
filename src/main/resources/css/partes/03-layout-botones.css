@@ -176,11 +176,13 @@
     -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.55), 12, 0, 0, 4);
 }
 .btn-primary:pressed  { -fx-background-color: sibim-indigo-darker; -fx-effect: none; }
-.btn-primary:disabled { -fx-background-color: sibim-indigo-200; -fx-text-fill: rgba(255,255,255,0.75); -fx-cursor: default; -fx-effect: none; }
+/* Waiting for something to be picked: the same grey as .dialog-ok-btn:disabled. White on pink,
+   and dimmed again by the default opacity, its words couldn't be read (30-nov-2026). */
+.btn-primary:disabled { -fx-background-color: #DDE3EF; -fx-text-fill: #64748B; -fx-cursor: default; -fx-effect: none; -fx-opacity: 1; }
 /* The icon beside the text, white like it (18-nov-2026: the «+» of «Nuevo Bien», «Nuevo
    Resguardo» and 8 more came out dark on the guinda, 1.56:1). */
 .btn-primary .ikonli-font-icon { -fx-icon-color: white; }
-.btn-primary:disabled .ikonli-font-icon { -fx-icon-color: rgba(255,255,255,0.75); }
+.btn-primary:disabled .ikonli-font-icon { -fx-icon-color: #64748B; }
 
 /* MenuButtons stack modena's own label + arrow padding on top of the button's,
    ending up taller than the plain buttons beside them — match their height. */
@@ -205,7 +207,8 @@
     -fx-text-fill: sibim-indigo-darker;
 }
 .btn-secondary:pressed  { -fx-background-color: sibim-indigo-50; }
-.btn-secondary:disabled { -fx-background-color: sibim-surface; -fx-text-fill: sibim-slate-300; -fx-border-color: sibim-slate-100; -fx-cursor: default; -fx-effect: none; }
+/* Dimmed all together (text, icon, a menu's arrow): pale text dimmed again couldn't be read. */
+.btn-secondary:disabled { -fx-background-color: sibim-surface; -fx-text-fill: sibim-gray-700; -fx-border-color: #D1D9E6; -fx-cursor: default; -fx-effect: none; -fx-opacity: 0.55; }
 
 /* ── Vista toggle group (Árbol | Tarjetas | Tabla) ── */
 .toggle-view-group { -fx-alignment: CENTER_LEFT; }
@@ -244,7 +247,8 @@
 }
 .btn-danger:hover   { -fx-background-color: sibim-red; -fx-effect: dropshadow(gaussian, rgba(239,68,68,0.50), 12, 0, 0, 4); }
 .btn-danger:pressed { -fx-background-color: sibim-red-dark; -fx-effect: none; }
-.btn-danger:disabled { -fx-background-color: #FECACA; -fx-text-fill: rgba(255,255,255,0.75); -fx-cursor: default; -fx-effect: none; }
+.btn-danger:disabled { -fx-background-color: sibim-slate-100; -fx-text-fill: #64748B; -fx-cursor: default; -fx-effect: none; -fx-opacity: 1; }
+.btn-danger:disabled .ikonli-font-icon { -fx-icon-color: #64748B; }
 
 .btn-warning {
     -fx-background-color: #B45309;

@@ -298,7 +298,14 @@
 .combo-box.form-input .list-cell { -fx-padding: 10 12; }
 .spinner.form-input .increment-arrow-button { -fx-background-radius: 0 9 0 0; }
 .spinner.form-input .decrement-arrow-button { -fx-background-radius: 0 0 9 0; }
-.dialog-pane .text-area .content { -fx-background-color: sibim-surface; -fx-background-radius: 8; }
+/* White like the text fields: in grey it read as a box inside the box (30-nov-2026). */
+.dialog-pane .text-area .content { -fx-background-color: white; -fx-background-radius: 8; }
+.dialog-pane .text-area:hover .content { -fx-background-color: white; }
+/* Its text where the fields' is: .form-input's padding went around the content's own. */
+.text-area.form-input { -fx-padding: 0; }
+.text-area.form-input .content { -fx-padding: 9 12; }
+/* A ticked box in SIBIM's color everywhere: the theme's blue was left in the tables and forms. */
+.check-box:selected > .box, .check-box:indeterminate > .box { -fx-background-color: sibim-indigo; -fx-background-radius: 4; }
 .dialog-pane .text-area:focused .content { -fx-background-color: white; }
 
 /* ═══════════════════════════════════════════════════════════════════

@@ -184,7 +184,7 @@ public class ReporteEntregaRecepcionService extends ReporteService {
     /** The format has no cantidad column: a lot says how many pieces its row is. */
     static String descripcionFisica(Producto p) {
         String nombre = p.getNombre() != null ? p.getNombre().trim() : "";
-        String desc = p.getDescripcion() != null ? p.getDescripcion().trim() : "";
+        String desc = p.getDescripcion() != null ? SituacionVehiculos.sinPapeles(p.getDescripcion()) : "";
         String texto = desc.isEmpty() || desc.equalsIgnoreCase(nombre) ? nombre
             : nombre.isEmpty() ? desc : nombre + ". " + desc;
         return p.getStockActual() > 1 ? p.getStockActual() + " piezas: " + texto : texto;

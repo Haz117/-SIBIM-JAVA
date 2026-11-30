@@ -244,7 +244,7 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
 
         HBox header = DialogUtil.gradientHeader("mdi2s-swap-horizontal-bold",
             "Acta de Entrega-Recepción",
-            "Documento oficial para cambio de administración · captura todo el inventario actual",
+            "Documento oficial para el cambio de administración",
             AppColors.INFO, AppColors.INFO_D);
 
         GridPane form = DialogUtil.formGrid(160);
@@ -293,7 +293,8 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
         form.add(DialogUtil.fieldLabel("Fecha de entrega *"), 0, row); form.add(fFecha, 1, row++);
         form.add(DialogUtil.fieldLabel("Observaciones"),      0, row); form.add(fObs,   1, row++);
 
-        Label infoLbl = new Label("ℹ El acta captura todo el inventario en su estado actual al generarla.");
+        Label infoLbl = new Label("El acta captura todo el inventario en su estado actual al generarla.");
+        infoLbl.setGraphic(new FontIcon("mdi2i-information-outline"));
         infoLbl.getStyleClass().add("muted-sm");
         infoLbl.setWrapText(true);
 
@@ -302,7 +303,8 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
         lblError.setVisible(false);
 
         VBox content = new VBox(10, header, form, infoLbl, lblError);
-        content.setPadding(new Insets(0, 16, 16, 16));
+        VBox.setMargin(infoLbl, new Insets(0, 22, 0, 22));
+        VBox.setMargin(lblError, new Insets(0, 22, 12, 22));
         DialogUtil.setScrollableContent(dialog.getDialogPane(), content);
 
         Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);

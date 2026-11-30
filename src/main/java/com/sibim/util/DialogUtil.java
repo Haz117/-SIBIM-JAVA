@@ -316,6 +316,17 @@ public final class DialogUtil {
         return todo;
     }
 
+    /** For a dialog whose buttons live in its content: its own bar takes no height. Not shown alone
+     *  it still left its band empty under them (the pane measures it even when it isn't managed). */
+    public static void sinBarraDeBotones(DialogPane pane) {
+        if (!(pane.lookup(".button-bar") instanceof javafx.scene.layout.Region barra)) return;
+        barra.setVisible(false);
+        barra.setMinHeight(0);
+        barra.setPrefHeight(0);
+        barra.setMaxHeight(0);
+        barra.setPadding(Insets.EMPTY);
+    }
+
     /** Build the standard gradient header used in all app dialogs. */
     public static HBox gradientHeader(String icon, String title, String subtitle,
                                       String color1, String color2) {
