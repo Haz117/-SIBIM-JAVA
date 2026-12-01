@@ -38,7 +38,7 @@ public final class CostoDeSuCompraDialog {
         DialogUtil.styleOkButton(dialog.getDialogPane(), AppColors.PRIMARY_D);
         long conIva = grupos.stream().filter(Grupo::faltaIva).count();
         HBox header = DialogUtil.gradientHeader("mdi2s-scale-balance", "Costos distintos en la misma compra",
-            FormatUtils.plural(grupos.size(), "grupo", "grupos") + " de bienes con el mismo nombre y la misma factura o folio fiscal",
+            FormatUtils.plural(grupos.size(), "grupo", "grupos") + " de bienes iguales de la misma factura o folio fiscal",
             AppColors.PRIMARY, AppColors.PRIMARY_D);
 
         Label aviso = new Label((conIva > 0

@@ -55,6 +55,95 @@ class CostoDeSuCompraTest {
         assertEquals(List.of(EditarVarios.Dato.COSTO), renglones.get(0).cambian());
     }
 
+    /** 1-dic-2026: 3 of the 8 without IVA had a word more or less in the name than their twins. */
+    @Test
+    void sinIva_aunqueElNombreCambieUnaPalabra_peroNoOtroTipoDeBien() {
+        List<Producto> todos = List.of(
+            bien("PRUE/21", "VENTILADOR DE TORRE 40 PULGADAS", F1, "1110.40"),
+            bien("PRUE/22", "VENTILADOR TORRE 40 PULGADAS", F1, "1288.06"), bien("PRUE/23", "VENTILADOR TORRE 40 PULGADAS", F1, "1288.06"),
+            // A desk that happens to cost what a chair does plus 16 %: another kind of bien.
+            bien("PRUE/24", "SILLA", F2, "100.00"), bien("PRUE/25", "ESCRITORIO", F2, "116.00"));
+
+        List<CostoDeSuCompra.Grupo> grupos = CostoDeSuCompra.grupos(todos);
+
+        assertEquals(1, grupos.size(), grupos.toString());
+        assertTrue(grupos.get(0).faltaIva());
+        assertEquals("VENTILADOR DE TORRE 40 PULGADAS", grupos.get(0).nombre());
+        assertEquals(List.of("PRUE/21"), grupos.get(0).cambian(grupos.get(0).propuesto()).stream().map(Producto::getCodigo).toList());
+        assertEquals(1, CostoDeSuCompra.cuantos(grupos));
+    }
+
+    /** One without the IVA is said once, though its twins are some of its name and some of another. */
+    @Test
+    void elQueYaEstaEnSuGrupo_noSaleOtraVez() {
+        List<Producto> todos = List.of(
+            bien("PRUE/31", "CASCO", F1, "3568.65"), bien("PRUE/32", "CASCO", F1, "4139.63"), bien("PRUE/33", "CASCO DE MOTO", F1, "4139.63"));
+        assertEquals(1, CostoDeSuCompra.grupos(todos).size());
+        assertEquals(1, CostoDeSuCompra.cuantos(CostoDeSuCompra.grupos(todos)));
+    }
+
+    @Test
+    void alGuardar_avisaSiLeFaltaElIva_oSiEsOtroCosto() {
+        List<Producto> todos = List.of(bien("PRUE/41", "CASCO PARA MOTOCICLETA", F1, "4139.63"),
+            bien("PRUE/42", "CASCO PARA MOTOCICLETA", F1, "4139.63"), bien("PRUE/43", "CHALECO", F1, "900.00"));
+
+        var sinIva = CostoDeSuCompra.alGuardar(bien(null, "CASCO PARA MOTOCICLETA", F1, "3568.65"), null, todos).orElseThrow();
+        assertTrue(sinIva.faltaIva());
+        assertEquals(0, new BigDecimal("4139.63").compareTo(sinIva.costo()));
+        assertEquals(2, sinIva.otros().size());
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "CASCO DE MOTO", F1, "3568.65"), null, todos).orElseThrow().faltaIva(),
+            "con otro nombre, pero lo mismo sin IVA");
+
+        var otro = CostoDeSuCompra.alGuardar(bien(null, "casco para motocicleta", F1, "413.96"), null, todos).orElseThrow();
+        assertFalse(otro.faltaIva(), "un número mal tecleado");
+
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "CASCO PARA MOTOCICLETA", F1, "4139.63"), null, todos).isEmpty());
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "CASCO PARA MOTOCICLETA", F1, "4139.10"), null, todos).isEmpty(), "centavos");
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "CASCO PARA MOTOCICLETA", F2, "3568.65"), null, todos).isEmpty(), "otra compra");
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "CASCO PARA MOTOCICLETA", F1, "0"), null, todos).isEmpty(), "sin costo");
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "SILLA", F1, "500.00"), null, todos).isEmpty(), "ninguno se llama así");
+    }
+
+    @Test
+    void alEditar_soloSiEsteGuardadoLoPoneAsi_ySiNoEsLaCorreccion() {
+        Producto a = bien("PRUE/51", "CASCO", F1, "3568.65"), b = bien("PRUE/52", "CASCO", F1, "4139.63");
+        List<Producto> todos = List.of(a, b, bien("PRUE/53", "CASCO", F1, "4139.63"));
+
+        Producto otroColor = a.copia();
+        otroColor.setColor("NEGRO");
+        assertTrue(CostoDeSuCompra.alGuardar(otroColor, a, todos).isEmpty(), "no cambió ni el costo ni la compra");
+        Producto suFolio = a.copia();
+        Producto sinFolio = a.copia();
+        sinFolio.setFolioFiscal(null);
+        assertTrue(CostoDeSuCompra.alGuardar(suFolio, sinFolio, todos).orElseThrow().faltaIva(), "ahora se sabe con quién se compró");
+
+        // All of them without it: raising one to the IVA is the correction, offered to the rest afterwards.
+        List<Producto> todosSin = List.of(bien("PRUE/61", "MESA", F2, "1000.00"), bien("PRUE/62", "MESA", F2, "1000.00"));
+        Producto conIva = todosSin.get(0).copia();
+        conIva.setPrecioCompra(new BigDecimal("1160.00"));
+        assertTrue(CostoDeSuCompra.alGuardar(conIva, todosSin.get(0), todosSin).isEmpty());
+        assertTrue(CostoDeSuCompra.alGuardar(bien(null, "MESA", F2, "1160.00"), null, todosSin).isEmpty(), "al nuevo no le falta nada");
+        // It had the costo of the others and somebody gives it another on purpose.
+        Producto aProposito = todosSin.get(0).copia();
+        aProposito.setPrecioCompra(new BigDecimal("1250.00"));
+        assertTrue(CostoDeSuCompra.alGuardar(aProposito, todosSin.get(0), todosSin).isEmpty());
+    }
+
+    @Test
+    void poner_llevaElValorResidualQueEraEl15PorCiento_yDejaElEscritoAMano() {
+        Producto p = bien("PRUE/71", "CASCO", F1, "3568.65");
+        p.setValorResidual(new BigDecimal("535.30"));
+        CostoDeSuCompra.poner(p, new BigDecimal("4139.63"));
+        assertEquals(0, new BigDecimal("4139.63").compareTo(p.getPrecioCompra()));
+        assertEquals(0, new BigDecimal("4139.63").compareTo(p.getPrecioVenta()));
+        assertEquals(0, new BigDecimal("620.94").compareTo(p.getValorResidual()));
+
+        Producto aMano = bien("PRUE/72", "CASCO", F1, "3568.65");
+        aMano.setValorResidual(new BigDecimal("100.00"));
+        CostoDeSuCompra.poner(aMano, new BigDecimal("4139.63"));
+        assertEquals(0, new BigDecimal("100.00").compareTo(aMano.getValorResidual()));
+    }
+
     @Test
     void otraCompraOSinCosto_noSeJuntan() {
         List<Producto> todos = List.of(

@@ -1525,13 +1525,16 @@ public class ProductosController {
                     // Its new name, to the bienes that had its old one (17-nov-2026: 8 of 8, 2 of
                     // 2, 2 of 2 renamed one by one); then what it got, to the other bienes of its
                     // factura (11-nov-2026: half of Patrimonio's edits repeated a sibling's
-                    // proveedor, folio, cost…), with the names already changed.
+                    // proveedor, folio, cost…), with the names already changed; then into the resguardo
+                    // its person already has there.
                     if (com.sibim.session.Permisos.editaFichaCompleta()) {
                         Producto antesDelForm = isNew ? null : existing;
                         com.sibim.controller.dialogs.NombreNuevoDialog.ofrecer(table.getScene(), productoService,
                             antesDelForm, saved, this::loadData,
                             () -> com.sibim.controller.dialogs.MismaFacturaDialog.ofrecer(table.getScene(), productoService,
-                                antesDelForm, saved, this::loadData, seguirConOtro));
+                                antesDelForm, saved, this::loadData,
+                                () -> com.sibim.controller.dialogs.ASuResguardo.ofrecer(table.getScene(),
+                                    antesDelForm, saved, this::loadData, seguirConOtro)));
                     } else {
                         seguirConOtro.run();
                     }
@@ -1564,22 +1567,48 @@ public class ProductosController {
     }
 
     /** Before saving: a serie another bien already has, or the same bien registered a moment
-     *  ago, is asked about (PosibleRepetido); the person decides. Saves straight away when
-     *  nothing looks repeated or the check can't be made. */
+     *  ago (PosibleRepetido), and a costo that is not that of its factura (CostoDeSuCompra) are
+     *  asked about; the person decides. Saves straight away when there is nothing to ask or the
+     *  check can't be made. */
     private void revisarRepetido(Producto antes, Producto p, Runnable volver, Runnable guardar) {
         DialogUtil.runAsync(
-            () -> com.sibim.service.PosibleRepetido.avisos(p, antes, productoService.getAll(), java.time.LocalDateTime.now()),
-            avisos -> {
-                if (avisos.isEmpty()) { guardar.run(); return; }
-                if (com.sibim.util.ConfirmacionUtil.confirmar("¿Ya está registrado?",
-                        String.join("\n", avisos) + "\n\nSi es otro bien, guárdalo; si es el mismo, regresa y revísalo.",
-                        "Es otro: guardar")) guardar.run();
-                else Platform.runLater(volver);
+            () -> {
+                List<Producto> todos = productoService.getAll();
+                return new AntesDeGuardar(com.sibim.service.PosibleRepetido.avisos(p, antes, todos, java.time.LocalDateTime.now()),
+                    com.sibim.session.Permisos.editaFichaCompleta()
+                        ? com.sibim.service.CostoDeSuCompra.alGuardar(p, antes, todos) : Optional.empty());
+            },
+            r -> {
+                if (!r.repetido().isEmpty() && !com.sibim.util.ConfirmacionUtil.confirmar("¿Ya está registrado?",
+                        String.join("\n", r.repetido()) + "\n\nSi es otro bien, guárdalo; si es el mismo, regresa y revísalo.",
+                        "Es otro: guardar")) {
+                    Platform.runLater(volver);
+                    return;
+                }
+                r.costo().ifPresent(a -> preguntarElCosto(p, a));
+                guardar.run();
             },
             e -> {
                 log.warn("No se pudo revisar si {} ya está registrado: {}", p.getCodigo(), e.getMessage());
                 guardar.run();
             });
+    }
+
+    /** What is asked about before saving, each when there is something to ask. */
+    private record AntesDeGuardar(List<String> repetido, Optional<com.sibim.service.CostoDeSuCompra.Aviso> costo) {}
+
+    /** 30-nov-2026: 2 of 4 costos typed that night were without the IVA the others of their
+     *  factura had. It only asks: closing the window leaves the costo as typed. */
+    private static void preguntarElCosto(Producto p, com.sibim.service.CostoDeSuCompra.Aviso a) {
+        String suyo = com.sibim.util.FormatUtils.formatCurrency(a.costo()), este = com.sibim.util.FormatUtils.formatCurrency(p.getPrecioCompra());
+        String factura = com.sibim.service.MismaFactura.etiqueta(p);
+        String compra = factura.startsWith("con folio") ? "compra " + factura : "factura " + factura;
+        String otros = a.otros().size() == 1 ? a.otros().get(0).getCodigo() + ", de su misma " + compra + ", cuesta "
+            : "Los otros " + a.otros().size() + " de su " + compra + " cuestan ";
+        if (com.sibim.util.ConfirmacionUtil.elegir(a.faltaIva() ? "¿Le falta el IVA?" : "¿Es ese su costo?",
+                otros + suyo + " y este " + este + (a.faltaIva() ? ": es lo mismo sin el IVA (16 %)." : ". Revísalo con la factura."),
+                "Poner " + suyo, "Dejar " + este))
+            com.sibim.service.CostoDeSuCompra.poner(p, a.costo());
     }
 
     /** The bien under this one on the page, to go on with after saving; null at the end. */

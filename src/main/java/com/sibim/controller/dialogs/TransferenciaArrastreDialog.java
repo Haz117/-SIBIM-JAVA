@@ -387,27 +387,6 @@ public final class TransferenciaArrastreDialog {
         DialogUtil.runAsync(productoService::codigosUsados, u -> codigosUsados = u, ex -> { });
     }
 
-    /** The resguardos in force of {@code persona} in {@code area}: written the same but for
-     *  a title, accents or the order of the words ("LIC. ANA RUIZ" holds "L.D. ANA RUIZ"'s). */
-    static List<Resguardo> suyosVigentes(List<Resguardo> vigentes, String persona, String area) {
-        if (persona == null || persona.isBlank()) return List.of();
-        String clave = com.sibim.service.CalidadDatosService.clavePalabras(persona);
-        if (clave.isBlank()) return List.of();
-        return vigentes.stream()
-            .filter(r -> r.isActivo() && Objects.equals(area, r.getResguardanteArea()) && r.getResguardanteNombre() != null
-                && com.sibim.service.CalidadDatosService.clavePalabras(r.getResguardanteNombre()).equals(clave))
-            .toList();
-    }
-
-    /** Of {@link #suyosVigentes}, the one the bienes go into: the one with the most bienes,
-     *  the newest of equals. One person had 15 in one área on 3-nov-2026, most of one bien
-     *  from transfers made one at a time; going into the newest kept adding to those. */
-    static Optional<Resguardo> suyoVigente(List<Resguardo> vigentes, String persona, String area) {
-        return suyosVigentes(vigentes, persona, area).stream()
-            .max(Comparator.comparingInt((Resguardo r) -> r.getItems() == null ? 0 : r.getItems().size())
-                .thenComparing(Resguardo::getCreadoEn, Comparator.nullsFirst(Comparator.naturalOrder())));
-    }
-
     /** By person, what their newest resguardo says their cargo is. */
     private static Map<String, String> cargosDe(List<Resguardo> resguardos) {
         Map<String, String> out = new HashMap<>();
@@ -694,8 +673,8 @@ public final class TransferenciaArrastreDialog {
         nota.getStyleClass().add("table-count-label");
         Runnable explicar = () -> {
             String escrito = resguardante.getEditor().getText();
-            List<Resguardo> suyos = suyosVigentes(vigentes, escrito, destino);
-            suyo[0] = suyoVigente(vigentes, escrito, destino).orElse(null);
+            List<Resguardo> suyos = ResguardoService.suyosVigentes(vigentes, escrito, destino);
+            suyo[0] = ResguardoService.suyoVigente(vigentes, escrito, destino).orElse(null);
             boolean hay = suyo[0] != null;
             agregar.setVisible(hay);
             agregar.setManaged(hay);

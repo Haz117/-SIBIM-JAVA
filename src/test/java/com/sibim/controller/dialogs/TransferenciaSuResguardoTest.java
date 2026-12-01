@@ -2,6 +2,7 @@ package com.sibim.controller.dialogs;
 
 import com.sibim.model.Resguardo;
 import com.sibim.model.ResguardoItem;
+import com.sibim.service.ResguardoService;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -26,7 +27,7 @@ class TransferenciaSuResguardoTest {
     }
 
     private static String suyo(List<Resguardo> vigentes, String persona, String area) {
-        return TransferenciaArrastreDialog.suyoVigente(vigentes, persona, area).map(Resguardo::getNumero).orElse(null);
+        return ResguardoService.suyoVigente(vigentes, persona, area).map(Resguardo::getNumero).orElse(null);
     }
 
     @Test
@@ -61,7 +62,7 @@ class TransferenciaSuResguardoTest {
         assertEquals("RSG-136", suyo(vigentes, "LIC. ANA EJEMPLO FICTICIO", "Contraloría Municipal"),
             "con otro título es ella: no empieza otra grafía");
         assertEquals("RSG-136", suyo(vigentes, "EJEMPLO FICTICIO ANA", "Contraloría Municipal"));
-        assertEquals(3, TransferenciaArrastreDialog.suyosVigentes(vigentes, "LIC.ANA EJEMPLO FICTICIO", "Contraloría Municipal").size());
+        assertEquals(3, ResguardoService.suyosVigentes(vigentes, "LIC.ANA EJEMPLO FICTICIO", "Contraloría Municipal").size());
         assertNull(suyo(vigentes, "L.D. ANA EJEMPLO", "Contraloría Municipal"), "con una palabra menos es otra persona");
     }
 }

@@ -31,10 +31,13 @@ import java.util.stream.Collectors;
 /** Resguardos › En lote: a resguardo each for the people who hold bienes with no
  *  resguardo registered (30-oct-2026: 120 people, 91 of them with none in force), and one
  *  PDF with all of them to print and sign. Someone also listed under another spelling
- *  has to be unified first, or their resguardo would carry the wrong name. */
+ *  has to be unified first, or their resguardo would carry the wrong name. Whoever already
+ *  holds one in that área gets theirs in it, as when they receive a transfer (1-dic-2026:
+ *  43 bienes; a second resguardo of one bien had to be joined afterwards), unless unticked. */
 public final class ResguardosEnLoteDialog {
 
     private static final String OBSERVACION = "Registrado en lote desde el inventario.";
+    private static final String AL_SUYO = "estaba a su nombre sin resguardo";
 
     /** What registers one: the service, or a stand-in in the tests. */
     @FunctionalInterface
@@ -42,12 +45,23 @@ public final class ResguardosEnLoteDialog {
         Resguardo crear(Resguardante persona, List<ResguardoItem> items) throws Exception;
     }
 
+    /** What adds one bien to a resguardo in force: the service, or a stand-in in the tests. */
+    @FunctionalInterface
+    interface Agregado {
+        void agregar(Resguardo suyo, ResguardoItem item) throws Exception;
+    }
+
+    /** Where the loose bienes of a person go: into the resguardos they hold, and the rest into a new one. */
+    record Plan(Map<Resguardo, List<Producto>> aLosSuyos, List<Producto> aUnoNuevo) {}
+
     private final List<Resguardante> personas;
+    private final Map<String, Plan> planes = new HashMap<>();
     private final Set<String> repetidas;
     private final Set<String> marcadas = new LinkedHashSet<>();
     private final ObservableList<Resguardante> visibles = FXCollections.observableArrayList();
     private final ListView<Resguardante> lista = new ListView<>(visibles);
     private final ToggleButton fSin = new ToggleButton(), fCon = new ToggleButton();
+    private final CheckBox aLosSuyos = new CheckBox("Agregarlos al resguardo que ya tienen en esa área");
     private final TextField buscar = new TextField();
     private final Label nombre = new Label();
     private final Label datos = new Label();
@@ -57,30 +71,52 @@ public final class ResguardosEnLoteDialog {
     private final Label resumen = new Label();
     private final Button registrar = new Button("Registrar y generar PDF");
     private final Registro registro;
+    private final Agregado agregado;
     private final Scene scene;
     private final Consumer<Integer> alTerminar;
     private Dialog<ButtonType> dialog;
 
-    private ResguardosEnLoteDialog(List<Producto> bienes, List<Resguardo> resguardos, Scene scene, Registro registro, Consumer<Integer> alTerminar) {
+    private ResguardosEnLoteDialog(List<Producto> bienes, List<Resguardo> resguardos, Scene scene, Registro registro,
+                                   Agregado agregado, Consumer<Integer> alTerminar) {
         this.personas = ResguardoService.porResguardante(resguardos, bienes).stream()
             .filter(p -> !p.sinResguardo().isEmpty()).toList();
         // Every spelling of someone listed more than once: unified first, see the class.
         this.repetidas = CalidadDatosService.personasRepetidas(resguardos, bienes, Set.of()).stream()
             .flatMap(List::stream).map(Resguardante::nombre).collect(Collectors.toSet());
+        Set<String> vehiculos = ResguardoService.vehiculos(bienes);
+        personas.forEach(p -> planes.put(p.nombre(), plan(p, vehiculos)));
         this.scene = scene;
         this.registro = registro;
+        this.agregado = agregado;
         this.alTerminar = alTerminar;
+    }
+
+    static Plan plan(Resguardante p, Set<String> vehiculos) {
+        List<Resguardo> vigentes = p.resguardos().stream().filter(Resguardo::isActivo).toList();
+        Map<Resguardo, List<Producto>> suyos = new LinkedHashMap<>();
+        List<Producto> nuevos = new ArrayList<>();
+        for (Producto b : p.sinResguardo())
+            ResguardoService.dondeVa(b, vigentes, vehiculos).ifPresentOrElse(
+                r -> suyos.computeIfAbsent(r, x -> new ArrayList<>()).add(b), () -> nuevos.add(b));
+        return new Plan(suyos, nuevos);
+    }
+
+    /** What is done with {@code p} as the box is now. */
+    private Plan plan(Resguardante p) {
+        return aLosSuyos.isSelected() ? planes.get(p.nombre()) : new Plan(Map.of(), p.sinResguardo());
     }
 
     /** @param alTerminar run after registering, with how many resguardos */
     public static void show(List<Producto> bienes, List<Resguardo> resguardos, Scene scene, Consumer<Integer> alTerminar) {
         ResguardoService service = new ResguardoService();
         show(bienes, resguardos, scene, (p, items) -> service.crear(p.nombre(), null,
-            p.areas().size() == 1 ? p.areas().get(0) : null, items, OBSERVACION), alTerminar);
+                p.areas().size() == 1 ? p.areas().get(0) : null, items, OBSERVACION),
+            (r, item) -> service.agregarBien(r, item, AL_SUYO), alTerminar);
     }
 
-    static void show(List<Producto> bienes, List<Resguardo> resguardos, Scene scene, Registro registro, Consumer<Integer> alTerminar) {
-        new ResguardosEnLoteDialog(bienes, resguardos, scene, registro, alTerminar).abrir();
+    static void show(List<Producto> bienes, List<Resguardo> resguardos, Scene scene, Registro registro,
+                     Agregado agregado, Consumer<Integer> alTerminar) {
+        new ResguardosEnLoteDialog(bienes, resguardos, scene, registro, agregado, alTerminar).abrir();
     }
 
     private void abrir() {
@@ -112,6 +148,13 @@ public final class ResguardosEnLoteDialog {
         });
         HBox tipos = new HBox(6, fSin, fCon);
         tipos.setAlignment(Pos.CENTER_LEFT);
+        aLosSuyos.setSelected(true);
+        aLosSuyos.setWrapText(true);
+        aLosSuyos.setTooltip(new Tooltip("Su resguardo queda con todos y se vuelve a imprimir para firma. Los vehículos llevan el suyo aparte"));
+        aLosSuyos.selectedProperty().addListener((o, a, b) -> {
+            mostrar(lista.getSelectionModel().getSelectedItem());
+            actualizar();
+        });
 
         buscar.setId("buscarPersona");
         buscar.setPromptText("Nombre o área de la persona…");
@@ -135,7 +178,7 @@ public final class ResguardosEnLoteDialog {
         HBox enlaces = new HBox(4, todas, new Label("·"), ninguna);
         enlaces.setAlignment(Pos.CENTER_LEFT);
 
-        VBox izquierda = new VBox(8, TransferenciaArrastreDialog.paso(1, "Marca a las personas"), tipos, buscar, enlaces, lista);
+        VBox izquierda = new VBox(8, TransferenciaArrastreDialog.paso(1, "Marca a las personas"), tipos, aLosSuyos, buscar, enlaces, lista);
         izquierda.getStyleClass().add("trf-panel");
         izquierda.setPrefWidth(430);
         izquierda.setMinWidth(340);
@@ -190,6 +233,7 @@ public final class ResguardosEnLoteDialog {
     }
 
     private void refiltrar() {
+        ver(aLosSuyos, fCon.isSelected() && planes.values().stream().anyMatch(x -> !x.aLosSuyos().isEmpty()));
         List<Resguardante> base = personas.stream().filter(p -> fSin.isSelected() ? p.activos() == 0 : p.activos() > 0).toList();
         visibles.setAll(DialogUtil.coincidencias(base, Resguardante::texto, buscar.getText()));
     }
@@ -201,6 +245,7 @@ public final class ResguardosEnLoteDialog {
         nombre.setText(p.nombre());
         datos.setText(FormatUtils.plural(p.sinResguardo().size(), "bien sin resguardo", "bienes sin resguardo")
             + (p.areas().isEmpty() ? "" : " · " + String.join(", ", p.areas()))
+            + (repetidas.contains(p.nombre()) ? "" : adonde(p))
             + (repetidas.contains(p.nombre()) ? "\nTambién aparece con otra forma de su nombre: únela primero en Bienes › Más › Unir personas repetidas." : ""));
         codigos.getChildren().clear();
         p.sinResguardo().forEach(b -> {
@@ -211,6 +256,25 @@ public final class ResguardosEnLoteDialog {
         });
     }
 
+    /** «Entran a su resguardo RSG-… (ya tiene 5 bienes)» and what goes into a new one; nothing for who has none. */
+    private String adonde(Resguardante p) {
+        Plan plan = plan(p);
+        if (plan.aLosSuyos().isEmpty()) return "";
+        StringBuilder s = new StringBuilder();
+        boolean varios = plan.aLosSuyos().size() > 1;
+        plan.aLosSuyos().forEach((r, suyos) -> s.append("\n")
+            .append(varios || !plan.aUnoNuevo().isEmpty() ? codigos(suyos) + ": a" : suyos.size() == 1 ? "Entra a" : "Entran a")
+            .append(" su resguardo ").append(r.getNumero())
+            .append(r.getItems() == null || r.getItems().isEmpty() ? "" : " (ya tiene " + FormatUtils.plural(r.getItems().size(), "bien", "bienes") + ")"));
+        if (!plan.aUnoNuevo().isEmpty()) s.append("\n").append(codigos(plan.aUnoNuevo())).append(": a uno nuevo");
+        return s.toString();
+    }
+
+    private static String codigos(List<Producto> bienes) {
+        return bienes.size() > 3 ? FormatUtils.plural(bienes.size(), "bien", "bienes")
+            : bienes.stream().map(b -> Objects.requireNonNullElse(b.getCodigo(), "?")).collect(Collectors.joining(", "));
+    }
+
     private List<Resguardante> elegidas() {
         return personas.stream().filter(p -> marcadas.contains(p.nombre())).toList();
     }
@@ -218,82 +282,115 @@ public final class ResguardosEnLoteDialog {
     private void actualizar() {
         List<Resguardante> e = elegidas();
         int bienes = e.stream().mapToInt(p -> p.sinResguardo().size()).sum();
+        long nuevos = nuevos(e), suyos = suyos(e);
         resumen.getStyleClass().remove("trf-seleccion-activa");
         if (!e.isEmpty()) resumen.getStyleClass().add("trf-seleccion-activa");
         resumen.setText(e.isEmpty() ? "Marca a las personas a registrar"
-            : FormatUtils.plural(e.size(), "resguardo", "resguardos") + " · " + FormatUtils.plural(bienes, "bien", "bienes"));
+            : (suyos == 0 ? FormatUtils.plural(nuevos, "resguardo", "resguardos")
+                : (nuevos > 0 ? FormatUtils.plural(nuevos, "nuevo", "nuevos") + " y " : "")
+                    + FormatUtils.plural(suyos, "resguardo que ya tienen", "resguardos que ya tienen"))
+                + " · " + FormatUtils.plural(bienes, "bien", "bienes"));
+        registrar.setText(suyos > 0 && nuevos == 0 ? "Agregar y generar PDF" : "Registrar y generar PDF");
         registrar.setDisable(e.isEmpty());
         lista.refresh();
     }
 
-    private static List<ResguardoItem> itemsDe(Resguardante p) {
-        List<ResguardoItem> items = new ArrayList<>();
-        for (Producto b : p.sinResguardo()) {
-            ResguardoItem it = new ResguardoItem();
-            it.setProductoId(b.getId()); it.setProductoNombre(b.getNombre());
-            it.setProductoCodigo(b.getCodigo()); it.setArea(b.getArea());
-            it.setValorUnitario(b.getValorUnitario()); it.setNumeroSerie(b.getNumeroSerie());
-            items.add(it);
-        }
-        return items;
+    private long nuevos(List<Resguardante> e) {
+        return e.stream().filter(p -> !plan(p).aUnoNuevo().isEmpty()).count();
+    }
+
+    private long suyos(List<Resguardante> e) {
+        return e.stream().mapToLong(p -> plan(p).aLosSuyos().size()).sum();
     }
 
     private void registrarMarcadas() {
         List<Resguardante> e = elegidas();
         if (e.isEmpty()) return;
-        if (!ConfirmacionUtil.confirmar("Registrar resguardos",
-                "Se registran " + FormatUtils.plural(e.size(), "resguardo", "resguardos") + ", cada uno con su folio RSG, y quedan vigentes.\n\n"
-                    + "Después se genera un solo PDF para imprimir y firmar.\n\n¿Continuar?", "Registrar")) return;
+        long nuevos = nuevos(e), suyos = suyos(e);
+        Map<String, Plan> queHacer = new HashMap<>();
+        e.forEach(p -> queHacer.put(p.nombre(), plan(p)));
+        long agregados = queHacer.values().stream().flatMap(x -> x.aLosSuyos().values().stream()).mapToLong(List::size).sum();
+        if (!ConfirmacionUtil.confirmar(nuevos > 0 ? "Registrar resguardos" : "Agregar a sus resguardos",
+                (nuevos > 0 ? "Se registran " + FormatUtils.plural(nuevos, "resguardo", "resguardos") + ", cada uno con su folio RSG, y quedan vigentes.\n\n" : "")
+                    + (suyos > 0 ? (agregados == 1 ? "1 bien entra" : agregados + " bienes entran") + " a "
+                        + FormatUtils.plural(suyos, "resguardo", "resguardos") + " que sus personas ya tienen: se vuelven a imprimir.\n\n" : "")
+                    + "Después se genera un solo PDF para imprimir y firmar.\n\n¿Continuar?", nuevos > 0 ? "Registrar" : "Agregar")) return;
         registrar.setDisable(true);
         lista.setDisable(true);
+        aLosSuyos.setDisable(true);
         Scene propia = dialog.getDialogPane().getScene();
         DialogUtil.runAsyncWithProgress(propia, "Registrando resguardos…",
             () -> {
-                List<Resguardo> hechos = new ArrayList<>();
-                List<String> fallidos = new ArrayList<>();
+                Hecho hecho = new Hecho(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
                 // One failing (a bien taken meanwhile) doesn't stop the others.
+                int van = 0;
                 for (Resguardante p : e) {
-                    try {
-                        hechos.add(registro.crear(p, itemsDe(p)));
-                    } catch (Exception ex) {
-                        fallidos.add(p.nombre() + ": " + ex.getMessage());
+                    Plan plan = queHacer.get(p.nombre());
+                    plan.aLosSuyos().forEach((r, bienes) -> {
+                        int entraron = 0;
+                        for (Producto b : bienes) {
+                            try {
+                                agregado.agregar(r, ResguardoService.renglon(b));
+                                entraron++;
+                            } catch (Exception ex) {
+                                hecho.fallidos().add(p.nombre() + " (" + b.getCodigo() + "): " + ex.getMessage());
+                            }
+                        }
+                        if (entraron > 0) hecho.conMas().add(r);
+                    });
+                    if (!plan.aUnoNuevo().isEmpty()) {
+                        try {
+                            hecho.nuevos().add(registro.crear(p, plan.aUnoNuevo().stream().map(ResguardoService::renglon).toList()));
+                        } catch (Exception ex) {
+                            hecho.fallidos().add(p.nombre() + ": " + ex.getMessage());
+                        }
                     }
-                    Platform.runLater(() -> resumen.setText(hechos.size() + " de " + e.size() + " registrados…"));
+                    int n = ++van;
+                    Platform.runLater(() -> resumen.setText(n + " de " + FormatUtils.plural(e.size(), "persona", "personas") + "…"));
                 }
-                return Map.entry(hechos, fallidos);
+                return hecho;
             },
-            r -> terminar(r.getKey(), r.getValue()),
+            this::terminar,
             ex -> {
                 NotificacionUtil.error(propia, "No se pudo registrar: " + com.sibim.util.MensajeError.de(ex));
                 registrar.setDisable(false);
                 lista.setDisable(false);
+                aLosSuyos.setDisable(false);
             });
     }
 
-    private void terminar(List<Resguardo> hechos, List<String> fallidos) {
+    /** What was done: the new resguardos, the ones that got more bienes, and what could not be. */
+    private record Hecho(List<Resguardo> nuevos, List<Resguardo> conMas, List<String> fallidos) {}
+
+    private void terminar(Hecho h) {
         dialog.close();
-        if (alTerminar != null) alTerminar.accept(hechos.size());
+        if (alTerminar != null) alTerminar.accept(h.nuevos().size() + h.conMas().size());
         // After this window is really gone: one opened while its event loop unwinds freezes the app.
-        Platform.runLater(() -> avisarYGenerar(hechos, fallidos));
+        Platform.runLater(() -> avisarYGenerar(h));
     }
 
-    private void avisarYGenerar(List<Resguardo> hechos, List<String> fallidos) {
+    private void avisarYGenerar(Hecho h) {
+        List<String> fallidos = h.fallidos();
         if (!fallidos.isEmpty()) {
             Alert al = new Alert(Alert.AlertType.WARNING);
             DialogUtil.applyOwner(al);
             al.setTitle("Algunos no se registraron");
-            al.setHeaderText(FormatUtils.plural(fallidos.size(), "persona no se registró", "personas no se registraron"));
+            al.setHeaderText(FormatUtils.plural(fallidos.size(), "no se registró", "no se registraron"));
             al.setContentText(String.join("\n", fallidos.stream().limit(8).toList()));
             DialogUtil.applyStylesheet(al.getDialogPane());
             al.showAndWait();
         }
-        if (hechos.isEmpty()) return;
-        NotificacionUtil.exito(scene, FormatUtils.plural(hechos.size(), "resguardo registrado", "resguardos registrados"));
+        if (h.nuevos().isEmpty() && h.conMas().isEmpty()) return;
+        NotificacionUtil.exito(scene, (h.nuevos().isEmpty() ? "" : FormatUtils.plural(h.nuevos().size(), "resguardo registrado", "resguardos registrados"))
+            + (!h.nuevos().isEmpty() && !h.conMas().isEmpty() ? " · " : "")
+            + (h.conMas().isEmpty() ? "" : FormatUtils.plural(h.conMas().size(), "resguardo con más bienes", "resguardos con más bienes")));
         DialogUtil.runAsyncWithProgress(scene, "Generando el PDF para firmar…",
             () -> {
                 ResguardoService service = new ResguardoService();
                 List<File> partes = new ArrayList<>();
-                for (Resguardo r : hechos) partes.add(service.exportarPdf(r));
+                for (Resguardo r : h.nuevos()) partes.add(service.exportarPdf(r));
+                // Read again: with the bienes it has now.
+                for (Resguardo r : h.conMas()) partes.add(service.exportarPdf(Objects.requireNonNullElse(service.findById(r.getId()), r)));
                 return partes.size() == 1 ? partes.get(0) : ReporteService.unirPdfs(partes, "resguardos");
             },
             file -> DialogUtil.showExportResultDialog(scene, file),

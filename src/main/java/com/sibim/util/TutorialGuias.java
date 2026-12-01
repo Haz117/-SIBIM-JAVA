@@ -212,6 +212,12 @@ final class TutorialGuias {
                 "Las que ya estaban juntas se arreglan en Bienes › Más › «Lo seguro, de una vez…», con «Ver cuáles» y «Deshacer»",
                 "Lo que no lleva ningún número («NO HAY DOCUMENTOS», «DONACION») ya no junta bienes como si fueran una sola compra, aunque esté mal escrito",
                 "No se tocan las que son una sola clave («N00099», «F-PRU-000001») ni los folios fiscales; el buscador las encuentra de las dos formas"));
+            // 30-nov-2026: 2 of 4 costos without the IVA of their factura; 31 new bienes, none in a resguardo.
+            p.add(paso("mdi2c-comment-question-outline", VERDE, VERDE_D, "Pregunta antes de guardar", "productos", "#btnEditar",
+                "Si el costo es el de los demás de su factura sin el IVA (o es otro), al guardar te lo dice: pones el de ellos o lo dejas como lo escribiste; el valor residual del 15 % se ajusta solo",
+                "«Costos distintos en la misma compra» también encuentra el que no trae el IVA aunque su nombre cambie una palabra",
+                "Si quien tiene el bien ya tiene un resguardo en esa área, al guardar te pregunta si lo agregas; se deshace desde el aviso, y luego se imprime otra vez para firma",
+                "Resguardos › Más › «Resguardos en lote» › «Con bienes sueltos»: entran al resguardo que su persona ya tiene en esa área, en vez de hacerle otro; si no lo quieres así, quita la casilla. Los vehículos llevan el suyo aparte"));
             // 27-nov-2026: «mejora en UX, UI y diseño para que se vea mejor».
             p.add(paso("mdi2e-eye-check-outline", GUINDA, GUINDA_D, "Se ve mejor", "productos", "#table",
                 "En las fotos del formulario, la × para quitar una ya se ve (era un círculo blanco vacío); la principal dice «Principal» en guinda y las demás traen «Hacer principal»",
@@ -757,6 +763,7 @@ final class TutorialGuias {
                 "Está en Resguardos › Más › Resguardos en lote",
                 "Elige a la izquierda para ver los bienes de cada quien",
                 "«Registrar y generar PDF» le da un folio RSG a cada persona y saca un solo PDF",
+                "En «Con bienes sueltos», los que sobran entran al resguardo que su persona ya tiene en esa área; sin la casilla, se le hace otro",
                 "Si una falla, las demás siguen, y al final te dice cuál"),
                 "Abrir Resguardos en lote", abrir("resguardos", "lote"))));
     }

@@ -534,7 +534,7 @@ class RevisarDatosVentanasTest extends ApplicationTest {
             ResguardoItem it = new ResguardoItem(); it.setProductoCodigo("A/1"); it.setProductoNombre("Bien");
             r.setItems(List.of(it));
             return r;
-        }, n -> terminados[0] = n));
+        }, (r, it) -> fail("nadie tiene resguardo"), n -> terminados[0] = n));
         DialogPane panel = abierto();
         Button registrar = (Button) panel.lookupAll(".btn-primary").stream()
             .filter(n -> n instanceof Button b && b.getText().startsWith("Registrar")).findFirst().orElseThrow();
@@ -582,7 +582,7 @@ class RevisarDatosVentanasTest extends ApplicationTest {
     void lote_quienTieneOtroNombre_noSePuedeMarcar() throws Exception {
         List<Producto> bienes = List.of(bien("1", "A/1", "ANA RUIZ", "Tesorería Municipal"), bien("2", "A/2", "RUIZ ANA", "Tesorería Municipal"),
             bien("3", "A/3", "LUIS SOTO", "Contraloría Municipal"));
-        Platform.runLater(() -> ResguardosEnLoteDialog.show(bienes, List.of(), escena, (p, i) -> null, n -> {}));
+        Platform.runLater(() -> ResguardosEnLoteDialog.show(bienes, List.of(), escena, (p, i) -> null, (r, it) -> {}, n -> {}));
         DialogPane panel = abierto();
         Hyperlink todas = (Hyperlink) panel.lookupAll(".hyperlink").stream()
             .filter(n -> n instanceof Hyperlink h && h.getText().startsWith("Marcar")).findFirst().orElseThrow();
@@ -591,6 +591,71 @@ class RevisarDatosVentanasTest extends ApplicationTest {
         assertEquals(1, panel.lookupAll(".check-box").stream().filter(n -> n.isVisible() && n instanceof CheckBox c && c.isSelected()).count(),
             "solo LUIS SOTO; las otras dos se unen primero");
         assertEquals(2, panel.lookupAll(".check-box").stream().filter(n -> n.isVisible() && n.isDisabled()).count());
+    }
+
+    /** 1-dic-2026: who already holds one there gets the loose ones in it, unless unticked. */
+    @Test
+    void lote_losSueltos_entranAlResguardoQueYaTienen() throws Exception {
+        List<Producto> bienes = List.of(bien("1", "A/1", "ANA RUIZ", "Tesorería Municipal"), bien("2", "A/2", "ANA RUIZ", "Tesorería Municipal"),
+            bien("3", "A/3", "ANA RUIZ", "Contraloría Municipal"));
+        Resguardo suyo = new Resguardo();
+        suyo.setId("r1"); suyo.setNumero("RSG-2026-000901"); suyo.setResguardanteNombre("ANA RUIZ");
+        suyo.setResguardanteArea("Tesorería Municipal"); suyo.setEstado(Resguardo.ESTADO_ACTIVO);
+        ResguardoItem it = new ResguardoItem(); it.setProductoId("9"); it.setProductoCodigo("A/9"); it.setProductoNombre("Bien");
+        suyo.setItems(List.of(it));
+        List<String> llamados = new ArrayList<>();
+        int[] terminados = {-1};
+        Platform.runLater(() -> ResguardosEnLoteDialog.show(bienes, List.of(suyo), escena, (p, items) -> {
+            synchronized (llamados) { llamados.add("nuevo " + items.stream().map(ResguardoItem::getProductoCodigo).toList()); }
+            throw new IllegalStateException("sin base en la prueba");
+        }, (r, item) -> {
+            synchronized (llamados) { llamados.add(r.getNumero() + " " + item.getProductoCodigo()); }
+            throw new IllegalStateException("sin base en la prueba");
+        }, n -> terminados[0] = n));
+        DialogPane panel = abierto();
+        ToggleButton sueltos = (ToggleButton) panel.lookupAll(".filter-chip").stream()
+            .filter(n -> n instanceof ToggleButton t && t.getText().startsWith("Con bienes sueltos")).findFirst().orElseThrow();
+        CheckBox aLosSuyos = (CheckBox) panel.lookupAll(".check-box").stream()
+            .filter(n -> n instanceof CheckBox c && c.getText() != null && c.getText().startsWith("Agregarlos al resguardo")).findFirst().orElseThrow();
+        assertFalse(aLosSuyos.isVisible(), "no en «Sin ningún resguardo»");
+        interact(sueltos::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(aLosSuyos.isVisible() && aLosSuyos.isSelected());
+        Hyperlink todas = (Hyperlink) panel.lookupAll(".hyperlink").stream()
+            .filter(n -> n instanceof Hyperlink h && h.getText().startsWith("Marcar")).findFirst().orElseThrow();
+        interact(todas::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+        Label resumen = (Label) panel.lookupAll(".trf-seleccion-activa").stream().findFirst().orElseThrow();
+        assertEquals("1 nuevo y 1 resguardo que ya tienen · 3 bienes", resumen.getText(), "el de la otra área, a uno nuevo");
+        interact(aLosSuyos::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("1 resguardo · 3 bienes", resumen.getText(), "sin la casilla, como antes");
+        interact(aLosSuyos::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        Button registrar = (Button) panel.lookupAll(".btn-primary").stream()
+            .filter(n -> n instanceof Button b && b.getText().startsWith("Registrar")).findFirst().orElseThrow();
+        Platform.runLater(registrar::fire);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> Window.getWindows().stream()
+            .anyMatch(w -> w.getScene().getRoot() instanceof DialogPane d && d != panel));
+        WaitForAsyncUtils.waitForFxEvents();
+        DialogPane confirmar = (DialogPane) Window.getWindows().stream()
+            .filter(w -> w.getScene().getRoot() instanceof DialogPane d && d != panel).findFirst().orElseThrow().getScene().getRoot();
+        ButtonType si = confirmar.getButtonTypes().stream().filter(t -> t.getButtonData().isDefaultButton()).findFirst().orElseThrow();
+        Platform.runLater(() -> ((Button) confirmar.lookupButton(si)).fire());
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> terminados[0] >= 0);
+        synchronized (llamados) {
+            assertEquals(List.of("RSG-2026-000901 A/1", "RSG-2026-000901 A/2", "nuevo [A/3]"), llamados);
+        }
+        assertEquals(0, terminados[0]);
+        WaitForAsyncUtils.waitFor(20, TimeUnit.SECONDS, () -> Window.getWindows().stream()
+            .anyMatch(w -> w.getScene().getRoot() instanceof DialogPane d && d != panel && d != confirmar));
+        WaitForAsyncUtils.waitForFxEvents();
+        DialogPane aviso = (DialogPane) Window.getWindows().stream()
+            .filter(w -> w.getScene().getRoot() instanceof DialogPane d && d != panel && d != confirmar).findFirst().orElseThrow().getScene().getRoot();
+        assertTrue(aviso.getContentText().contains("A/1") && aviso.getContentText().contains("A/2"), aviso.getContentText());
+        Platform.runLater(() -> ((Button) aviso.lookupButton(aviso.getButtonTypes().get(0))).fire());
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> aviso.getScene() == null || !aviso.getScene().getWindow().isShowing());
     }
 
     // ── Series ────────────────────────────────────────────────────────────────

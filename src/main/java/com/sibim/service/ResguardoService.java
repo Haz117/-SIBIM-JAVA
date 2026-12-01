@@ -487,6 +487,62 @@ public class ResguardoService {
             .toList();
     }
 
+    /** The resguardos in force of {@code persona} in {@code area}: written the same but for
+     *  a title, accents or the order of the words ("LIC. ANA RUIZ" holds "L.D. ANA RUIZ"'s). */
+    public static List<Resguardo> suyosVigentes(List<Resguardo> vigentes, String persona, String area) {
+        if (persona == null || persona.isBlank()) return List.of();
+        String clave = CalidadDatosService.clavePalabras(persona);
+        if (clave.isBlank()) return List.of();
+        return vigentes.stream()
+            .filter(r -> r.isActivo() && java.util.Objects.equals(area, r.getResguardanteArea()) && r.getResguardanteNombre() != null
+                && CalidadDatosService.clavePalabras(r.getResguardanteNombre()).equals(clave))
+            .toList();
+    }
+
+    /** Of {@link #suyosVigentes}, the one the bienes go into: the one with the most bienes,
+     *  the newest of equals. One person had 15 in one área on 3-nov-2026, most of one bien
+     *  from transfers made one at a time; going into the newest kept adding to those. */
+    public static java.util.Optional<Resguardo> suyoVigente(List<Resguardo> vigentes, String persona, String area) {
+        return suyosVigentes(vigentes, persona, area).stream()
+            .max(java.util.Comparator.comparingInt((Resguardo r) -> r.getItems() == null ? 0 : r.getItems().size())
+                .thenComparing(Resguardo::getCreadoEn, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+    }
+
+    /** The resguardo in force a bien with none goes into: the one its resguardante already
+     *  holds in its área. On 1-dic-2026, 43 of the 265 bienes with a resguardante and no
+     *  resguardo had one to go into, and none of the 31 registered since 1-nov was in any.
+     *  Vehicles keep theirs apart: one of vehicles only prints the municipio's vehicle sheet,
+     *  and so it would no longer.
+     *  @param vehiculos the ids of the bienes that are vehicles */
+    public static java.util.Optional<Resguardo> dondeVa(com.sibim.model.Producto bien, List<Resguardo> vigentes, java.util.Set<String> vehiculos) {
+        if (bien == null || bien.getFechaBaja() != null || bien.getArea() == null || vehiculos.contains(bien.getId())
+            || ReporteParqueVehicularService.esVehiculo(bien)) return java.util.Optional.empty();
+        List<Resguardo> otros = vigentes.stream()
+            .filter(r -> r.getItems() == null || r.getItems().isEmpty()
+                || !r.getItems().stream().allMatch(it -> vehiculos.contains(it.getProductoId())))
+            .toList();
+        return suyoVigente(otros, bien.getResguardante(), bien.getArea());
+    }
+
+    /** The ids of the vehicles in {@code inventario}, for {@link #dondeVa}. */
+    public static java.util.Set<String> vehiculos(List<com.sibim.model.Producto> inventario) {
+        return inventario.stream().filter(ReporteParqueVehicularService::esVehiculo)
+            .map(com.sibim.model.Producto::getId).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** A bien as it goes into a resguardo. */
+    public static ResguardoItem renglon(com.sibim.model.Producto p) {
+        ResguardoItem it = new ResguardoItem();
+        it.setProductoId(p.getId());
+        it.setProductoNombre(p.getNombre());
+        it.setProductoCodigo(p.getCodigo());
+        it.setArea(p.getArea());
+        it.setNumeroSerie(p.getNumeroSerie());
+        it.setCantidad(Math.max(1, p.getStockActual()));
+        it.setValorUnitario(p.getValorUnitario());
+        return it;
+    }
+
     /** One person however written: with or without title, accents, extra spaces, or
      *  the same words in another order ("LIC. ANA RUIZ" and "Ruiz Ana"). */
     public static boolean mismaPersona(String a, String b) {

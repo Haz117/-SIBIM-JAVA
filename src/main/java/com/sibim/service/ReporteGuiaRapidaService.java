@@ -70,7 +70,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "Las pestañas A su nombre, De su área y Todos cambian la lista. Un bien en otro resguardo vigente dice en cuál y no se puede marcar.",
             "\"Guardar resguardo\" le da folio RSG y queda vigente; después ofrece abrir el PDF para firmar.",
             "Atajo: en Reportes > Resguardos por resguardante, la tarjeta \"Sin resguardo registrado\" tiene \"Registrar como resguardo\".",
-            "Varias personas: Resguardos > Más > Resguardos en lote. Quien tenga el nombre repetido se une primero; \"2 personas\" avisa que ese nombre trae a dos.",
+            "Varias personas: Resguardos > Más > Resguardos en lote. Quien tenga el nombre repetido se une primero; \"2 personas\" avisa que ese nombre trae a dos. En \"Con bienes sueltos\" entran al resguardo que ya tienen en esa área.",
             "En Resguardos busca por persona, folio, área o el código de un bien. Al seleccionar uno, abajo: Ver detalle (con \"Quitar del resguardo\" y su PDF), Ver a la persona, PDF y Cancelar resguardo."},
         {"Corregir o registrar varios bienes seguidos (Bienes)",
             "Selecciona el bien y \"Editar\" (Ctrl+E), o doble clic y \"Editar\" en su detalle. \"Guardar cambios\" está siempre a la vista.",
