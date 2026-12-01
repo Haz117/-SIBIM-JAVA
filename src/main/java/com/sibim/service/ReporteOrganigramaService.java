@@ -79,7 +79,7 @@ public class ReporteOrganigramaService extends ReporteService {
             Table statsTable = new Table(new float[]{1f, 1f, 1f}).useAllAvailableWidth();
             for (String[] stat : new String[][]{
                     {"Áreas con bienes",   String.valueOf(totalAreas)},
-                    {"Total de bienes",    String.valueOf(totalBienes)},
+                    {"Total de bienes",    FormatUtils.miles(totalBienes)},
                     {"Valor patrimonial",  com.sibim.session.Permisos.pesos(totalValor)}}) {
                 statsTable.addCell(new com.itextpdf.layout.element.Cell()
                     .add(new Paragraph(stat[0]).setFont(regular).setFontSize(8f).setFontColor(muted).setMarginBottom(2))
@@ -95,7 +95,10 @@ public class ReporteOrganigramaService extends ReporteService {
             java.util.Collections.sort(areas);
 
             for (String area : areas) {
-                List<Producto> bienes = porArea.get(area);
+                // By número as it is counted: ARCH/2 before ARCH/10.
+                List<Producto> bienes = porArea.get(area).stream()
+                    .sorted(java.util.Comparator.comparing(p -> java.util.Objects.requireNonNullElse(p.getCodigo(), ""), POR_CODIGO))
+                    .toList();
                 int cnt = bienes.size();
                 java.math.BigDecimal valorArea = bienes.stream()
                     .map(ReporteOrganigramaService::valorProducto)
@@ -115,28 +118,33 @@ public class ReporteOrganigramaService extends ReporteService {
                     .setBorderTop(com.itextpdf.layout.borders.Border.NO_BORDER)
                     .setBorderRight(com.itextpdf.layout.borders.Border.NO_BORDER)
                     .setBorderBottom(com.itextpdf.layout.borders.Border.NO_BORDER));
+                areaHeader.setKeepWithNext(true);   // never alone at the foot of a sheet
                 doc.add(areaHeader);
 
                 // Bienes table
                 Table t = createPdfTable(
-                    new String[]{"Nombre del bien", "Código", "Categoría", "Estado", "Cantidad", "Valor compra"},
-                    new float[]{3f, 1.2f, 1.6f, 1f, 0.7f, 1.4f});
+                    new String[]{"Código", "Nombre del bien", "Categoría", "Estado", "Cant.", "Valor compra"},
+                    new float[]{1.2f, 4.2f, 1.4f, 0.9f, 0.6f, 1.3f});
+                alinearDerecha(t, 4, 5);
                 for (int i = 0; i < bienes.size(); i++) {
                     Producto p = bienes.get(i);
                     DeviceRgb bg = (i % 2 == 1) ? bgAlt : white;
                     String[] vals = {
-                        p.getNombre() != null ? p.getNombre() : "—",
                         p.getCodigo() != null ? p.getCodigo() : "—",
-                        p.getCategoriaNombre() != null ? p.getCategoriaNombre() : "—",
+                        p.getNombre() != null ? p.getNombre() : "—",
+                        // Its short name, in one line: with the whole one every row took two (188 sheets).
+                        p.getCategoriaNombre() != null ? com.sibim.util.CategoriaCorta.de(p.getCategoriaNombre()) : "—",
                         p.getEstado() != null ? p.getEstado().getEtiqueta() : "—",
                         String.valueOf(p.getStockActual()),
                         p.getPrecioCompra() != null ? com.sibim.session.Permisos.pesos(p.getPrecioCompra()) : "—"
                     };
-                    for (String v : vals) {
-                        t.addCell(new com.itextpdf.layout.element.Cell()
-                            .add(new Paragraph(v).setFont(regular).setFontSize(8f))
-                            .setBackgroundColor(bg).setPadding(5)
-                            .setBorder(com.itextpdf.layout.borders.Border.NO_BORDER));
+                    for (int k = 0; k < vals.length; k++) {
+                        com.itextpdf.layout.element.Cell celda = new com.itextpdf.layout.element.Cell()
+                            .add(new Paragraph(vals[k]).setFont(regular).setFontSize(8f))
+                            .setKeepTogether(true)
+                            .setBackgroundColor(bg).setPadding(4)
+                            .setBorder(com.itextpdf.layout.borders.Border.NO_BORDER);
+                        t.addCell(k >= 4 ? num(celda) : celda);
                     }
                 }
                 doc.add(t);
@@ -150,7 +158,7 @@ public class ReporteOrganigramaService extends ReporteService {
                 new String[]{"VO.BO.", firmaVoBo(), "Secretario General Municipal"});
             addPdfFooter(doc, totalBienes, folio);
         }
-        return file;
+        return numerarPaginas(file);
     }
 
     /** Flat CSV — one row per bien — from the already-filtered map that

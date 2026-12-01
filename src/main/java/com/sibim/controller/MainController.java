@@ -457,6 +457,28 @@ public class MainController {
         navRegistry.byView(view).ifPresentOrElse(NavItem::run, () -> navigateTo(view, btnDashboard));
     }
 
+    /** The page's item in sight in the sidebar: in a laptop, opening «Auditoría» or «Configuración» from
+     *  the keyboard, the bell or a card left its item below the fold (1-dic-2026). Once its section
+     *  has unfolded; it only moves when the item isn't seen. */
+    private void aLaVistaEnElMenu(Button button) {
+        javafx.animation.PauseTransition espera = new javafx.animation.PauseTransition(Duration.millis(260));
+        espera.setOnFinished(e -> {
+            for (javafx.scene.Parent p = button.getParent(); p != null; p = p.getParent()) {
+                if (!(p instanceof javafx.scene.control.ScrollPane scroll) || scroll.getContent() == null) continue;
+                Node contenido = scroll.getContent();
+                double alto = contenido.getBoundsInLocal().getHeight(), visible = scroll.getViewportBounds().getHeight();
+                if (alto <= visible) return;
+                var b = contenido.sceneToLocal(button.localToScene(button.getBoundsInLocal()));
+                double arriba = scroll.getVvalue() * (alto - visible);
+                if (b.getMinY() >= arriba && b.getMaxY() <= arriba + visible) return;
+                double v = b.getMinY() < arriba ? b.getMinY() - 52 : b.getMaxY() + 8 - visible;
+                scroll.setVvalue(Math.max(0, Math.min(1, v / (alto - visible))));
+                return;
+            }
+        });
+        espera.play();
+    }
+
     /** Return the sidebar Button for a given view — used by TutorialOverlay for ring positioning. */
     public Button getNavButton(String view) {
         return navRegistry.byView(view).map(NavItem::button).orElse(null);
@@ -475,6 +497,7 @@ public class MainController {
             sidebarSections.reveal(button);      // unfold its section first so the active-tab marker lands right
             sidebarManager.setActive(button);
             sidebarSections.markActive(button);
+            aLaVistaEnElMenu(button);
 
             FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
                 getClass().getResource("/fxml/" + view + ".fxml")));

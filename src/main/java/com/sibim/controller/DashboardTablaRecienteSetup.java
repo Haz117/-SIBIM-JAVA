@@ -4,8 +4,6 @@ import com.sibim.controller.dialogs.ProductoDetailDialog;
 import com.sibim.model.Movimiento;
 import com.sibim.service.MovimientoService;
 import com.sibim.service.ProductoService;
-import com.sibim.util.AnimationUtils;
-import com.sibim.util.AppColors;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
@@ -182,63 +180,8 @@ class DashboardTablaRecienteSetup {
         });
     }
 
+    /** The same window as in Movimientos (it had its own, without the áreas or the números). */
     private void showMovimientoDetalle(Movimiento m) {
-        Dialog<ButtonType> dlg = new Dialog<>();
-        DialogUtil.applyOwner(dlg);
-        dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-        dlg.getDialogPane().setPrefWidth(440);
-        DialogUtil.applyStylesheet(dlg.getDialogPane());
-
-        String icon  = switch (m.getTipo()) { case ENTRADA -> "mdi2a-arrow-up-bold-circle-outline"; case SALIDA -> "mdi2a-arrow-down-bold-circle-outline"; case AJUSTE -> "mdi2s-swap-horizontal"; default -> "mdi2a-arrow-right-bold-circle-outline"; };
-        String color = switch (m.getTipo()) { case ENTRADA -> AppColors.SUCCESS; case SALIDA -> AppColors.DANGER; case AJUSTE -> AppColors.WARNING; default -> AppColors.INFO; };
-        String color2= switch (m.getTipo()) { case ENTRADA -> AppColors.SUCCESS_D; case SALIDA -> AppColors.DANGER_D; case AJUSTE -> AppColors.WARNING_D; default -> AppColors.INFO_D; };
-
-        HBox header = DialogUtil.gradientHeader(icon,
-            m.getTipo().getEtiqueta() + "  —  " + m.getCantidad() + " uds.", m.getProductoNombre(), color, color2);
-
-        javafx.scene.layout.GridPane grid = DialogUtil.formGrid(120);
-        int r = 0;
-        Label antes   = new Label(String.valueOf(m.getStockAnterior()));
-        antes.getStyleClass().add("dlg-stock-val");
-        Label arrow   = new Label("→");
-        arrow.getStyleClass().add(m.getStockNuevo() > m.getStockAnterior() ? "dlg-stock-arrow-up" : "dlg-stock-arrow-down");
-        Label despues = new Label(String.valueOf(m.getStockNuevo()));
-        despues.getStyleClass().add(m.getStockNuevo() <= 0 ? "dlg-stock-new-empty"
-            : m.getStockNuevo() > m.getStockAnterior() ? "dlg-stock-new-ok" : "dlg-stock-new-warn");
-        HBox stockRow = new HBox(8, antes, arrow, despues);
-        stockRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-
-        Label bienLbl = new Label(m.getProductoNombre());
-        bienLbl.setWrapText(true);
-        Hyperlink linkVerBien = new Hyperlink("Ver ficha →");
-        linkVerBien.getStyleClass().add("muted-sm");
-        linkVerBien.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        if (m.getProductoId() != null) {
-            linkVerBien.setOnAction(ev -> {
-                dlg.close();
-                DialogUtil.runAsyncWithProgress(tablaReciente.getScene(), "Cargando bien…",
-                    () -> productoService.findById(m.getProductoId()),
-                    opt -> opt.ifPresent(p -> ProductoDetailDialog.show(
-                        p, tablaReciente.getScene(), movimientoService, log)),
-                    ex -> { log.error("Error cargando bien desde dashboard movimiento", ex);
-                        NotificacionUtil.error(tablaReciente.getScene(), "No se pudo cargar el bien"); });
-            });
-        } else {
-            linkVerBien.setDisable(true);
-        }
-        HBox bienRow = new HBox(10, bienLbl, linkVerBien);
-        bienRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-
-        Label motivoLbl = new Label(m.getMotivo() != null ? m.getMotivo() : "—");
-        motivoLbl.setWrapText(true);
-        grid.add(DialogUtil.fieldLabel("Bien"),    0, r); grid.add(bienRow,  1, r++);
-        grid.add(DialogUtil.fieldLabel("Cantidad"),   0, r); grid.add(stockRow, 1, r++);
-        grid.add(DialogUtil.fieldLabel("Motivo"),  0, r); grid.add(motivoLbl, 1, r++);
-        grid.add(DialogUtil.fieldLabel("Usuario"), 0, r); grid.add(new Label(m.getUsuarioNombre()), 1, r++);
-        grid.add(DialogUtil.fieldLabel("Fecha"),   0, r); grid.add(new Label(FormatUtils.formatDateTime(m.getCreadoEn())), 1, r);
-
-        AnimationUtils.staggeredFadeInUp(java.util.List.of(header, grid), 260, 70);
-        dlg.getDialogPane().setContent(new javafx.scene.layout.VBox(0, header, grid));
-        dlg.showAndWait();
+        com.sibim.controller.dialogs.MovimientoDetailDialog.show(m, tablaReciente.getScene(), movimientoService, null);
     }
 }

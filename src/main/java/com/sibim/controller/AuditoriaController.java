@@ -1,5 +1,6 @@
 package com.sibim.controller;
 
+import com.sibim.util.EtiquetasAuditoria;
 import com.sibim.model.AuditLog;
 import com.sibim.repository.AuditLogRepository;
 import com.sibim.service.ReporteService;

@@ -613,6 +613,8 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             for (int c = 0; c < 2; c++) {
                 Label k = new Label(row[2 * c]); k.getStyleClass().add("dlg-detail-label"); k.setMinWidth(Region.USE_PREF_SIZE);
                 Label v = new Label(row[2 * c + 1]); v.getStyleClass().add("dlg-detail-value"); v.setWrapText(true);
+                if ("Estado:".equals(row[2 * c]))   // as in the table
+                    v.getStyleClass().setAll("label", "cell-badge", r.isActivo() ? "cell-badge-success" : "cell-badge-danger");
                 meta.add(k, 2 * c, i); meta.add(v, 2 * c + 1, i);
             }
             i++;
@@ -621,6 +623,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         Label kObs = new Label("Observaciones:"); kObs.getStyleClass().add("dlg-detail-label"); kObs.setMinWidth(Region.USE_PREF_SIZE);
         Label vObs = new Label(obs); vObs.getStyleClass().add("dlg-detail-value"); vObs.setWrapText(true);
         vObs.setMaxHeight(38);   // two lines
+        if (obs.length() > 85) vObs.setMinHeight(34);   // both: the table asked for the room and left one, cut
         if (obs.length() > 120) vObs.setTooltip(new Tooltip(obs));
         meta.add(kObs, 0, i); meta.add(vObs, 1, i, 3, 1);
 

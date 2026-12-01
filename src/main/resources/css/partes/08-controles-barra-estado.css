@@ -121,8 +121,8 @@
     -fx-max-width: 28;
     -fx-alignment: CENTER;
     -fx-effect: none;
+    /* On the line of its item, like the numbers of the lists: 8 px higher it seemed loose. */
     -fx-translate-x: -10;
-    -fx-translate-y: -8;
 }
 
 /* Count on an icon-only header button (e.g. Movimientos "Pendientes" when

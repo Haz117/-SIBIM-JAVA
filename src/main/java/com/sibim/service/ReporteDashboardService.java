@@ -1,5 +1,6 @@
 package com.sibim.service;
 
+import com.sibim.util.FormatUtils;
 import com.itextpdf.io.font.constants.StandardFonts;
 import com.itextpdf.kernel.colors.ColorConstants;
 import com.itextpdf.kernel.font.PdfFont;
@@ -39,15 +40,16 @@ public class ReporteDashboardService extends ReporteService {
 
             var stats = resumen.stats();
             String[][] statsRows = {
-                {"Total de bienes",      String.valueOf(stats.total())},
-                {"Bienes activos",       String.valueOf(stats.activos())},
-                {"Categorías",           String.valueOf(stats.categorias())},
+                {"Total de bienes",      FormatUtils.miles(stats.total())},
+                {"Bienes activos",       FormatUtils.miles(stats.activos())},
+                {"Categorías",           FormatUtils.miles(stats.categorias())},
                 {"Valor total (compra)", com.sibim.session.Permisos.pesos(stats.valorTotal())},
             };
             Table tStats = createPdfTable(new String[]{"Indicador", "Valor"}, new float[]{3f, 2f});
+            alinearDerecha(tStats, 1);
             for (String[] row : statsRows) {
                 tStats.addCell(cell(row[0]));
-                tStats.addCell(cell(row[1]));
+                tStats.addCell(num(cell(row[1])));
             }
             doc.add(tStats);
 
@@ -58,10 +60,11 @@ public class ReporteDashboardService extends ReporteService {
                 Table tMov = createPdfTable(
                     new String[]{"Bien", "Tipo", "Cantidad", "Usuario"},
                     new float[]{3f, 1.5f, 1f, 2f});
+                alinearDerecha(tMov, 2);
                 resumen.movHoy().stream().limit(20).forEach(m -> {
                     tMov.addCell(cell(m.getProductoNombre() != null ? m.getProductoNombre() : ""));
                     tMov.addCell(cell(m.getTipo() != null ? m.getTipo().getEtiqueta() : ""));
-                    tMov.addCell(cell(String.valueOf(m.getCantidad())));
+                    tMov.addCell(num(cell(FormatUtils.miles(m.getCantidad()))));
                     tMov.addCell(cell(m.getUsuarioNombre() != null ? m.getUsuarioNombre() : ""));
                 });
                 doc.add(tMov);
@@ -78,9 +81,10 @@ public class ReporteDashboardService extends ReporteService {
                     .setFont(bold).setFontSize(11).setFontColor(COLOR_HEADER)
                     .setMarginTop(12).setMarginBottom(4));
                 Table tArea = createPdfTable(new String[]{"Área", "Total bienes"}, new float[]{4f, 1.5f});
+                alinearDerecha(tArea, 1);
                 resumen.byArea().forEach((area, count) -> {
                     tArea.addCell(cell(area));
-                    tArea.addCell(cell(String.valueOf(count)));
+                    tArea.addCell(num(cell(FormatUtils.miles(count))));
                 });
                 doc.add(tArea);
             }

@@ -261,11 +261,11 @@
             <TableColumn fx:id="colProducto"   text="Bien"        prefWidth="254" maxWidth="640" sortable="true" minWidth="170"/>
             <TableColumn fx:id="colTipo"       text="Tipo"        prefWidth="126" sortable="true" minWidth="124"/>
             <TableColumn fx:id="colCantidad"   text="Cant."       prefWidth="52"  sortable="true" minWidth="50" maxWidth="70"/>
-            <TableColumn fx:id="colStock"      text="Qué cambió"  prefWidth="158" sortable="false" minWidth="150"/>
+            <TableColumn fx:id="colStock"      text="Qué cambió"  prefWidth="196" sortable="false" minWidth="186"/>
             <TableColumn fx:id="colFecha"      text="Cuándo"      prefWidth="110" sortable="true" minWidth="108" maxWidth="130"/>
             <TableColumn fx:id="colUsuario"    text="Quién"       prefWidth="128" sortable="true" minWidth="110"/>
             <TableColumn fx:id="colEstado"     text="Estado"      prefWidth="60"  sortable="true" minWidth="58" maxWidth="70"/>
-            <TableColumn fx:id="colMotivo"     text="Motivo"      prefWidth="200" sortable="true" minWidth="110"/>
+            <TableColumn fx:id="colMotivo"     text="Motivo"      prefWidth="162" sortable="true" minWidth="110"/>
         </columns>
         <placeholder>
             <VBox alignment="CENTER" spacing="8">

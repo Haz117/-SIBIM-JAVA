@@ -77,8 +77,9 @@
 .depr-bar-cell .bar   { -fx-background-radius: 4; -fx-background-insets: 0; }
 .depr-bar-low  .bar   { -fx-background-color: #10B981; }
 .depr-bar-mid  .bar   { -fx-background-color: #F59E0B; }
-.depr-bar-high .bar   { -fx-background-color: sibim-red-500; }
-.depr-bar-full .bar   { -fx-background-color: sibim-violet; }
+/* As the ranges above the table: red is what finished (100 % was gold, and 85 % red). */
+.depr-bar-high .bar   { -fx-background-color: #F59E0B; }
+.depr-bar-full .bar   { -fx-background-color: sibim-red-500; }
 
 /* ─── Depreciación: etiquetas de rangos ─── */
 .depr-range-label { -fx-font-size: 12px; -fx-text-fill: sibim-slate-600; -fx-min-width: 75px; }
@@ -247,6 +248,9 @@
 /* ─── FEATURE 10: Comparación de bienes ─── */
 .compare-diff { -fx-background-color: #FEF3C7; }
 .compare-header { -fx-font-weight: 700; -fx-background-color: sibim-slate-100; }
+.compare-texto { -fx-fill: sibim-gray-700; -fx-font-size: 13px; }
+/* Depreciación: how much, next to its bar. */
+.depr-bar-texto { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-700; }
 
 /* ─── FEATURE 6: Active filter chips bar ─── */
 .active-chips-bar {

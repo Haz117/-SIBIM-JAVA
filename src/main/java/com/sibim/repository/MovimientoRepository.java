@@ -155,7 +155,8 @@ public class MovimientoRepository {
     }
 
     private static final String BASE_SELECT = """
-        SELECT m.*, p.nombre AS producto_nombre, c.color AS categoria_color
+        SELECT m.*, m.recibido_en AT TIME ZONE current_setting('TimeZone') AS recibido_instante,
+               p.nombre AS producto_nombre, c.color AS categoria_color
         FROM movements m
         JOIN products p ON p.id = m.producto_id
         LEFT JOIN categories c ON c.id = p.categoria_id
@@ -1039,8 +1040,9 @@ public class MovimientoRepository {
         m.setCodigoAnterior(columnaOpcional(rs, "codigo_anterior"));
         m.setCodigoNuevo(columnaOpcional(rs, "codigo_nuevo"));
         m.setRecibidoPor(columnaOpcional(rs, "recibido_por"));
-        String recibidoEn = columnaOpcional(rs, "recibido_en");
-        if (recibidoEn != null) m.setRecibidoEn(Timestamp.valueOf(recibidoEn).toLocalDateTime());
+        // NOW() of the server's session, as an instant (HoraServidor).
+        if (columnaOpcional(rs, "recibido_instante") != null)
+            m.setRecibidoEn(rs.getTimestamp("recibido_instante").toLocalDateTime());
         return m;
     }
 

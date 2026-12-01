@@ -498,6 +498,9 @@ final class AvanceAreaView {
         t.setToggleGroup(grupo);
         t.setMaxWidth(Double.MAX_VALUE);
         t.setMinWidth(150);
+        // The five the same: each took what its words asked for, and the first one was lower.
+        t.setPrefWidth(200);
+        t.setMaxHeight(Double.MAX_VALUE);
         caja.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(t, Priority.ALWAYS);
         t.setAccessibleText(f.texto + ": " + areas + (areas == 1 ? " área" : " áreas") + ". " + detalle);

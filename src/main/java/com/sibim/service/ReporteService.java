@@ -837,7 +837,6 @@ public class ReporteService {
             try {
                 ImageData imgData = ImageDataFactory.create(lp);
                 logoImg = new Image(imgData);
-                logoImg.setMaxHeight(45).setMaxWidth(60).setAutoScale(false);
             } catch (Exception e) {
                 org.slf4j.LoggerFactory.getLogger(ReporteService.class)
                     .warn("No se pudo cargar el logo municipal '{}': {}", lp, e.getMessage());
@@ -854,6 +853,12 @@ public class ReporteService {
         Table header = tabla(hw);
 
         if (logoImg != null) {
+            // As wide as its cell: at 60 points the municipio's (five times wider than high) was read with
+            // difficulty, and in a landscape sheet half its cell was empty.
+            float suma = 0;
+            for (float w : hw) suma += w;
+            float hoja = doc.getPdfDocument().getDefaultPageSize().getWidth() - doc.getLeftMargin() - doc.getRightMargin();
+            logoImg.scaleToFit(Math.max(60, hoja * hw[0] / suma - 14), 45);
             com.itextpdf.layout.element.Cell logoCell = new com.itextpdf.layout.element.Cell()
                 .add(logoImg.setHorizontalAlignment(com.itextpdf.layout.properties.HorizontalAlignment.CENTER))
                 .setBackgroundColor(ColorConstants.WHITE)
@@ -971,7 +976,7 @@ public class ReporteService {
         String ts   = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
         String folioTxt = folio != null ? "Folio: " + folio + "   |   " : "";
         doc.add(new Paragraph(
-                folioTxt + "Total: " + count + " registros   |   Generado por: " + user + "   |   " + ts
+                folioTxt + "Total: " + FormatUtils.plural(count, "registro", "registros") + "   |   Generado por: " + user + "   |   " + ts
                 + "   |   " + orgName())
             .setFont(font).setFontSize(8).setFontColor(ColorConstants.GRAY)
             .setBorderTop(new com.itextpdf.layout.borders.SolidBorder(new DeviceRgb(209, 213, 219), 0.5f))
@@ -996,6 +1001,7 @@ public class ReporteService {
     protected static com.itextpdf.layout.element.Cell cell(String text) {
         return new com.itextpdf.layout.element.Cell()
             .add(new Paragraph(text == null ? "" : text).setFontSize(8.5f))
+            .setKeepTogether(true)   // a row whole on its sheet: a name began on one and ended on the next
             .setPadding(5)
             .setVerticalAlignment(com.itextpdf.layout.properties.VerticalAlignment.MIDDLE)
             .setBorderTop(Border.NO_BORDER)

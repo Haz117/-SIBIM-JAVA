@@ -248,6 +248,14 @@ final class TutorialGuias {
                 "Las listas de los filtros dicen completo el nombre del área y de la persona, y las categorías llevan su ícono (antes decían «Truck», «Zap»…)",
                 "En los formularios, las listas y las fechas miden lo mismo que los demás campos",
                 "Bienes › «Más» cabe entero en una laptop, y los atajos (F1) van en una sola columna"));
+            // 1-dic-2026: the windows and the PDF no round had looked at.
+            p.add(paso("mdi2e-eye-settings-outline", GUINDA, GUINDA_D, "El detalle, más claro", "depreciacion", "#table",
+                "El historial de un bien dice «Actualización», «Cambio de precio» y qué cambió; una transferencia, de qué número a cuál. El detalle de un movimiento es el mismo en Movimientos y en Inicio",
+                "Depreciación cabe en una laptop con su valor actual a la vista: la barra lleva su porcentaje, y lo demás está en el menú de columnas (⋮). Inicio dice el valor con sus centavos",
+                "«Equipos por cuenta», «Último acceso» y «Errores de los equipos» dicen la hora de aquí (salían con seis horas de más), y en ámbar la computadora con una versión anterior",
+                "«Comparar» enseña los textos completos; al editar una categoría sale marcado su color y su ícono se elige solo, por su nombre",
+                "El menú de la izquierda siempre enseña la pantalla en la que estás, y el número de «Alertas» va en su renglón",
+                "Los PDF: el de Auditoría con sus palabras y «de X a Y», el del Organigrama en orden y con un tercio menos de hojas, renglones que ya no se cortan entre hojas y el logo más grande"));
             // Only what is new in this version; what came before is in the guides by topic (F2).
             enGrupo(p, 1, p.size(), NUEVO);
         } else {

@@ -77,6 +77,7 @@ public final class ColoresDelNombreDialog {
         numero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().bien.getCodigo()));
         numero.setPrefWidth(110);
         numero.setMinWidth(90);
+        numero.setMaxWidth(116);
         numero.setEditable(false);
         TableColumn<Renglon, String> bien = new TableColumn<>("Bien (de donde sale el color)");
         bien.setCellValueFactory(c -> new SimpleStringProperty(Objects.requireNonNullElse(c.getValue().bien.getNombre(), "")));
@@ -90,7 +91,8 @@ public final class ColoresDelNombreDialog {
             e.getRowValue().color.set(nuevo);
             if (nuevo.isEmpty()) e.getRowValue().poner.set(false);
         });
-        color.setPrefWidth(240);
+        color.setPrefWidth(190);
+        color.setMaxWidth(220);
         color.setEditable(true);
         tabla.getColumns().addAll(List.of(si, numero, bien, color));
         // The name whole, also when it is longer than the column.

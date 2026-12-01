@@ -1401,10 +1401,11 @@ public class ProductosController {
 
         TextField tf = new TextField();
         tf.setPromptText("Nombre del acceso rápido…");
-        Label lbl = new Label("Nombre:");
+        Label lbl = new Label("Nombre");
         lbl.getStyleClass().add("dialog-field-label");
+        tf.getStyleClass().add("form-input");
         VBox form = new VBox(6, lbl, tf);
-        form.setPadding(new Insets(16));
+        form.setPadding(new Insets(14, 22, 16, 22));
 
         dlg.getDialogPane().setContent(new VBox(0, header, form));
         dlg.getDialogPane().setPrefWidth(400);

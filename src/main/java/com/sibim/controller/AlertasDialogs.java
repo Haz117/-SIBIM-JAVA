@@ -31,7 +31,9 @@ class AlertasDialogs {
             : dias == 0 ? "La garantía vence hoy"
             : "Vence en " + dias + (dias == 1 ? " día" : " días");
 
-        HBox header = DialogUtil.gradientHeader("mdi2c-clipboard-list-outline", p.getNombre(), sub, AppColors.INFO, AppColors.INFO_D);
+        HBox header = DialogUtil.gradientHeader("mdi2c-clipboard-list-outline", sub, p.getNombre(), AppColors.INFO, AppColors.INFO_D);
+        // The name below, in two lines if it takes them: as the title it was cut.
+        header.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
 
         GridPane grid = DialogUtil.formGrid(120);
         int r = 0;

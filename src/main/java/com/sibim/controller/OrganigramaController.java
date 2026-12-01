@@ -117,7 +117,7 @@ public class OrganigramaController {
         if (btnVistaTabla  != null) btnVistaTabla.setSelected(m == ViewMode.TABLA);
         if (btnAcomodar    != null) btnAcomodar.setSelected(m == ViewMode.ACOMODO);
         if (lblVistaHint   != null) lblVistaHint.setText(switch (m) {
-            case ARBOL   -> "Expande cada sección para ver los bienes asignados";
+            case ARBOL   -> "Abre cada sección para ver sus bienes";
             case CARDS   -> "Clic en un área para ver sus bienes";
             case TABLA   -> "Doble clic en un área para ver sus bienes";
             case ACOMODO -> "Arrastra una dirección a otra área";

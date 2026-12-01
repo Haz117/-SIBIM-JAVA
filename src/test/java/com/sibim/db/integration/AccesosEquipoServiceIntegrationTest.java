@@ -16,6 +16,28 @@ class AccesosEquipoServiceIntegrationTest extends IntegrationTestBase {
     @AfterEach
     void salir() { SessionManager.logout(); }
 
+    /** 1-dic-2026: «14:55» for who entered at 08:55. The column has the hour of the server's session (UTC
+     *  in production); it is read as an instant, whatever that session's zone. */
+    @Test
+    void laHoraEsLaDeEstaPc_aunqueLaSesionDelServidorTengaOtraZona() throws Exception {
+        try (java.sql.Connection c = dataSource.getConnection(); java.sql.Statement st = c.createStatement()) {
+            st.execute("SET TIME ZONE 'Pacific/Kiritimati'");   // UTC+14: nobody's PC
+            try {
+                st.execute("INSERT INTO accesos_equipo (user_id, equipo, version) VALUES ('test-admin', 'PC-LEJANA', '1.0.0')");
+                try (java.sql.ResultSet rs = st.executeQuery("SELECT ultimo_acceso AS crudo, "
+                        + com.sibim.db.HoraServidor.instante("ultimo_acceso") + " AS hora FROM accesos_equipo WHERE equipo = 'PC-LEJANA'")) {
+                    assertTrue(rs.next());
+                    java.time.LocalDateTime ahora = java.time.LocalDateTime.now();
+                    assertTrue(java.time.Duration.between(rs.getTimestamp("hora").toLocalDateTime(), ahora).abs().toMinutes() < 2);
+                    assertTrue(java.time.Duration.between(rs.getTimestamp("crudo").toLocalDateTime(), ahora).abs().toMinutes() > 59,
+                        "sin eso, horas de diferencia");
+                }
+            } finally {
+                st.execute("RESET TIME ZONE");
+            }
+        }
+    }
+
     @Test
     void anotaElEquipoYSoloElAdministradorLoConsulta() throws Exception {
         var servicio = new AccesosEquipoService();

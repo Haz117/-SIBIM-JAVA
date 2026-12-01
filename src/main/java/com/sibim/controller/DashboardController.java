@@ -284,8 +284,9 @@ public class DashboardController implements Refreshable {
         AnimationUtils.animateCount(lblMovimientosHoy, data.movHoy().size(),       580);
         AnimationUtils.animateCount(lblCategorias,     stats.categorias(),         580);
         AnimationUtils.animateCount(lblValorTotal,
-            stats.valorTotal().longValue(), 850,
-            v -> com.sibim.session.Permisos.pesos(BigDecimal.valueOf(v)));
+            // In centavos: it ended in «.00» next to the Organigrama's «.75» (1-dic-2026).
+            AnimationUtils.centavos(stats.valorTotal()), 850,
+            v -> com.sibim.session.Permisos.pesos(BigDecimal.valueOf(v, 2)));
         PauseTransition popDelay =
             new PauseTransition(Duration.millis(820));
         popDelay.setOnFinished(ev -> statsGrid.getChildren().forEach(AnimationUtils::statCardPop));

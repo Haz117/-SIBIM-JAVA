@@ -423,10 +423,12 @@ public class CategoriasController {
         // ── Color: a curated swatch palette, not a raw hex/RGBA field —
         // clicking a swatch is the only way to set it, so the value is
         // always a valid, on-brand color. ──
-        String[] colorPalette = {
+        java.util.List<String> colorPalette = new java.util.ArrayList<>(List.of(
             "#6366F1", "#8B5CF6", "#3B82F6", "#0EA5E9", "#10B981", "#14B8A6",
-            "#F59E0B", "#F97316", "#EF4444", "#EC4899", "#64748B", "#111827"
-        };
+            "#F59E0B", "#F97316", "#EF4444", "#EC4899", "#64748B", "#111827"));
+        // The one it has, marked, even when it isn't one of these (half the catalog: none was).
+        if (existing != null && existing.getColor() != null && existing.getColor().matches("#[0-9A-Fa-f]{6}")
+            && colorPalette.stream().noneMatch(existing.getColor()::equalsIgnoreCase)) colorPalette.add(0, existing.getColor());
         javafx.scene.shape.Circle colorDot = new javafx.scene.shape.Circle(10);
         colorDot.setEffect(new javafx.scene.effect.DropShadow(4, 0, 1,
             javafx.scene.paint.Color.color(0, 0, 0, 0.18)));
@@ -435,7 +437,7 @@ public class CategoriasController {
         Runnable updateDot = () -> {
             try { colorDot.setFill(javafx.scene.paint.Color.web(selectedColor[0])); }
             catch (IllegalArgumentException ignored) { colorDot.setFill(javafx.scene.paint.Color.LIGHTGRAY); }
-            hexLabel.setText(selectedColor[0]);
+            hexLabel.setText(nombreColor(selectedColor[0]));   // as the table says it
         };
 
         Label previewBadge = new Label(
@@ -446,7 +448,20 @@ public class CategoriasController {
             previewBadge.setText(name);
             previewBadge.setStyle("-fx-background-color: " + selectedColor[0] + "22; -fx-text-fill: " + selectedColor[0] + ";");
         };
-        fNombre.textProperty().addListener((o, a, b) -> updatePreview.run());
+        // The icon is the one its name gives it, here and in every list: the grid of emojis there was
+        // to choose from changed nothing (the stored word is no longer read since 30-nov-2026).
+        org.kordamp.ikonli.javafx.FontIcon iconoSuyo = new org.kordamp.ikonli.javafx.FontIcon(com.sibim.util.CategoriaIcons.DEFAULT);
+        Runnable ponerIcono = () -> {
+            iconoSuyo.setIconLiteral(com.sibim.util.CategoriaIcons.iconFor(fNombre.getText()).getIconLiteral());
+            iconoSuyo.setIconSize(22);
+            // Inline, over ikonli's own font style: the dialog's icon rule outranks setIconColor().
+            String suEstilo = iconoSuyo.getStyle() == null ? "" : iconoSuyo.getStyle().replaceAll("-fx-icon-color:[^;]*;?", "");
+            iconoSuyo.setStyle(suEstilo + (suEstilo.isBlank() || suEstilo.trim().endsWith(";") ? "" : ";") + "-fx-icon-color: "
+                + com.sibim.util.AppColors.legibleSobreBlanco(selectedColor[0] != null && selectedColor[0].matches("#[0-9A-Fa-f]{6}")
+                    ? selectedColor[0] : "#4338CA") + ";");
+        };
+        fNombre.textProperty().addListener((o, a, b) -> { updatePreview.run(); ponerIcono.run(); });
+        ponerIcono.run();
 
         ToggleGroup colorGroup = new ToggleGroup();
         javafx.scene.layout.FlowPane colorSwatches = new javafx.scene.layout.FlowPane(8, 8);
@@ -454,10 +469,11 @@ public class CategoriasController {
             ToggleButton swatch = new ToggleButton();
             swatch.setToggleGroup(colorGroup);
             swatch.getStyleClass().add("color-swatch");
-            swatch.setAccessibleText("Color " + hex);
+            swatch.setAccessibleText(nombreColor(hex));
+            swatch.setTooltip(new Tooltip(nombreColor(hex)));
             swatch.setStyle("-fx-background-color: " + hex + ";");
             if (hex.equalsIgnoreCase(selectedColor[0])) swatch.setSelected(true);
-            swatch.setOnAction(e -> { selectedColor[0] = hex; updateDot.run(); updatePreview.run(); });
+            swatch.setOnAction(e -> { selectedColor[0] = hex; updateDot.run(); updatePreview.run(); ponerIcono.run(); });
             colorSwatches.getChildren().add(swatch);
         }
         updateDot.run();
@@ -467,29 +483,11 @@ public class CategoriasController {
         colorPreviewRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         VBox colorSection = new VBox(8, colorSwatches, colorPreviewRow);
 
-        // ── Ícono: a preset grid, not free-text — guarantees every category
-        // gets a real, consistent icon instead of a blank/mistyped field. ──
-        String[] iconoHolder = { existing != null && existing.getIcono() != null ? existing.getIcono() : "" };
-        String[] iconPalette = {
-            "🪑", "🚗", "💻", "🖨", "🔧", "📷", "📦", "🏷",
-            "📁", "🔌", "🖥", "📱", "🧰", "🎨", "📚", "🏗", "⚙", "🚒"
-        };
-        ToggleGroup iconGroup = new ToggleGroup();
-        javafx.scene.layout.FlowPane iconGrid = new javafx.scene.layout.FlowPane(6, 6);
-        ToggleButton noneIcon = new ToggleButton("—");
-        noneIcon.setToggleGroup(iconGroup);
-        noneIcon.getStyleClass().add("icon-swatch");
-        noneIcon.setSelected(iconoHolder[0].isBlank());
-        noneIcon.setOnAction(e -> iconoHolder[0] = "");
-        iconGrid.getChildren().add(noneIcon);
-        for (String ic : iconPalette) {
-            ToggleButton btn = new ToggleButton(ic);
-            btn.setToggleGroup(iconGroup);
-            btn.getStyleClass().add("icon-swatch");
-            if (ic.equals(iconoHolder[0])) btn.setSelected(true);
-            btn.setOnAction(e -> iconoHolder[0] = ic);
-            iconGrid.getChildren().add(btn);
-        }
+        Label iconoNota = new Label("Se elige solo, por su nombre");
+        iconoNota.getStyleClass().add("muted-sm");
+        HBox iconoFila = new HBox(10, iconoSuyo, iconoNota);
+        iconoFila.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        iconoFila.setMinHeight(30);
 
         HBox previewRow = new HBox(8);
         previewRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -512,7 +510,7 @@ public class CategoriasController {
             "Clave de clasificación contable federal (CONAC).\nEj: 1.2.4.1.1.511 = Muebles de oficina y estantería"),
                                                0, r); grid.add(fCodigoConac,  1, r++);
         grid.add(DialogUtil.fieldLabel("Color *"),     0, r); grid.add(colorSection, 1, r++);
-        grid.add(DialogUtil.fieldLabel("Ícono"),       0, r); grid.add(iconGrid,     1, r++);
+        grid.add(DialogUtil.fieldLabel("Ícono"),       0, r); grid.add(iconoFila,    1, r++);
         grid.add(new Label(),                          0, r); grid.add(previewRow,   1, r);
 
         AnimationUtils.staggeredFadeInUp(List.of(header, grid), 270, 70);
@@ -531,7 +529,7 @@ public class CategoriasController {
             c.setNombre(fNombre.getText().trim());
             c.setDescripcion(fDesc.getText().trim());
             c.setColor(selectedColor[0]);
-            c.setIcono(iconoHolder[0]);
+            if (c.getIcono() == null) c.setIcono("");
             String conacTxt = fCodigoConac.getText().trim();
             c.setCodigoConac(conacTxt.isEmpty() ? null : conacTxt);
             return c;

@@ -1,5 +1,6 @@
 package com.sibim.controller;
 
+import com.sibim.util.EtiquetasAuditoria;
 import com.sibim.model.AuditLog;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppColors;

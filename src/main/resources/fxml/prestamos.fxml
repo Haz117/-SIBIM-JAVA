@@ -100,7 +100,7 @@
 
     <!-- ══ TOOLBAR ════════════════════════════════════════════════════ -->
     <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-emerald">
-        <TextField fx:id="searchField" promptText="Bien o responsable…"
+        <TextField fx:id="searchField" promptText="Bien o persona…"
                    styleClass="search-field" HBox.hgrow="ALWAYS"/>
         <ComboBox fx:id="estadoFilter" prefWidth="112" minWidth="-Infinity"/>
         <ToggleButton fx:id="btnKanban" text="Vista Kanban" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">

@@ -104,7 +104,7 @@ public final class RevisarBienesDialog {
 
     private RevisarBienesDialog(String area, Runnable alCerrar) {
         this.area = area;
-        this.titulo = area != null ? "Revisar los bienes de " + area : "Revisar los bienes de mis áreas";
+        this.titulo = area != null ? "Revisar los bienes de " + area : (admin ? "Revisar los bienes de las áreas" : "Revisar los bienes de mis áreas");
         this.alCerrar = alCerrar;
     }
 
@@ -130,7 +130,7 @@ public final class RevisarBienesDialog {
 
         // ── Avance: steps 2 and 3, with the colors of «Avance de las áreas» ──
         HBox avance = new HBox(14,
-            paso("2", "Revisar tus bienes", "avance-revisar", barraRevision, textoRevision, pctRevision),
+            paso("2", admin ? "Revisar sus bienes" : "Revisar tus bienes", "avance-revisar", barraRevision, textoRevision, pctRevision),
             paso("3", "Confirmar etiquetas", "avance-etiquetar", barraEtiquetas, textoEtiquetas, pctEtiquetas));
 
         ayuda.getStyleClass().add("muted-sm");
@@ -298,6 +298,7 @@ public final class RevisarBienesDialog {
         tarjeta.getStyleClass().addAll("revisar-paso", estilo);
         HBox.setHgrow(tarjeta, Priority.ALWAYS);
         tarjeta.setMaxWidth(Double.MAX_VALUE);
+        tarjeta.setPrefWidth(400);   // both the same width
         return tarjeta;
     }
 
@@ -343,7 +344,7 @@ public final class RevisarBienesDialog {
         visibles.setPredicate(p -> v.filtro.test(p) && coinciden.contains(p));
         for (Vista x : Vista.values()) {
             long n = todos.stream().filter(x.filtro).count();
-            chips.get(x).setText(x.texto + " (" + n + ")");
+            chips.get(x).setText(x.texto + " (" + FormatUtils.miles(n) + ")");
         }
         int total = todos.size();
         long revisados = todos.stream().filter(Producto::isRevisadoPorArea).count();
@@ -352,12 +353,12 @@ public final class RevisarBienesDialog {
         long etiq = todos.stream().filter(Producto::isEtiquetado).count();
         barraRevision.setAvance(total == 0 ? 0 : (double) revisados / total);
         pctRevision.setText(total == 0 ? "—" : Math.round(100.0 * revisados / total) + " %");
-        textoRevision.setText(revisados + " de " + total + " respondidos"
-            + (observados > 0 ? " (" + observados + (observados == 1 ? " no es del área)" : " no son del área)") : "")
-            + " · " + conDatos + " con foto, ubicación y estado físico");
+        textoRevision.setText(FormatUtils.miles(revisados) + " de " + FormatUtils.miles(total) + " respondidos"
+            + (observados > 0 ? " (" + FormatUtils.miles(observados) + (observados == 1 ? " no es del área)" : " no son del área)") : "")
+            + " · " + FormatUtils.miles(conDatos) + " con foto, ubicación y estado físico");
         barraEtiquetas.setAvance(total == 0 ? 0 : (double) etiq / total);
         pctEtiquetas.setText(total == 0 ? "—" : Math.round(100.0 * etiq / total) + " %");
-        textoEtiquetas.setText(etiq + " de " + total + " con su etiqueta pegada");
+        textoEtiquetas.setText(FormatUtils.miles(etiq) + " de " + FormatUtils.miles(total) + " con su etiqueta pegada");
         actualizarMarcas();
         // Answered from the keyboard: on to the one that took its place.
         if (seguirEn >= 0) {

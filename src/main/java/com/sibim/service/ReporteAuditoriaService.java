@@ -31,16 +31,24 @@ public class ReporteAuditoriaService extends ReporteService {
              Document doc = new Document(pdfDoc, PageSize.A4.rotate())) {
             String folio = generateFolio("AUD");
             addPdfHeader(doc, "Registro de Auditoría", desde, hasta, folio);
-            String[] headers = {"Entidad", "Nombre", "Acción", "Usuario", "Detalle", "Fecha"};
-            float[] widths = {1.5f, 1.5f, 1.2f, 1.5f, 3f, 2f};
+            // The columns and the words of the Auditoría screen: it said «producto», «actualizar», «login».
+            String[] headers = {"Cuándo", "Sobre qué", "Área", "Acción", "Quién", "Qué cambió"};
+            float[] widths = {1.1f, 2.3f, 1.6f, 1.2f, 1.4f, 3.6f};
             Table table = createPdfTable(headers, widths);
+            int i = 0;
             for (AuditLog l : logs) {
-                table.addCell(cell(l.getEntidad() != null ? l.getEntidad() : ""));
-                table.addCell(cell(l.getEntidadNombre() != null ? l.getEntidadNombre() : ""));
-                table.addCell(cell(l.getAccion() != null ? l.getAccion() : ""));
-                table.addCell(cell(l.getUsuarioNombre() != null ? l.getUsuarioNombre() : ""));
-                table.addCell(cell(l.getDetalle() != null ? l.getDetalle() : ""));
-                table.addCell(cell(l.getCreadoEn() != null ? FormatUtils.formatDateTime(l.getCreadoEn()) : ""));
+                boolean alt = (i++ % 2) == 1;
+                LecturaAuditoria.Lectura lee = LecturaAuditoria.de(l);
+                String nombre = l.getEntidadNombre() != null ? l.getEntidadNombre() : "";
+                String sobre = "producto".equals(l.getEntidad())
+                    ? (lee.numero() != null ? lee.numero() + " · " : "") + nombre
+                    : com.sibim.util.EtiquetasAuditoria.entidadSingular(l.getEntidad()) + (nombre.isBlank() ? "" : " · " + nombre);
+                table.addCell(fila(l.getCreadoEn() != null ? FormatUtils.formatDateTime(l.getCreadoEn()) : "", alt));
+                table.addCell(fila(sobre, alt));
+                table.addCell(fila(lee.area() != null ? lee.area() : "", alt));
+                table.addCell(fila(com.sibim.util.EtiquetasAuditoria.accion(l.getAccion()), alt));
+                table.addCell(fila(l.getUsuarioNombre() != null ? l.getUsuarioNombre() : "", alt));
+                table.addCell(fila(sinFlechas(lee.resumen()), alt));
             }
             doc.add(table);
             addFirmasBlock(doc,
@@ -48,7 +56,12 @@ public class ReporteAuditoriaService extends ReporteService {
                 new String[]{"VO.BO.",  firmaVoBo(),    "Secretario General Municipal"});
             addPdfFooter(doc, logs.size(), folio);
         }
-        return file;
+        return numerarPaginas(file);
+    }
+
+    /** The fonts of the PDF have no «→»: it was left out, and a change read «$0.00 $63,510.00». */
+    static String sinFlechas(String s) {
+        return s == null ? "" : s.replace(" → ", " a ").replace("→", "a");
     }
 
     public File exportAuditoriaCsv(List<AuditLog> logs) throws Exception {

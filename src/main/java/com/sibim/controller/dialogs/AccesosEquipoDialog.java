@@ -23,7 +23,6 @@ import javafx.scene.layout.VBox;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /** For the administrator: which PCs each account has signed in on, so the
  *  accounts that could not work without internet are found before an outage. */
@@ -60,23 +59,25 @@ public final class AccesosEquipoDialog {
             + "al instalar SIBIM en cada equipo.");
         nota.getStyleClass().add("muted-sm");
         nota.setWrapText(true);
-        nota.setPadding(new Insets(4, 6, 8, 6));
+        nota.setMinHeight(Region.USE_PREF_SIZE);
 
-        VBox list = new VBox(6, nota);
-        list.setPadding(new Insets(4));
+        VBox list = new VBox(8, nota);
+        list.setPadding(new Insets(12, 22, 14, 22));
         LocalDateTime limite = LocalDateTime.now().minusDays(OfflineUserCache.OFFLINE_CACHE_TTL_DAYS);
         for (Cuenta c : cuentas) {
             if (!c.activa()) continue;
             Label titulo = new Label(c.nombre() + "  (@" + c.username() + ")");
             titulo.getStyleClass().add("dlg-detail-value");
             titulo.setWrapText(true);
-            String equipos = c.equipos().isEmpty()
-                ? (c.area() != null ? c.area() + " · " : "") + "No ha entrado en ninguna computadora"
-                : c.equipos().stream().map(AccesosEquipoDialog::texto).collect(Collectors.joining("   ·   "));
-            Label detalle = new Label(equipos);
-            detalle.getStyleClass().add("muted-sm");
-            detalle.setWrapText(true);
-            VBox info = new VBox(3, titulo, detalle);
+            VBox info = new VBox(4, titulo);
+            if (c.equipos().isEmpty()) {
+                Label detalle = new Label((c.area() != null ? c.area() + " · " : "") + "No ha entrado en ninguna computadora");
+                detalle.getStyleClass().add("muted-sm");
+                detalle.setWrapText(true);
+                info.getChildren().add(detalle);
+            } else {
+                info.getChildren().add(equipos(c.equipos()));
+            }
             HBox.setHgrow(info, Priority.ALWAYS);
 
             boolean vigente = c.equipos().stream()
@@ -89,13 +90,15 @@ public final class AccesosEquipoDialog {
             HBox row = new HBox(12, info, estado);
             row.getStyleClass().add("dlg-detail-header");
             row.setPadding(new Insets(10, 14, 10, 14));
-            row.setAlignment(Pos.CENTER_LEFT);
+            row.setAlignment(Pos.TOP_LEFT);
             list.getChildren().add(row);
         }
 
         ScrollPane scroll = new ScrollPane(list);
         scroll.setFitToWidth(true);
-        scroll.setPrefHeight(440);
+        // As tall as its accounts, up to a point: with one, three quarters of the window were empty.
+        int renglones = cuentas.stream().filter(Cuenta::activa).mapToInt(c -> 2 + Math.max(1, c.equipos().size())).sum();
+        scroll.setPrefHeight(Math.max(180, Math.min(440, 70 + renglones * 24)));
         scroll.getStyleClass().add("dlg-tabs-scroll");
 
         AnimationUtils.staggeredFadeInUp(List.of(header, scroll), 260, 70);
@@ -103,8 +106,31 @@ public final class AccesosEquipoDialog {
         dialog.showAndWait();
     }
 
-    private static String texto(Equipo e) {
-        return e.nombre() + (e.version() != null ? " · v" + e.version() : "")
-            + " (" + (e.ultimoAcceso() != null ? FormatUtils.formatDateTime(e.ultimoAcceso()) : "—") + ")";
+    /** One line per PC, its version in amber when another one already has a newer one: one after the
+     *  other they broke anywhere, and ended in a loose «·». */
+    private static javafx.scene.layout.GridPane equipos(List<Equipo> equipos) {
+        String nueva = equipos.stream().map(Equipo::version).filter(java.util.Objects::nonNull)
+            .reduce(null, (a, b) -> a == null || com.sibim.util.UpdateChecker.isNewer(b, a) ? b : a);
+        javafx.scene.layout.GridPane g = new javafx.scene.layout.GridPane();
+        g.setHgap(18);
+        g.setVgap(3);
+        int fila = 0;
+        for (Equipo e : equipos) {
+            Label nombre = new Label(e.nombre());
+            Label version = new Label(e.version() != null ? "v" + e.version() : "—");
+            boolean atrasada = e.version() != null && nueva != null && com.sibim.util.UpdateChecker.isNewer(nueva, e.version());
+            Label cuando = new Label(e.ultimoAcceso() != null ? FormatUtils.formatDateTime(e.ultimoAcceso()) : "—");
+            for (Label l : List.of(nombre, version, cuando)) {
+                l.getStyleClass().add("muted-sm");
+                l.setMinWidth(Region.USE_PREF_SIZE);
+            }
+            if (atrasada) {
+                version.getStyleClass().setAll("label", "field-hint", "field-hint-warn");
+                version.setPadding(Insets.EMPTY);
+                version.setTooltip(new javafx.scene.control.Tooltip("Otra computadora ya tiene la v" + nueva));
+            }
+            g.addRow(fila++, nombre, version, cuando);
+        }
+        return g;
     }
 }

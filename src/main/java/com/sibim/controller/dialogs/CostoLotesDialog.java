@@ -51,7 +51,7 @@ public final class CostoLotesDialog {
         dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         DialogUtil.applyStylesheet(dlg.getDialogPane());
         javafx.geometry.Rectangle2D pantalla = javafx.stage.Screen.getPrimary().getVisualBounds();
-        dlg.getDialogPane().setPrefSize(Math.min(1100, pantalla.getWidth() * 0.94), Math.min(680, pantalla.getHeight() * 0.88));
+        dlg.getDialogPane().setPrefSize(Math.min(1240, pantalla.getWidth() * 0.94), Math.min(680, pantalla.getHeight() * 0.88));
         dlg.setResizable(true);
         HBox header = DialogUtil.gradientHeader("mdi2c-calculator-variant-outline", "Costo de los lotes",
             FormatUtils.plural(lotes.size(), "bien con varias piezas", "bienes con varias piezas")
@@ -85,17 +85,19 @@ public final class CostoLotesDialog {
         tabla = new TableView<>(visibles);
         tabla.getStyleClass().add("data-table");
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        // With the button of each row measured after, some came out 30 px high and others 45.
+        tabla.setFixedCellSize(45);
         tabla.setPlaceholder(new Label("No hay bienes con varias piezas y costo capturado"));
         tabla.getColumns().add(texto("Código", 90, p -> Objects.toString(p.getCodigo(), "")));
         tabla.getColumns().add(texto("Bien", 260, p -> Objects.toString(p.getNombre(), "")));
         tabla.getColumns().add(texto("Área", 170, p -> Objects.toString(p.getArea(), "")));
         tabla.getColumns().add(texto("Piezas", 80, p -> String.valueOf(p.getStockActual())));
-        tabla.getColumns().add(texto("Costo por pieza", 135, p -> FormatUtils.formatCurrency(p.getPrecioCompra())));
+        tabla.getColumns().add(texto("Costo por pieza", 130, p -> FormatUtils.formatCurrency(p.getPrecioCompra())));
         tabla.getColumns().add(texto("Total del lote", 130, p -> FormatUtils.formatCurrency(p.getValorTotal())));
         // What each piece would cost if the captured cost were the factura's total
         // (9-nov-2026): $24,924.25 a speaker, or $1,384.68 — side by side, the right
         // reading is usually plain.
-        tabla.getColumns().add(texto("Si fuera el total", 150, p -> {
+        tabla.getColumns().add(texto("Si fuera el total", 140, p -> {
             if (antes.containsKey(p.getId())) return "—";
             java.math.BigDecimal c = com.sibim.service.CalidadDatosService.costoPorPieza(p.getPrecioCompra(), p.getStockActual());
             return c == null ? "—" : FormatUtils.formatCurrency(c) + " c/u";
@@ -118,7 +120,8 @@ public final class CostoLotesDialog {
         TableColumn<Producto, String> c = new TableColumn<>(titulo);
         c.setCellValueFactory(cd -> new SimpleStringProperty(valor.apply(cd.getValue())));
         c.setPrefWidth(ancho);
-        if (ancho <= 135) c.setMinWidth(ancho);
+        // The room is for Bien and Área, which came out cut: the figures keep to their own.
+        if (ancho <= 140) { c.setMinWidth(ancho); c.setMaxWidth(ancho); }
         return c;
     }
 
@@ -126,8 +129,9 @@ public final class CostoLotesDialog {
     private TableColumn<Producto, Producto> columnaAccion() {
         TableColumn<Producto, Producto> c = new TableColumn<>("");
         c.setCellValueFactory(cd -> new SimpleObjectProperty<>(cd.getValue()));
-        c.setPrefWidth(190);
-        c.setMinWidth(185);
+        c.setPrefWidth(176);
+        c.setMinWidth(176);
+        c.setMaxWidth(176);
         c.setSortable(false);
         c.setCellFactory(col -> new TableCell<>() {
             private final Button boton = new Button();

@@ -1,5 +1,6 @@
 package com.sibim.controller;
 
+import com.sibim.util.EtiquetasAuditoria;
 import com.sibim.model.Movimiento;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.FormatUtils;

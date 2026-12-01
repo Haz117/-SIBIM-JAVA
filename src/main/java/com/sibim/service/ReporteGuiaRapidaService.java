@@ -120,7 +120,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
 
     private void agregar(Document doc, String[][] secciones, PdfFont bold, PdfFont reg) {
         for (String[] s : secciones) {
-            doc.add(sectionTitle(s[0].toUpperCase(), bold, COLOR_HEADER).setFontSize(10f).setMarginTop(8));
+            doc.add(sectionTitle(s[0].toUpperCase(), bold, COLOR_HEADER).setFontSize(10f).setMarginTop(8).setKeepWithNext(true));
             List lista = new List().setSymbolIndent(10).setListSymbol("•").setFont(reg).setFontSize(9.5f)
                 .setFontColor(TEXTO);
             for (int i = 1; i < s.length; i++) lista.add(new ListItem(s[i]));

@@ -159,11 +159,12 @@
                 <tooltip><Tooltip text="Limpiar búsqueda"/></tooltip>
             </Button>
         </StackPane>
-        <ToggleButton fx:id="btnSoloAlertas" text="⚠ Solo alertas" styleClass="btn-secondary, btn-sm" minWidth="-Infinity"
+        <ToggleButton fx:id="btnSoloAlertas" text="Solo alertas" styleClass="btn-secondary, btn-sm" minWidth="-Infinity" graphicTextGap="6"
                       onAction="#onToggleSoloAlertas">
+            <graphic><FontIcon iconLiteral="mdi2a-alert-outline"/></graphic>
             <tooltip><Tooltip text="Mostrar solo las áreas que tienen bienes con garantía vencida" wrapText="true" maxWidth="220"/></tooltip>
         </ToggleButton>
-        <Label fx:id="lblVistaHint" text="Expande cada sección para ver los bienes asignados"
+        <Label fx:id="lblVistaHint" text="Abre cada sección para ver sus bienes"
                styleClass="muted-sm"/>
         <Separator orientation="VERTICAL"/>
         <HBox spacing="0" styleClass="toggle-view-group">

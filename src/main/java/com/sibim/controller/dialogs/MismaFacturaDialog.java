@@ -126,8 +126,11 @@ public final class MismaFacturaDialog {
         if (!deUnBien) tabla.getColumns().add(columna("Factura", 140, Cambio::factura));
         TableColumn<Cambio, String> dato = columna("Dato", 150, c -> c.dato().etiqueta);
         dato.setMinWidth(140);
+        dato.setMaxWidth(170);   // the room, to whom it goes: the column that came out cut
         tabla.getColumns().add(dato);
-        tabla.getColumns().add(columna("Valor", 250, c -> c.dato().texto(c.nuevo())));
+        TableColumn<Cambio, String> valor = columna("Valor", 240, c -> c.dato().texto(c.nuevo()));
+        valor.setMaxWidth(270);
+        tabla.getColumns().add(valor);
         TableColumn<Cambio, String> aQuienes = columna("Se pone a", 340, MismaFacturaDialog::aQuienes);
         // The whole list on hovering: the column cuts it.
         aQuienes.setCellFactory(col -> new TableCell<>() {

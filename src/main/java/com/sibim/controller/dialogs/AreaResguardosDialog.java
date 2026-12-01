@@ -186,7 +186,9 @@ public final class AreaResguardosDialog {
         uploadGrid.add(DialogUtil.fieldLabel("Área"), 0, ur);
         uploadGrid.add(areaCombo, 1, ur++);
         uploadGrid.add(DialogUtil.fieldLabel("Archivo PDF"), 0, ur);
-        uploadGrid.add(new HBox(8, btnSelPdf, lblSelPdf), 1, ur++);
+        HBox elegirPdf = new HBox(8, btnSelPdf, lblSelPdf);
+        elegirPdf.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        uploadGrid.add(elegirPdf, 1, ur++);
         uploadGrid.add(DialogUtil.fieldLabel("Descripción"), 0, ur);
         uploadGrid.add(fDesc, 1, ur++);
         uploadGrid.add(DialogUtil.fieldLabel("Fecha"), 0, ur);

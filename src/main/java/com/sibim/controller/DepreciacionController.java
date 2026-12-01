@@ -198,14 +198,17 @@ public class DepreciacionController {
             new SimpleStringProperty(FormatUtils.formatDate(c.getValue().getFechaAdquisicion())));
         colVidaUtil.setCellValueFactory(c ->
             new SimpleStringProperty(anios(c.getValue().getVidaUtilAnios())));
-        com.sibim.util.ColumnasLegibles.fijas(colRestante, colFechaAdq, colVidaUtil);
+        // At 1366 px eleven columns went past the edge and «Valor actual», what the screen is for, was
+        // cut (1-dic-2026): shorter titles, the bar with its percentage in one column, and when it
+        // ends («Le quedan» says it) and the percentage alone, in the table's columns menu.
+        com.sibim.util.ColumnasLegibles.fijas(colRestante, colFechaAdq, colVidaUtil, colValorCompra, colValorActual, colDepBar, colFechaTotal);
         com.sibim.util.ColumnasLegibles.crecen(colNombre, colArea);
         colRestante.setCellValueFactory(c ->
             new SimpleStringProperty(vidaUtilRestante(c.getValue())));
         colRestante.setCellFactory(DialogUtil.badgeCellFactory(item -> {
             if (item == null || item.equals("—")) return null;
             if (item.equals("Cumplida")) return "cell-badge-danger";
-            if (item.endsWith("mes") || item.endsWith("meses") || item.startsWith("Menos")) return "cell-badge-warning";
+            if (item.endsWith("mes") || item.endsWith("meses") || item.startsWith("Este")) return "cell-badge-warning";
             try {
                 int anios = Integer.parseInt(item.replaceAll("\\D.*", ""));
                 return anios <= 2 ? "cell-badge-warning" : "cell-badge-success";
@@ -222,17 +225,29 @@ public class DepreciacionController {
                     ? c.getValue().getPorcentajeDepreciado() : 0).asObject());
         colDepBar.setCellFactory(col -> new TableCell<>() {
             private final javafx.scene.control.ProgressBar pb = new javafx.scene.control.ProgressBar(0);
-            { pb.setMaxWidth(Double.MAX_VALUE); pb.getStyleClass().add("depr-bar-cell"); }
+            private final Label cuanto = new Label();
+            private final HBox caja = new HBox(8, pb, cuanto);
+            {
+                pb.setMaxWidth(Double.MAX_VALUE);
+                pb.setMinWidth(24);
+                pb.setPrefWidth(40);
+                pb.getStyleClass().add("depr-bar-cell");
+                cuanto.getStyleClass().add("depr-bar-texto");
+                cuanto.setMinWidth(38);
+                HBox.setHgrow(pb, javafx.scene.layout.Priority.ALWAYS);
+                caja.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            }
             @Override protected void updateItem(Integer item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setGraphic(null); return; }
                 int pct = item;
                 pb.setProgress(Math.min(pct / 100.0, 1.0));
+                cuanto.setText(pct + " %");
                 pb.getStyleClass().removeAll("depr-bar-low", "depr-bar-mid", "depr-bar-high", "depr-bar-full");
                 pb.getStyleClass().add(
                     pct >= 100 ? "depr-bar-full" : pct >= 75 ? "depr-bar-high"
                                : pct >= 50 ? "depr-bar-mid" : "depr-bar-low");
-                setGraphic(pb);
+                setGraphic(caja);
             }
         });
 
@@ -254,8 +269,8 @@ public class DepreciacionController {
             return new SimpleStringProperty(fecha != null ? FormatUtils.formatDate(fecha) : "—");
         });
 
-        colPct.setSortType(TableColumn.SortType.DESCENDING);
-        table.getSortOrder().setAll(List.<TableColumn<Producto, ?>>of(colPct));
+        colDepBar.setSortType(TableColumn.SortType.DESCENDING);
+        table.getSortOrder().setAll(List.<TableColumn<Producto, ?>>of(colDepBar));
 
         skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table, 7);
 
@@ -312,7 +327,7 @@ public class DepreciacionController {
         LocalDate hoy = LocalDate.now();
         if (!fechaTotal.isAfter(hoy)) return "Cumplida";
         long meses = ChronoUnit.MONTHS.between(hoy, fechaTotal);
-        if (meses == 0) return "Menos de un mes";
+        if (meses == 0) return "Este mes";
         return meses < 12 ? FormatUtils.plural(meses, "mes", "meses") : anios((int) (meses / 12));
     }
 
@@ -600,7 +615,7 @@ public class DepreciacionController {
         rangoBox.getChildren().clear();
         int total = bienes.size();
         if (lblRangoTotal != null) {
-            lblRangoTotal.setText(total + (total == 1 ? " bien con datos" : " bienes con datos"));
+            lblRangoTotal.setText(FormatUtils.plural(total, "bien con datos", "bienes con datos"));
             ponerLigaSinDatos();
         }
         if (total == 0) return;
@@ -636,6 +651,10 @@ public class DepreciacionController {
 
             HBox row = new HBox(10, nameLbl, pb, countLbl);
             row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            // The four share the height of the card, as tall as the chart beside it: they were
+            // packed at the top over an empty half.
+            javafx.scene.layout.VBox.setVgrow(row, javafx.scene.layout.Priority.ALWAYS);
+            row.setMaxHeight(Double.MAX_VALUE);
             rangoBox.getChildren().add(row);
 
             double target = (double) r.count() / total;

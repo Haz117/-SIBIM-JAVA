@@ -28,6 +28,7 @@ public final class MovimientoDetailDialog {
 
     private MovimientoDetailDialog() {}
 
+    /** @param onReload run after a reversal; null where it can't be reverted (Inicio) */
     public static void show(Movimiento m, Scene scene,
                             MovimientoService movimientoService,
                             Runnable onReload) {
@@ -57,7 +58,8 @@ public final class MovimientoDetailDialog {
         };
 
         HBox header = DialogUtil.gradientHeader(tipoIcon,
-            m.getTipo().getEtiqueta() + "  —  " + m.getCantidad() + " uds.",
+            m.getTipo() == TipoMovimiento.TRANSFERENCIA && m.getCantidad() <= 1 ? m.getTipo().getEtiqueta()
+                : m.getTipo().getEtiqueta() + " de " + FormatUtils.plural(m.getCantidad(), "pieza", "piezas"),
             m.getProductoNombre(),
             color1, color2);
 
@@ -77,29 +79,30 @@ public final class MovimientoDetailDialog {
             : up ? "dlg-stock-new-ok" : "dlg-stock-new-warn");
         stockRow.getChildren().addAll(antes, arrowLbl, despues);
 
-        Label fProducto = new Label(m.getProductoNombre());
-        fProducto.setWrapText(true);
         Label fMotivo  = new Label(m.getMotivo()     != null && !m.getMotivo().isBlank()     ? m.getMotivo()     : "—");
         Label fRef     = new Label(m.getReferencia() != null && !m.getReferencia().isBlank() ? m.getReferencia() : "—");
         Label fUsuario = new Label(m.getUsuarioNombre());
         Label fFecha   = new Label(FormatUtils.formatDateTime(m.getCreadoEn()));
 
-        for (Label l : new Label[]{fProducto, fMotivo, fRef, fUsuario, fFecha})
+        for (Label l : new Label[]{fMotivo, fRef, fUsuario, fFecha}) {
             l.getStyleClass().add("dlg-detail-value");
+            l.setWrapText(true);
+        }
 
-        grid.add(DialogUtil.fieldLabel("Bien"),           0, r); grid.add(fProducto, 1, r++);
-        grid.add(DialogUtil.fieldLabel("Cantidad"),          0, r); grid.add(stockRow,  1, r++);
+        // The name is in the heading; a transfer doesn't change how many there are («1 → 1»).
+        if (m.getStockAnterior() != m.getStockNuevo()) {
+            grid.add(DialogUtil.fieldLabel("Cantidad"), 0, r);
+            grid.add(stockRow, 1, r++);
+        }
         if (m.getTipo() == TipoMovimiento.TRANSFERENCIA && m.getAreaDestino() != null) {
-            HBox areaRow = new HBox(8);
-            areaRow.setAlignment(Pos.CENTER_LEFT);
-            Label areaOrigenLbl = new Label(m.getAreaOrigen() != null ? m.getAreaOrigen() : "—");
-            areaOrigenLbl.getStyleClass().add("dlg-detail-value");
-            Label areaArrow = new Label("→");
-            areaArrow.getStyleClass().add("dlg-stock-arrow");
-            Label areaDestinoLbl = new Label(m.getAreaDestino());
-            areaDestinoLbl.getStyleClass().add("dlg-detail-value");
-            areaRow.getChildren().addAll(areaOrigenLbl, areaArrow, areaDestinoLbl);
-            grid.add(DialogUtil.fieldLabel("Área"), 0, r); grid.add(areaRow, 1, r++);
+            // One text that wraps: as two columns the arrow between them was cut to «…».
+            for (String[] fila : new String[][]{{"De", m.getAreaOrigen() != null ? m.getAreaOrigen() : "—"}, {"A", m.getAreaDestino()}}) {
+                Label area = new Label(fila[1]);
+                area.getStyleClass().add("dlg-detail-value");
+                area.setWrapText(true);
+                grid.add(DialogUtil.fieldLabel(fila[0]), 0, r);
+                grid.add(area, 1, r++);
+            }
             if (m.getCodigoAnterior() != null && m.getCodigoNuevo() != null
                     && !m.getCodigoAnterior().equals(m.getCodigoNuevo())) {
                 Label codigoAnt = new Label(m.getCodigoAnterior());
@@ -114,7 +117,10 @@ public final class MovimientoDetailDialog {
             }
         }
         grid.add(DialogUtil.fieldLabel("Motivo"),         0, r); grid.add(fMotivo,   1, r++);
-        grid.add(DialogUtil.fieldLabel("Referencia"),     0, r); grid.add(fRef,      1, r++);
+        if (!"—".equals(fRef.getText())) {
+            grid.add(DialogUtil.fieldLabel("Referencia"), 0, r);
+            grid.add(fRef, 1, r++);
+        }
         grid.add(DialogUtil.fieldLabel("Registrado por"), 0, r); grid.add(fUsuario,  1, r++);
         grid.add(DialogUtil.fieldLabel("Fecha"),          0, r); grid.add(fFecha,    1, r);
 
@@ -131,13 +137,30 @@ public final class MovimientoDetailDialog {
             MovimientoTimelineDialog.show(stub, scene, movimientoService);
         });
 
+        Button btnFicha = new Button("Ver el bien");
+        btnFicha.getStyleClass().add("btn-secondary");
+        btnFicha.setGraphic(new FontIcon("mdi2e-eye-outline"));
+        btnFicha.setGraphicTextGap(8);
+        btnFicha.setDisable(m.getProductoId() == null);
+        btnFicha.setOnAction(e -> {
+            dialog.close();
+            DialogUtil.runAsyncWithProgress(scene, "Cargando bien…",
+                () -> new com.sibim.service.ProductoService().findById(m.getProductoId()),
+                opt -> opt.ifPresent(p -> ProductoDetailDialog.show(p, scene, movimientoService, log)),
+                ex -> {
+                    log.error("Error al cargar el bien del movimiento {}", m.getId(), ex);
+                    NotificacionUtil.error(scene, "No se pudo cargar el bien");
+                });
+        });
+
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
-        HBox footer = new HBox(8, btnHistorial, footerSpacer);
+        HBox footer = new HBox(8, btnFicha, btnHistorial, footerSpacer);
         footer.setAlignment(Pos.CENTER_LEFT);
-        footer.setPadding(new Insets(12, 16, 4, 16));
+        // The form's margins (22), and air under the buttons: they touched the dialog's foot.
+        footer.setPadding(new Insets(2, 22, 16, 22));
 
-        boolean canRevert = SessionManager.isAdmin()   // a reversal is a movimiento: Patrimonio only
+        boolean canRevert = onReload != null && SessionManager.isAdmin()   // a reversal is a movimiento: Patrimonio only
             && m.getTipo() != TipoMovimiento.TRANSFERENCIA
             && !"RECHAZADO".equals(m.getEstado());
         if (canRevert) {

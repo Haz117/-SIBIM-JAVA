@@ -63,7 +63,8 @@ public class AccesosEquipoService {
         List<Atrasado> recientes = new ArrayList<>();
         try (Connection c = DatabaseConfig.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                 "SELECT DISTINCT ON (equipo) equipo, version, ultimo_acceso FROM accesos_equipo "
+                 "SELECT DISTINCT ON (equipo) equipo, version, " + com.sibim.db.HoraServidor.instante("ultimo_acceso")
+                 + " AS ultimo_acceso FROM accesos_equipo "
                  + "ORDER BY equipo, ultimo_acceso DESC");
              ResultSet rs = ps.executeQuery()) {
             LocalDateTime desde = LocalDateTime.now().minusDays(dias);
@@ -94,7 +95,8 @@ public class AccesosEquipoService {
         Map<String, Cuenta> cuentas = new LinkedHashMap<>();
         try (Connection c = DatabaseConfig.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                 "SELECT u.id, u.username, u.nombre, u.area, u.activo, a.equipo, a.ultimo_acceso, a.version "
+                 "SELECT u.id, u.username, u.nombre, u.area, u.activo, a.equipo, "
+                 + com.sibim.db.HoraServidor.instante("a.ultimo_acceso") + " AS ultimo_acceso, a.version "
                  + "FROM users u LEFT JOIN accesos_equipo a ON a.user_id = u.id "
                  + "ORDER BY (a.equipo IS NULL) DESC, u.nombre, a.ultimo_acceso DESC");
              ResultSet rs = ps.executeQuery()) {

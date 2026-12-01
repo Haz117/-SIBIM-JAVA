@@ -60,7 +60,7 @@ public final class HistorialConteosDialog {
         loadingBox.setPrefHeight(120);
 
         VBox listBox = new VBox(6);
-        listBox.setPadding(new Insets(4));
+        listBox.setPadding(new Insets(12, 22, 14, 22));
 
         ScrollPane scroll = new ScrollPane(loadingBox);
         scroll.setFitToWidth(true);
@@ -84,11 +84,9 @@ public final class HistorialConteosDialog {
             }
             javafx.application.Platform.runLater(() -> {
                 if (conteos.isEmpty()) {
-                    Label empty = new Label("Aún no se han realizado conteos físicos.");
-                    empty.getStyleClass().add("muted");
-                    VBox emptyBox = new VBox(empty);
-                    emptyBox.setAlignment(Pos.CENTER);
-                    emptyBox.setPrefHeight(120);
+                    VBox emptyBox = com.sibim.util.EmptyStateUtil.build("mdi2c-clipboard-search-outline",
+                        "Aún no hay conteos físicos", "Cada conteo que se aplica queda aquí, con quién lo hizo y lo que encontró");
+                    emptyBox.setPrefHeight(400);
                     scroll.setContent(emptyBox);
                     return;
                 }

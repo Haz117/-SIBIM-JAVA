@@ -22,7 +22,9 @@ public class SolicitudRepository {
     private static final String COLUMNAS =
         "id, tipo, producto_id, producto_nombre, producto_codigo, area, solicitante, area_destino, "
         + "responsable, cargo, motivo, fecha_devolucion, estado, respuesta, documento, resuelto_por, "
-        + "resuelto_en, creado_en, formato_folio, formato_recibido_en, formato_recibido_por";
+        + com.sibim.db.HoraServidor.instante("resuelto_en") + " AS resuelto_en, "
+        + com.sibim.db.HoraServidor.instante("creado_en") + " AS creado_en, formato_folio, "
+        + com.sibim.db.HoraServidor.instante("formato_recibido_en") + " AS formato_recibido_en, formato_recibido_por";
 
     public Solicitud save(Solicitud s) throws SQLException {
         DatabaseConfig.exigirServidor("Enviar solicitudes");

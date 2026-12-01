@@ -77,7 +77,6 @@
 .data-table .placeholder .label {
     -fx-text-fill: sibim-slate-500;
     -fx-font-size: 14px;
-    -fx-font-style: italic;
 }
 .data-table .table-row-cell:filled { -fx-cursor: hand; }
 .data-table .table-row-cell:empty  { -fx-cursor: default; }

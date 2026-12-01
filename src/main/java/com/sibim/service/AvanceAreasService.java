@@ -136,7 +136,7 @@ public class AvanceAreasService {
         if (DatabaseConfig.isOfflineMode()) return out;
         try (Connection c = DatabaseConfig.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                 "SELECT u.area, MAX(a.ultimo_acceso) FROM users u JOIN accesos_equipo a ON a.user_id = u.id "
+                 "SELECT u.area, " + com.sibim.db.HoraServidor.instante("MAX(a.ultimo_acceso)") + " FROM users u JOIN accesos_equipo a ON a.user_id = u.id "
                  + "WHERE u.area IS NOT NULL GROUP BY u.area");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {

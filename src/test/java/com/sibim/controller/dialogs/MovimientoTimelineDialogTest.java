@@ -93,6 +93,27 @@ class MovimientoTimelineDialogTest {
         assertEquals(1, MovimientoTimelineDialog.mergeEntradas(data).size());
     }
 
+    /** 1-dic-2026: the window said «actualizar», «cambio_precio» and «+1 → cantidad: 1 → 1». */
+    @Test
+    void conLasPalabrasDeLaAuditoria_ySinRepetirElBien() {
+        AuditLog a = auditLog(LocalDateTime.of(2026, 11, 30, 13, 4));
+        a.setEntidad("producto");
+        a.setDetalle("Datos del bien actualizados · número PRUE/92 · Contraloría Municipal · Cambió: color (sin dato → GRIS)");
+        AuditLog precio = auditLog(LocalDateTime.of(2026, 11, 14, 19, 3));
+        precio.setAccion("cambio_precio");
+        Movimiento t = movimiento(TipoMovimiento.TRANSFERENCIA, LocalDateTime.of(2026, 11, 25, 15, 46));
+        t.setCodigoAnterior("PRUE/02"); t.setCodigoNuevo("PRUE/92"); t.setAreaDestino("Contraloría Municipal"); t.setMotivo("REASIGNACIÓN");
+
+        List<Entrada> r = MovimientoTimelineDialog.mergeEntradas(new TimelineData(List.of(t),
+            List.of(resguardo(LocalDateTime.of(2026, 1, 1, 0, 0))), List.of(), List.of(a, precio)));
+
+        assertEquals(List.of("Actualización", "Transferencia", "Cambio de precio", "Resguardo"), r.stream().map(Entrada::etiqueta).toList());
+        assertEquals("color: — → GRIS  ·  Admin Test", r.get(0).detalle());
+        assertEquals("PRUE/02 → PRUE/92, a Contraloría Municipal  ·  REASIGNACIÓN  ·  Admin Test", r.get(1).detalle());
+        assertTrue(r.get(3).detalle().startsWith("RSG-01  ·  Juan Pérez"), r.get(3).detalle());
+        assertEquals("Cantidad: 0 → 5", MovimientoTimelineDialog.queMovio(movimiento(TipoMovimiento.ENTRADA, null)));
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static Movimiento movimiento(TipoMovimiento tipo, LocalDateTime fecha) {

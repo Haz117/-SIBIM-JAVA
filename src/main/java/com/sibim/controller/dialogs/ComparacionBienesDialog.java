@@ -91,7 +91,7 @@ public final class ComparacionBienesDialog {
         summaryBar.setPadding(new Insets(8, 0, 4, 0));
 
         VBox content = new VBox(0, header, summaryBar, table);
-        content.setPadding(new Insets(0, 18, 14, 18));
+        content.setPadding(new Insets(0, 22, 14, 22));
         VBox.setVgrow(table, Priority.ALWAYS);
         dlg.getDialogPane().setContent(DialogUtil.conEncabezadoArriba(content));
         AnimationUtils.staggeredFadeInUp(
@@ -109,10 +109,16 @@ public final class ComparacionBienesDialog {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 getStyleClass().remove("compare-diff");
-                setTooltip(null);
-                if (empty || item == null) { setText(null); return; }
-                setText(item);
-                if (item.length() > 34) setTooltip(new Tooltip(item));
+                setText(null);
+                if (empty || item == null) { setGraphic(null); return; }
+                // Whole, in as many lines as it takes: what is compared can't be cut with «…».
+                javafx.scene.text.Text texto = new javafx.scene.text.Text(item);
+                texto.getStyleClass().add("compare-texto");
+                texto.wrappingWidthProperty().bind(getTableColumn().widthProperty().subtract(30));
+                VBox caja = new VBox(texto);
+                caja.setAlignment(Pos.CENTER_LEFT);
+                caja.setPadding(new Insets(9, 0, 9, 0));
+                setGraphic(caja);
                 TableRow<?> row = getTableRow();
                 Object rowItem = row != null ? row.getItem() : null;
                 if (rowItem instanceof String[] r && r.length == 3 && !Objects.equals(r[1], r[2])) {

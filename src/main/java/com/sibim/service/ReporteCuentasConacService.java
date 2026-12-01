@@ -210,7 +210,7 @@ public class ReporteCuentasConacService extends ReporteService {
                     if (m != null) {
                         t.addCell(negrita(fila(m.cuenta(), false), bold));
                         t.addCell(negrita(fila(m.nombre(), false), bold));
-                        t.addCell(negrita(num(fila(String.valueOf(m.bienes()), false)), bold));
+                        t.addCell(negrita(num(fila(FormatUtils.miles(m.bienes()), false)), bold));
                         t.addCell(negrita(num(fila(FormatUtils.formatCurrency(m.costo()), false)), bold));
                         t.addCell(negrita(num(fila(FormatUtils.formatCurrency(m.depreciacion()), false)), bold));
                         t.addCell(negrita(num(fila(FormatUtils.formatCurrency(m.libros()), false)), bold));
@@ -220,14 +220,14 @@ public class ReporteCuentasConacService extends ReporteService {
                 boolean alt = (i++ % 2) == 1;
                 t.addCell(fila(s.cuenta() == null ? "—" : "   " + s.cuenta(), alt));
                 t.addCell(fila(s.nombre(), alt));
-                t.addCell(num(fila(String.valueOf(s.bienes()), alt)));
+                t.addCell(num(fila(FormatUtils.miles(s.bienes()), alt)));
                 t.addCell(num(fila(FormatUtils.formatCurrency(s.costo()), alt)));
                 t.addCell(num(fila(FormatUtils.formatCurrency(s.depreciacion()), alt)));
                 t.addCell(num(fila(FormatUtils.formatCurrency(s.libros()), alt)));
             }
             if (sub.isEmpty()) sinRegistros(t, SALDOS.length, "No hay bienes activos");
             addFilaTotal(t, 2, "TOTAL  (" + FormatUtils.plural(total.bienes(), "bien", "bienes") + ")",
-                String.valueOf(total.bienes()), FormatUtils.formatCurrency(total.costo()),
+                FormatUtils.miles(total.bienes()), FormatUtils.formatCurrency(total.costo()),
                 FormatUtils.formatCurrency(total.depreciacion()), FormatUtils.formatCurrency(total.libros()));
             doc.add(t);
             if (total.sinDepreciar() > 0)

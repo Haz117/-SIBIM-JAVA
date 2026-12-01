@@ -33,7 +33,8 @@ public class ErroresEquipoService {
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = c.prepareStatement(
-                     "SELECT equipo, usuario, version, origen, mensaje, detalle, creado_en FROM errores_equipo "
+                     "SELECT equipo, usuario, version, origen, mensaje, detalle, "
+                     + com.sibim.db.HoraServidor.instante("creado_en") + " AS creado_en FROM errores_equipo "
                      + "ORDER BY creado_en DESC LIMIT ?")) {
                 ps.setInt(1, limite);
                 try (ResultSet rs = ps.executeQuery()) {
