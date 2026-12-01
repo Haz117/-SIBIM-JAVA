@@ -69,6 +69,11 @@ public final class ProductoDetailDialog {
 
     /** @param alEditar opens the form on this bien (an "Editar" button), or null for none */
     public static void show(Producto p, Scene scene, MovimientoService movimientoService, Logger log, Runnable alEditar) {
+        show(p, scene, movimientoService, log, alEditar, null);
+    }
+
+    /** @param alCambiar run when its person was changed from here («Cambiar»), or null */
+    public static void show(Producto p, Scene scene, MovimientoService movimientoService, Logger log, Runnable alEditar, Runnable alCambiar) {
         DialogUtil.runAsyncWithProgress(scene, "Cargando detalle del bien…",
             () -> {
                 List<Movimiento> movimientos = List.of();
@@ -108,7 +113,7 @@ public final class ProductoDetailDialog {
 
                 return new DetalleData(movimientos, fotosGaleria, resguardoHistory, prestamoHistory, alertas, qr, precios);
             },
-            data -> buildAndShow(p, scene, log, data, alEditar),
+            data -> buildAndShow(p, scene, log, data, alEditar, alCambiar),
             ex -> {
                 log.error("No se pudo cargar el detalle del bien '{}'", p.getCodigo(), ex);
                 NotificacionUtil.error(scene, "No se pudo cargar el detalle del bien");
@@ -119,7 +124,7 @@ public final class ProductoDetailDialog {
     // TableColumn<PriceHistoryRepository.PriceHistoryEntry,?>... varargs to addAll() triggers
     // Java's inherent generic-array-creation warning — inescapable with this API, not a real risk.
     @SuppressWarnings("unchecked")
-    private static void buildAndShow(Producto p, Scene scene, Logger log, DetalleData loaded, Runnable alEditar) {
+    private static void buildAndShow(Producto p, Scene scene, Logger log, DetalleData loaded, Runnable alEditar, Runnable alCambiar) {
         final List<Movimiento> movs = loaded.movimientos();
         final List<String> _fotosGaleria = loaded.fotos();
         final List<Resguardo> _resguardos = loaded.resguardos();
@@ -303,7 +308,25 @@ public final class ProductoDetailDialog {
             val.setWrapText(true); val.setMaxWidth(Double.MAX_VALUE);
             val.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
             if (row.styleClass() != null) val.getStyleClass().add(row.styleClass());
-            g.add(key, 0, i); g.add(val, 1, i);
+            g.add(key, 0, i);
+            if ("Resguardante".equals(row.key()) && p.getFechaBaja() == null && com.sibim.session.Permisos.gestionaDocumentos()
+                    && !com.sibim.db.DatabaseConfig.isDemoMode() && !com.sibim.db.DatabaseConfig.isOfflineMode()) {
+                Hyperlink cambiar = new Hyperlink("Cambiar");
+                cambiar.setTooltip(new Tooltip("Pasarlo a otra persona de su área"));
+                cambiar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                cambiar.setPadding(Insets.EMPTY);
+                cambiar.setOnAction(e -> {
+                    dialog.close();
+                    // After this window is really gone: one opened while its event loop unwinds freezes the app.
+                    javafx.application.Platform.runLater(() -> CambiarPersonaDialog.abrir(scene, List.of(p), alCambiar));
+                });
+                HBox fila = new HBox(10, val, cambiar);
+                fila.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                val.setMaxWidth(javafx.scene.layout.Region.USE_COMPUTED_SIZE);
+                g.add(fila, 1, i);
+            } else {
+                g.add(val, 1, i);
+            }
         }
 
         // ── Foto de factura (si existe) ────────────────────────────────

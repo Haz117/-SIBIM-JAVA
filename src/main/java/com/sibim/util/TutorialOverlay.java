@@ -30,7 +30,9 @@ public final class TutorialOverlay {
     private static final double CARD_W  = 460;
     /** What a step card needs besides its points (header, «Probarlo ahora», buttons, hint and the
      *  margins around the card): the points get the rest of the window's height. */
-    private static final double ALTO_SIN_PUNTOS = 330;
+    private static final double ALTO_SIN_PUNTOS = 302;
+    /** A window lower than this has no room for the animation of a step over its points. */
+    private static final double ALTO_PARA_ESCENA = 600;
     private static final double ARROW_W = 16;
     // HBox spacing = -2, so card body starts at (ARROW_W - 2) = 14 px from HBox left
 
@@ -311,7 +313,7 @@ public final class TutorialOverlay {
         HBox.setHgrow(titulos, Priority.ALWAYS);
         HBox headerContent = new HBox(14, iconBadge, titulos);
         headerContent.setAlignment(Pos.CENTER_LEFT);
-        headerContent.setPadding(new Insets(18, 52, 18, 20));
+        headerContent.setPadding(new Insets(13, 52, 13, 20));
 
         Button btnClose = new Button("×");
         btnClose.getStyleClass().add("tutorial-close-btn");
@@ -349,7 +351,11 @@ public final class TutorialOverlay {
         slideScroll.getStyleClass().add("tutorial-scroll");
         slideScroll.setFitToWidth(true);
         slideScroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
-        slideScroll.maxHeightProperty().bind(outerStack.heightProperty().subtract(ALTO_SIN_PUNTOS));
+        double[] altoEscena = {0};
+        Runnable altoDePuntos = () -> slideScroll.setMaxHeight(outerStack.getHeight() - ALTO_SIN_PUNTOS - altoEscena[0]);
+        altoDePuntos.run();
+        ChangeListener<Number> alCambiarAlto = (o, a, b) -> altoDePuntos.run();
+        outerStack.heightProperty().addListener(alCambiarAlto);
 
         // ── Nav buttons ───────────────────────────────────────────────────────
         Button btnPrev = new Button("← Anterior");
@@ -377,15 +383,27 @@ public final class TutorialOverlay {
         btnProbar.setMaxWidth(Double.MAX_VALUE);
 
         // ── Card body VBox ────────────────────────────────────────────────────
-        VBox contentPad = new VBox(16, slideScroll, btnProbar, btnRow, kbHint);
+        VBox contentPad = new VBox(12, slideScroll, btnProbar, btnRow, kbHint);
         contentPad.setAlignment(Pos.CENTER);
-        contentPad.setPadding(new Insets(20, 24, 14, 24));
+        contentPad.setPadding(new Insets(14, 24, 12, 24));
 
-        VBox card = new VBox(0, header, progressPane, contentPad);
+        // What the step says, done once in front of whoever reads it (GuiaEscenas).
+        StackPane escenaPane = new StackPane();
+        escenaPane.setPadding(new Insets(14, 0, 0, 20));
+        escenaPane.setAlignment(Pos.CENTER_LEFT);
+        escenaPane.managedProperty().bind(escenaPane.visibleProperty());
+        escenaPane.setVisible(false);
+
+        VBox card = new VBox(0, header, progressPane, escenaPane, contentPad);
         card.getStyleClass().add("tutorial-card");
         card.setAlignment(Pos.TOP_CENTER);
         card.setPrefWidth(CARD_W);
         card.setMaxWidth(CARD_W);
+        // The shadow on its own, behind: on the card, each frame of its animation made the whole of it again.
+        Region sombra = new Region();
+        sombra.getStyleClass().add("tutorial-card-sombra");
+        sombra.setMouseTransparent(true);
+        StackPane tarjeta = new StackPane(sombra, card);
 
         // ── Arrow caret ───────────────────────────────────────────────────────
         Polygon arrowPoly = new Polygon(0.0, 11.0, ARROW_W, 0.0, ARROW_W, 22.0);
@@ -394,7 +412,7 @@ public final class TutorialOverlay {
         arrowPoly.setVisible(false);
 
         // HBox spacing=-2: arrow overlaps card by 2px, eliminating any pixel gap
-        HBox cardWithArrow = new HBox(-2, arrowPoly, card);
+        HBox cardWithArrow = new HBox(-2, arrowPoly, tarjeta);
         cardWithArrow.setAlignment(Pos.CENTER_LEFT);
 
         // ── Layer 3: card container ───────────────────────────────────────────
@@ -427,13 +445,14 @@ public final class TutorialOverlay {
             if (escena != null && teclas[0] != null) escena.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, teclas[0]);
             outerStack.widthProperty().removeListener(sizeListener[0]);
             outerStack.heightProperty().removeListener(sizeListener[0]);
+            outerStack.heightProperty().removeListener(alCambiarAlto);
             if (pulseAnim[0] != null) { pulseAnim[0].stop(); pulseAnim[0] = null; }
             if (posAnim[0]   != null) { posAnim[0].stop();   posAnim[0]   = null; }
             FadeTransition fadeDim  = new FadeTransition(AnimationUtils.duracion(220), dimLayer);
             fadeDim.setToValue(0);
             FadeTransition fadeCard = new FadeTransition(AnimationUtils.duracion(220), cardContainer);
             fadeCard.setToValue(0);
-            ScaleTransition shrink  = new ScaleTransition(AnimationUtils.duracion(220), card);
+            ScaleTransition shrink  = new ScaleTransition(AnimationUtils.duracion(220), tarjeta);
             shrink.setToX(0.92); shrink.setToY(0.92);
             shrink.setInterpolator(Interpolator.EASE_IN);
             ParallelTransition exit = new ParallelTransition(fadeDim, fadeCard, shrink);
@@ -472,12 +491,20 @@ public final class TutorialOverlay {
                 Label lbl = new Label(b);
                 lbl.getStyleClass().add("tutorial-bullet-text");
                 lbl.setWrapText(true);
-                lbl.setMaxWidth(CARD_W - 88);
+                lbl.setMaxWidth(CARD_W - 98);   // and the scroll bar, when there is one
                 HBox row = new HBox(10, num, lbl);
                 row.setAlignment(Pos.TOP_LEFT);
                 row.getStyleClass().add("tutorial-bullet-row");
                 bulletBox.getChildren().add(row);
             }
+
+            // A window with no room for it keeps its points: they say the same.
+            escenaPane.getChildren().clear();
+            GuiaEscena dibujo = outerStack.getHeight() < ALTO_PARA_ESCENA ? null : GuiaEscenas.de(s.title());
+            if (dibujo != null) escenaPane.getChildren().add(dibujo.vista(AnimationUtils.isEnabled() && !Boolean.getBoolean("sibim.test")));
+            escenaPane.setVisible(dibujo != null);
+            altoEscena[0] = dibujo != null ? GuiaEscena.H + 14 : 0;
+            altoDePuntos.run();
 
             if (s.shortcut() != null) {
                 lblShortcut.setText(s.shortcut());
@@ -513,6 +540,13 @@ public final class TutorialOverlay {
             javafx.animation.PauseTransition otraVez = new javafx.animation.PauseTransition(Duration.millis(320));
             otraVez.setOnFinished(ev -> { if (abierto) positionOverlay[0].run(); });
             otraVez.play();
+            // And when its data comes, which moves the buttons of a bar: the ring was left to one side
+            // of «Persona» and of «Más» (1-dic-2026). Only if it moved: the ring doesn't beat again.
+            for (int ms : new int[]{900, 1800, 3200, 6000}) {
+                javafx.animation.PauseTransition luego = new javafx.animation.PauseTransition(Duration.millis(ms));
+                luego.setOnFinished(ev -> { if (abierto && corrido(STEPS[step[0]], outerStack, ring)) positionOverlay[0].run(); });
+                luego.play();
+            }
         };
 
         // ── Animated step transition ──────────────────────────────────────────
@@ -634,27 +668,27 @@ public final class TutorialOverlay {
 
         // Step 0 is centered (no arrow); card body center = outerStack center
         double arrowOffset = ARROW_W - 2; // px before card body in HBox
-        cardWithArrow.setLayoutX(Math.max(12, (outerStack.getWidth()  - CARD_W) / 2 - arrowOffset));
-        cardWithArrow.setLayoutY(Math.max(12, (outerStack.getHeight() - 340)    / 2));
+        cardWithArrow.setLayoutX(alPixel(outerStack, Math.max(12, (outerStack.getWidth()  - CARD_W) / 2 - arrowOffset)));
+        cardWithArrow.setLayoutY(alPixel(outerStack, Math.max(12, (outerStack.getHeight() - 340)    / 2)));
 
         // ── Entrance animation ────────────────────────────────────────────────
         dimLayer.setOpacity(0);
         cardContainer.setOpacity(0);
-        card.setScaleX(0.86); card.setScaleY(0.86);
-        card.setTranslateY(16);
+        tarjeta.setScaleX(0.86); tarjeta.setScaleY(0.86);
+        tarjeta.setTranslateY(16);
 
         FadeTransition  dimIn     = new FadeTransition(AnimationUtils.duracion(280), dimLayer);
         dimIn.setToValue(targetDimOpacity);
         FadeTransition  ctrIn     = new FadeTransition(AnimationUtils.duracion(280), cardContainer);
         ctrIn.setFromValue(0); ctrIn.setToValue(1);
-        ScaleTransition cardScale = new ScaleTransition(AnimationUtils.duracion(380), card);
+        ScaleTransition cardScale = new ScaleTransition(AnimationUtils.duracion(380), tarjeta);
         cardScale.setFromX(0.86); cardScale.setFromY(0.86);
         cardScale.setToX(1.0);   cardScale.setToY(1.0);
         cardScale.setInterpolator(Interpolator.EASE_OUT);
-        TranslateTransition cardRise = new TranslateTransition(AnimationUtils.duracion(380), card);
+        TranslateTransition cardRise = new TranslateTransition(AnimationUtils.duracion(380), tarjeta);
         cardRise.setFromY(16); cardRise.setToY(0);
         cardRise.setInterpolator(Interpolator.EASE_OUT);
-        FadeTransition  cardFade  = new FadeTransition(AnimationUtils.duracion(380), card);
+        FadeTransition  cardFade  = new FadeTransition(AnimationUtils.duracion(380), tarjeta);
         cardFade.setFromValue(0); cardFade.setToValue(1);
 
         ParallelTransition entrance = new ParallelTransition(dimIn, ctrIn, cardScale, cardRise, cardFade);
@@ -704,6 +738,18 @@ public final class TutorialOverlay {
         return b.getWidth() > 0 && b.getHeight() > 0;
     }
 
+    private static final double ARO = 5;
+
+    /** The ring is no longer around what it marks. */
+    private static boolean corrido(Step s, StackPane outerStack, StackPane ring) {
+        javafx.scene.Node n = objetivo(s, outerStack);
+        if (n == null || outerStack.getScene() == null) return false;
+        Bounds b = outerStack.sceneToLocal(n.localToScene(n.getBoundsInLocal()));
+        return !ring.isVisible()
+            || Math.abs(b.getMinX() - ARO - ring.getLayoutX()) > 1 || Math.abs(b.getMinY() - ARO - ring.getLayoutY()) > 1
+            || Math.abs(b.getWidth() + ARO * 2 - ring.getPrefWidth()) > 1;
+    }
+
     // ── Card + ring positioning (extracted to allow resize-listener to call it) ──
     private static void positionCard(
             int[] step, boolean[] firstPos, Timeline[] posAnim,
@@ -724,7 +770,7 @@ public final class TutorialOverlay {
             Bounds bStack = outerStack.sceneToLocal(bScene);
 
             // Ring
-            double pad = 5;
+            double pad = ARO;
             ring.setLayoutX(bStack.getMinX() - pad);
             ring.setLayoutY(bStack.getMinY() - pad);
             ring.setPrefWidth(bStack.getWidth()   + pad * 2);
@@ -743,7 +789,7 @@ public final class TutorialOverlay {
                 targetY = Math.max(12, Math.min(btnCY - cardH / 2, stackH - cardH - 12));
                 double arrowH = 22;
                 double arrowTarget = Math.max(arrowH, Math.min(btnCY - targetY, cardH - arrowH * 1.2));
-                arrowPoly.setTranslateY(arrowTarget - cardH / 2);
+                arrowPoly.setTranslateY(alPixel(outerStack, arrowTarget - cardH / 2));
             } else if (bStack.getWidth() > stackW * 0.5) {
                 // A whole row: on its left, so the button at its right end stays in view.
                 targetX = bStack.getMinX() + 16;
@@ -752,6 +798,10 @@ public final class TutorialOverlay {
                 // Under it, its right edge lined up: a button at the top of a screen.
                 targetX = Math.max(12, Math.min(bStack.getMaxX() - totalW, stackW - totalW - 12));
                 targetY = bStack.getMaxY() + 12;
+            } else if (bStack.getMinY() - cardH - 12 < 12 && bStack.getMinX() - 12 - totalW >= 12) {
+                // Neither under nor above (the card is taller with its animation): at its left.
+                targetX = bStack.getMinX() - 12 - totalW;
+                targetY = Math.max(12, Math.min(bStack.getMinY(), stackH - cardH - 12));
             } else {
                 // Above it, or as near as it fits: it must not sit on what it marks.
                 targetX = Math.max(12, Math.min(bStack.getMaxX() - totalW, stackW - totalW - 12));
@@ -759,7 +809,7 @@ public final class TutorialOverlay {
             }
             arrowPoly.setVisible(conFlecha);
             pintarEncabezado(header, card, s, conFlecha);
-            animateCardTo(firstPos, posAnim, cardWithArrow, targetX, targetY);
+            animateCardTo(firstPos, posAnim, cardWithArrow, alPixel(outerStack, targetX), alPixel(outerStack, targetY));
 
             // Pulsing ring
             pulseAnim[0] = new Timeline(
@@ -788,7 +838,15 @@ public final class TutorialOverlay {
         double arrowOffset = ARROW_W - 2; // px before card body in HBox
         double targetX = Math.max(12, (stackW - CARD_W) / 2 - arrowOffset);
         double targetY = Math.max(12, Math.min((stackH - cardH) / 2, stackH - cardH - 12));
-        animateCardTo(firstPos, posAnim, cardWithArrow, targetX, targetY);
+        animateCardTo(firstPos, posAnim, cardWithArrow, alPixel(outerStack, targetX), alPixel(outerStack, targetY));
+    }
+
+    /** A whole pixel of the screen: in half a one (a window 967 px wide, 1-dic-2026) the shadow of the
+     *  card takes its letters with it and all of them come out blurred. */
+    private static double alPixel(javafx.scene.Node en, double v) {
+        javafx.stage.Window w = en.getScene() == null ? null : en.getScene().getWindow();
+        double escala = w == null || w.getOutputScaleX() <= 0 ? 1 : w.getOutputScaleX();
+        return Math.round(v * escala) / escala;
     }
 
     private static void animateCardTo(

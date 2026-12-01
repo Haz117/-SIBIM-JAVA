@@ -437,6 +437,153 @@ public class ResguardoRepository {
         }
     }
 
+    /** A bien that changes hands inside its área ({@link #cambiarDeManos}).
+     *  @param saleDe       the resguardo it leaves, null when it was in none
+     *  @param entraA       the one it goes into (one of {@code nuevos} or in force), null for none
+     *  @param renglon      its line there
+     *  @param resguardante who holds it from now on (null: nobody) */
+    public record CambioDeManos(String productoId, String codigo, String area, String saleDe, String entraA,
+                                ResguardoItem renglon, String resguardante) {}
+
+    /** Bienes out of a resguardo and into another in one transaction: a bien is never left between two
+     *  people, and an exchange (two resguardos of one bien each) doesn't cancel the one that gets the
+     *  other's. What is left empty is cancelled at the end. Online only.
+     *  @param nuevos    resguardos to create, with their id, for who had none to go into
+     *  @param notas     what each resguardo's observaciones get, by id; «{id}» is the folio of that new one
+     *  @param reactivar the ones the change being undone left empty and cancelled: in force again
+     *  @return the ids of the ones cancelled for being empty */
+    public java.util.Set<String> cambiarDeManos(List<CambioDeManos> cambios, List<Resguardo> nuevos,
+                                                java.util.Map<String, String> notas, java.util.Set<String> reactivar) throws SQLException {
+        if (!SessionManager.isAdmin())
+            throw new SecurityException("Solo el administrador puede cambiar de persona un bien");
+        if (DatabaseConfig.isDemoMode())
+            throw new IllegalStateException("Resguardos no disponibles en modo demo");
+        if (OfflineDocs.activo())
+            throw new IllegalStateException("Cambiar de persona un bien requiere conexión con el servidor");
+        com.sibim.model.Usuario u = SessionManager.getCurrentUser();
+        java.util.Set<String> idsNuevos = new java.util.HashSet<>();
+        nuevos.forEach(r -> idsNuevos.add(r.getId()));
+        java.util.TreeSet<String> previos = new java.util.TreeSet<>();
+        for (CambioDeManos c : cambios) {
+            if (c.saleDe() != null && !idsNuevos.contains(c.saleDe())) previos.add(c.saleDe());
+            if (c.entraA() != null && !idsNuevos.contains(c.entraA())) previos.add(c.entraA());
+        }
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                // All of them, always in the same order: two PCs changing the same people don't block each other.
+                int hay = 0;
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT id, numero, estado FROM resguardos WHERE id = ANY(?) ORDER BY id FOR UPDATE")) {
+                    ps.setArray(1, conn.createArrayOf("text", previos.toArray(new String[0])));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            hay++;
+                            if (!Resguardo.ESTADO_ACTIVO.equals(rs.getString("estado")) && !reactivar.contains(rs.getString("id")))
+                                throw new IllegalStateException("El resguardo " + rs.getString("numero") + " ya no está vigente; vuelve a intentarlo");
+                        }
+                    }
+                }
+                if (hay != previos.size()) throw new IllegalStateException("Uno de los resguardos ya no existe; vuelve a intentarlo");
+                if (!reactivar.isEmpty()) {
+                    try (PreparedStatement ps = conn.prepareStatement("UPDATE resguardos SET estado = 'ACTIVO' WHERE id = ANY(?)")) {
+                        ps.setArray(1, conn.createArrayOf("text", reactivar.toArray(new String[0])));
+                        ps.executeUpdate();
+                    }
+                }
+                for (CambioDeManos c : cambios) {
+                    if (c.saleDe() != null) {
+                        try (PreparedStatement ps = conn.prepareStatement(
+                                "DELETE FROM resguardo_items WHERE resguardo_id = ? AND producto_id = ?")) {
+                            ps.setString(1, c.saleDe());
+                            ps.setString(2, c.productoId());
+                            if (ps.executeUpdate() == 0)
+                                throw new IllegalStateException(c.codigo() + " ya no está en ese resguardo; vuelve a intentarlo");
+                        }
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement("""
+                            SELECT r.numero FROM resguardo_items i JOIN resguardos r ON r.id = i.resguardo_id
+                            WHERE i.producto_id = ? AND r.estado = 'ACTIVO' LIMIT 1
+                            """)) {
+                        ps.setString(1, c.productoId());
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) throw new IllegalStateException(c.codigo() + " está en el resguardo vigente " + rs.getString(1) + "; vuelve a intentarlo");
+                        }
+                    }
+                }
+                java.util.Map<String, String> folios = new java.util.HashMap<>();
+                for (Resguardo r : nuevos) {
+                    if (u != null) {
+                        r.setCreadoPorId(u.getId());
+                        r.setCreadoPorNombre(u.getNombre());
+                    }
+                    r.setNumero(folioRepo.next(conn, "RSG"));
+                    folios.put(r.getId(), r.getNumero());
+                    try (PreparedStatement ps = conn.prepareStatement("""
+                            INSERT INTO resguardos
+                              (id, numero, resguardante_nombre, resguardante_cargo, resguardante_area,
+                               creado_por_id, creado_por_nombre, observaciones, estado, created_at)
+                            VALUES (?,?,?,?,?,?,?,?,?,NOW())
+                            """)) {
+                        ps.setString(1, r.getId());
+                        ps.setString(2, r.getNumero());
+                        ps.setString(3, r.getResguardanteNombre());
+                        ps.setString(4, r.getResguardanteCargo());
+                        ps.setString(5, r.getResguardanteArea());
+                        ps.setString(6, r.getCreadoPorId());
+                        ps.setString(7, r.getCreadoPorNombre());
+                        ps.setString(8, r.getObservaciones());
+                        ps.setString(9, Resguardo.ESTADO_ACTIVO);
+                        ps.executeUpdate();
+                    }
+                    r.setEstado(Resguardo.ESTADO_ACTIVO);
+                    r.setCreadoEn(LocalDateTime.now());
+                }
+                for (CambioDeManos c : cambios) {
+                    if (c.entraA() != null) {
+                        c.renglon().setId(null);   // a new line: the one it had stays with its paper
+                        saveItems(c.entraA(), List.of(c.renglon()), conn);
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE products SET resguardante = ?, updated_at = NOW() WHERE id = ? AND area = ? AND fecha_baja IS NULL")) {
+                        ps.setString(1, c.resguardante());
+                        ps.setString(2, c.productoId());
+                        ps.setString(3, c.area());
+                        if (ps.executeUpdate() == 0)
+                            throw new IllegalStateException(c.codigo() + " cambió de área o se dio de baja mientras tanto; vuelve a intentarlo");
+                    }
+                }
+                for (java.util.Map.Entry<String, String> n : notas.entrySet()) {
+                    String nota = n.getValue();
+                    for (java.util.Map.Entry<String, String> f : folios.entrySet()) nota = nota.replace("{" + f.getKey() + "}", f.getValue());
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "UPDATE resguardos SET observaciones = CONCAT_WS(' ', NULLIF(observaciones, ''), ?) WHERE id = ?")) {
+                        ps.setString(1, nota);
+                        ps.setString(2, n.getKey());
+                        ps.executeUpdate();
+                    }
+                }
+                java.util.Set<String> vacios = new java.util.HashSet<>();
+                try (PreparedStatement ps = conn.prepareStatement("""
+                        UPDATE resguardos r SET estado = 'CANCELADO'
+                        WHERE r.id = ANY(?) AND r.estado = 'ACTIVO'
+                          AND NOT EXISTS (SELECT 1 FROM resguardo_items i WHERE i.resguardo_id = r.id)
+                        RETURNING r.id
+                        """)) {
+                    ps.setArray(1, conn.createArrayOf("text", previos.toArray(new String[0])));
+                    try (ResultSet rs = ps.executeQuery()) { while (rs.next()) vacios.add(rs.getString(1)); }
+                }
+                conn.commit();
+                return vacios;
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
     /** The active resguardo that covers {@code productoId}, if any. */
     /** The folio of the resguardo in force of each of {@code productoIds} that has one,
      *  in one query: asking bien by bien took ~85 ms each against the server, eight

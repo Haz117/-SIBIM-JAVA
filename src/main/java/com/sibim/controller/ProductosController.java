@@ -107,6 +107,7 @@ public class ProductosController {
     @FXML private Button btnComparar;
     @FXML private Button btnBulkDatos;
     @FXML private Button btnMovimiento;
+    @FXML private Button btnCambiarPersona;
     @FXML private Button btnQr;
     @FXML private MenuItem miVerQr;
     @FXML private MenuButton btnFicha;
@@ -217,6 +218,13 @@ public class ProductosController {
                 javafx.beans.binding.Bindings.size(table.getSelectionModel().getSelectedItems()).lessThan(2));
             else btnMovimiento.setVisible(false);
             btnMovimiento.managedProperty().bind(btnMovimiento.visibleProperty());
+        }
+        if (btnCambiarPersona != null) {
+            var seleccion = javafx.beans.binding.Bindings.size(table.getSelectionModel().getSelectedItems());
+            if (com.sibim.session.Permisos.gestionaDocumentos()) btnCambiarPersona.visibleProperty().bind(seleccion.lessThan(2));
+            else btnCambiarPersona.setVisible(false);
+            btnCambiarPersona.managedProperty().bind(btnCambiarPersona.visibleProperty());
+            btnCambiarPersona.disableProperty().bind(seleccion.isEqualTo(0));
         }
         if (btnEditar   != null) { btnEditar.setVisible(canEdit);   btnEditar.setManaged(canEdit); }
         if (btnEditar != null && canEdit && !com.sibim.session.Permisos.editaFichaCompleta()) {
@@ -1259,11 +1267,12 @@ public class ProductosController {
         action.accept(sel);
     }
 
+    /** One bien or several to another person of their área, or exchanged with another one's. */
     @FXML
-    private void onBulkCambiarResguardante() {
-        runBulkIfValid(sel -> ProductosBulkDialog.showCambiarResguardante(
-            sel, table.getScene(), productoService, table,
-            () -> { refreshing = true; loadData(); }, this::onBulkCambiarResguardante));
+    private void onCambiarPersona() {
+        if (!com.sibim.session.Permisos.gestionaDocumentos()) return;
+        List<Producto> sel = getSelectedProductos();
+        com.sibim.controller.dialogs.CambiarPersonaDialog.abrir(table.getScene(), sel, () -> { refreshing = true; loadData(); });
     }
 
     /** Right click with several selected: «Cambiar datos de los N seleccionados…», where it is
@@ -1275,10 +1284,19 @@ public class ProductosController {
         mi.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2p-pencil-box-multiple-outline"));
         mi.setOnAction(e -> onBulkCambiarDatos());
         cm.getItems().add(0, mi);
+        // After «Ver a su resguardante»: whose it is from now on.
+        MenuItem persona = new MenuItem("Cambiar de persona…");
+        persona.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2a-account-switch-outline"));
+        persona.setOnAction(e -> onCambiarPersona());
+        int despues = cm.getItems().stream().filter(i -> i.getText() != null && i.getText().startsWith("Ver a su resguardante"))
+            .map(cm.getItems()::indexOf).findFirst().orElse(cm.getItems().size() - 1);
+        cm.getItems().add(despues + 1, persona);
         cm.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, e -> {
             int n = table.getSelectionModel().getSelectedItems().size();
             mi.setVisible(n >= 2);
             mi.setText("Cambiar datos de los " + n + " seleccionados…");
+            persona.setVisible(n >= 1);
+            persona.setText(n > 1 ? "Cambiar de persona los " + n + " seleccionados…" : "Cambiar de persona…");
         });
     }
 
@@ -1427,7 +1445,8 @@ public class ProductosController {
     // ── Internal helpers ─────────────────────────────────────────────────────
 
     private void showProductDetail(Producto p) {
-        ProductoDetailDialog.show(p, table.getScene(), movimientoService, log, !canEdit ? null : () -> editar(p));
+        ProductoDetailDialog.show(p, table.getScene(), movimientoService, log, !canEdit ? null : () -> editar(p),
+            () -> { refreshing = true; loadData(); });
     }
 
     private void showMovimientoTimeline(Producto p) {

@@ -33,9 +33,11 @@
 .bulk-action-bar .btn-icon {
     -fx-icon-color: #F0BCCB;
 }
-.bulk-action-bar .separator {
-    -fx-background-color: rgba(255,255,255,0.20);
-}
+/* «Etiquetas» is a menu: its text and its arrow were dark on the guinda bar, and the separator a white block. */
+.bulk-action-bar .menu-button > .label { -fx-text-fill: white; }
+.bulk-action-bar .menu-button > .arrow-button > .arrow { -fx-background-color: #F0BCCB; }
+.bulk-action-bar .separator { -fx-background-color: transparent; }
+.bulk-action-bar .separator > .line { -fx-border-color: transparent transparent transparent rgba(255,255,255,0.28); -fx-background-color: transparent; }
 
 /* ═══════════════════════════════════════════════════════════════════
    FASE 9 — PRESETS DE FILTROS GUARDADOS

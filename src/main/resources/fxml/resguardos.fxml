@@ -40,7 +40,7 @@
         <!-- What is used now and then lives here: at 1366 px the header cut every button short. -->
         <MenuButton fx:id="btnMasResguardos" text="Más" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2d-dots-horizontal" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Resguardo general del área y resguardos en lote"/></tooltip>
+            <tooltip><Tooltip text="Resguardo general del área, resguardos en lote y reacomodo"/></tooltip>
             <items>
                 <MenuItem text="Resguardo general" onAction="#onResguardoGeneral">
                     <graphic><FontIcon iconLiteral="mdi2f-file-document-multiple-outline"/></graphic>
@@ -52,6 +52,9 @@
                     <graphic><FontIcon iconLiteral="mdi2c-call-merge"/></graphic>
                 </MenuItem>
                 <MenuItem fx:id="btnPasar" text="Pasar a otra persona (el seleccionado)" onAction="#onPasarAOtraPersona">
+                    <graphic><FontIcon iconLiteral="mdi2a-account-arrow-right-outline"/></graphic>
+                </MenuItem>
+                <MenuItem fx:id="btnReacomodo" text="Reacomodo de un área…" onAction="#onReacomodo">
                     <graphic><FontIcon iconLiteral="mdi2a-account-switch-outline"/></graphic>
                 </MenuItem>
             </items>

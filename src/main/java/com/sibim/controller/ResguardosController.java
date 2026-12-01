@@ -54,6 +54,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
     @FXML private MenuItem   btnLote;
     @FXML private MenuItem   btnJuntar;
     @FXML private MenuItem   btnPasar;
+    @FXML private MenuItem   btnReacomodo;
     @FXML private Button     btnCancelar;
     @FXML private Button     btnDetalle;
     @FXML private Button     btnPersona;
@@ -104,6 +105,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         if (btnLote != null) btnLote.setVisible(canCreate);
         if (btnJuntar != null) btnJuntar.setVisible(com.sibim.session.Permisos.gestionaDocumentos());
         if (btnPasar != null) btnPasar.setVisible(com.sibim.session.Permisos.gestionaDocumentos());
+        if (btnReacomodo != null) btnReacomodo.setVisible(com.sibim.session.Permisos.gestionaDocumentos());
         actualizarSolicitudes();
         setupDateFilterBar(
             () -> com.sibim.service.ReporteService.getInstance().exportResguardosExcel(exportTarget()),
@@ -167,6 +169,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             case "nuevo" -> Platform.runLater(this::onNuevoResguardo);
             case "lote"  -> Platform.runLater(this::onResguardosEnLote);
             case "juntar" -> Platform.runLater(this::onJuntarResguardos);
+            case "reacomodo" -> Platform.runLater(this::onReacomodo);
             default -> { }
         }
     }
@@ -381,6 +384,13 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             () -> java.util.Map.entry(productoService.getAll(), service.getAll()),
             datos -> com.sibim.controller.dialogs.ResguardosEnLoteDialog.show(datos.getKey(), datos.getValue(), scene, n -> loadData()),
             e -> NotificacionUtil.error(scene, "No se pudo cargar el inventario"));
+    }
+
+    /** The bienes of one área, and who keeps each: what changed hands when the office was moved around. */
+    @FXML
+    private void onReacomodo() {
+        Resguardo sel = table.getSelectionModel().getSelectedItem();
+        com.sibim.controller.dialogs.ReacomodoDialog.abrir(rootPane.getScene(), sel == null ? null : sel.getResguardanteArea(), this::loadData);
     }
 
     /** Somebody left and their bienes stay in the área with somebody else: all their
@@ -703,7 +713,22 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
                             + (ex.getMessage() != null ? ex.getMessage() : "error desconocido"))));
             });
             btnQuitar.setMinWidth(Region.USE_PREF_SIZE);
-            pie.getChildren().add(btnQuitar);
+            // One of them to somebody else of the área, without leaving it with nobody on the way.
+            Button btnPersona = new Button("Cambiar de persona");
+            btnPersona.setGraphic(new FontIcon("mdi2a-account-switch-outline"));
+            btnPersona.getStyleClass().add("btn-secondary");
+            btnPersona.setMinWidth(Region.USE_PREF_SIZE);
+            btnPersona.disableProperty().bind(itemsTable.getSelectionModel().selectedItemProperty().isNull());
+            btnPersona.setOnAction(e -> {
+                ResguardoItem it = itemsTable.getSelectionModel().getSelectedItem();
+                if (it == null || it.getProductoId() == null) return;
+                com.sibim.model.Producto b = new com.sibim.model.Producto();
+                b.setId(it.getProductoId());
+                dialog.close();
+                Platform.runLater(() -> com.sibim.controller.dialogs.CambiarPersonaDialog.abrir(rootPane.getScene(), List.of(b), this::loadData));
+            });
+            hintVer.setText("Doble clic para verlo en Bienes");
+            pie.getChildren().addAll(btnPersona, btnQuitar);
         }
 
         // The form brings its own margin (22); the rest gets the same one here: in a

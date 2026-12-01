@@ -16,7 +16,7 @@ import com.sibim.util.FormatUtils;
 /**
  * Builds and shows the bulk-action dialogs for the Bienes (Productos) screen.
  *
- * All three static methods accept the selected items, the scene (for
+ * The static methods accept the selected items, the scene (for
  * notifications), the service, and callbacks for the success/failure paths.
  * They perform no @FXML access themselves — that lives in
  * {@link ProductosController} which calls these helpers from its thin
@@ -29,63 +29,6 @@ final class ProductosBulkDialog {
     // Transferir en lote is Transferir arrastrando with the selection already chosen
     // (ProductosController#onTransferir): it takes the bienes out of their resguardo,
     // asks the motivo and can be undone, which a plain list of áreas did not.
-
-    // ── Cambiar resguardante en lote ────────────────────────────────────────
-
-    /**
-     * Asks who, from the people in the inventory.  On confirmation
-     * saves every product and calls {@code onSuccess}.
-     */
-    static void showCambiarResguardante(
-            List<Producto> sel,
-            Scene scene,
-            ProductoService service,
-            TableView<Producto> table,
-            Runnable onSuccess,
-            Runnable onRetry) {
-        DialogUtil.runAsyncWithProgress(scene, "Cargando personas…", service::getAll,
-            inventario -> com.sibim.controller.dialogs.ElegirPersonaDialog.show(inventario, sel.size()).ifPresent(nombre -> {
-                table.lookupAll(".table-row-cell:selected")
-                     .forEach(r -> AnimationUtils.flashClass(r, "row-success", 400));
-                DialogUtil.runAsyncWithProgress(scene, "Actualizando resguardante…",
-                    () -> porCadaBien(sel, p -> { p.setResguardante(nombre); service.save(p); }),
-                    r -> {
-                        onSuccess.run();
-                        if (r.ok() > 0) NotificacionUtil.exito(scene, FormatUtils.plural(r.ok(), "bien asignado", "bienes asignados") + " a \"" + nombre + "\"");
-                        avisarFallidos(scene, r, "actualizar");
-                    },
-                    e -> NotificacionUtil.errorConAccion(scene,
-                            "No se pudo cambiar el resguardante", "Reintentar", onRetry)
-                );
-            }),
-            e -> NotificacionUtil.error(scene, "No se pudo cargar el inventario"));
-    }
-
-    /** Outcome of a bulk action applied bien by bien. */
-    private record Resultado(int ok, List<String> errores) {}
-
-    @FunctionalInterface
-    private interface AccionPorBien { void aplicar(Producto p) throws Exception; }
-
-    /** One bien that can't be processed (no access, changed by someone else,
-     *  already in that área...) doesn't stop the others — and since the list
-     *  is reloaded afterwards, "Reintentar" never applies twice what already
-     *  went through, as stopping at the first error used to invite. */
-    private static Resultado porCadaBien(List<Producto> bienes, AccionPorBien accion) {
-        int ok = 0;
-        List<String> errores = new java.util.ArrayList<>();
-        for (Producto p : bienes) {
-            try { accion.aplicar(p); ok++; }
-            catch (Exception ex) { errores.add(p.getNombre() + ": " + ex.getMessage()); }
-        }
-        return new Resultado(ok, errores);
-    }
-
-    private static void avisarFallidos(Scene scene, Resultado r, String verbo) {
-        if (r.errores().isEmpty()) return;
-        NotificacionUtil.advertencia(scene, "No se pudo " + verbo + " " + FormatUtils.plural(r.errores().size(), "bien", "bienes") + ". "
-            + r.errores().get(0) + (r.errores().size() > 1 ? " (y otros)" : ""));
-    }
 
     // ── Marcar como etiquetado en lote ──────────────────────────────────────
 

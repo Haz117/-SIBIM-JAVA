@@ -370,10 +370,10 @@
             <graphic><FontIcon iconLiteral="mdi2d-drag-variant" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Llevar los bienes seleccionados a otra área"/></tooltip>
         </Button>
-        <Button fx:id="btnBulkResguardante" text="Cambiar resguardante" onAction="#onBulkCambiarResguardante"
+        <Button fx:id="btnBulkResguardante" text="Cambiar de persona" onAction="#onCambiarPersona"
                 styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
-            <graphic><FontIcon iconLiteral="mdi2a-account-outline" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Asignar un nuevo resguardante a todos los bienes seleccionados"/></tooltip>
+            <graphic><FontIcon iconLiteral="mdi2a-account-switch-outline" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Los bienes seleccionados pasan a otra persona de su área, con su resguardo" wrapText="true" maxWidth="260"/></tooltip>
         </Button>
         <Button text="Resguardo PDF" onAction="#onBulkResguardoPdf"
                 styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
@@ -415,12 +415,17 @@
         <Label fx:id="lblTotalAll" text="" styleClass="muted"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnMovimiento" text="Transferir" onAction="#onTransferir" styleClass="btn-secondary"
-                contentDisplay="LEFT" graphicTextGap="8">
+                contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2d-drag-variant" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Abre «Transferir bienes» con los bienes seleccionados ya elegidos, para llevarlos a otra área" wrapText="true" maxWidth="260"/></tooltip>
         </Button>
-        <Separator orientation="VERTICAL"/>
-        <MenuButton fx:id="btnFicha" text="Ficha" styleClass="btn-secondary" graphicTextGap="6">
+        <!-- One chair to another person of its área (1-dic-2026): it took the resguardo, «Quitar» and another resguardo. -->
+        <Button fx:id="btnCambiarPersona" text="Persona" onAction="#onCambiarPersona" styleClass="btn-secondary"
+                contentDisplay="LEFT" graphicTextGap="6" accessibleText="Cambiar de persona">
+            <graphic><FontIcon iconLiteral="mdi2a-account-switch-outline" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Cambiar de persona: el bien pasa a otra de su área, o se intercambia con el de otra; sale la hoja para firmar" wrapText="true" maxWidth="260"/></tooltip>
+        </Button>
+        <MenuButton fx:id="btnFicha" text="Ficha" styleClass="btn-secondary, cede-primero" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2f-file-document-outline" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Formatos en PDF de los bienes seleccionados, con su fotografía" wrapText="true" maxWidth="260"/></tooltip>
             <items>
@@ -428,7 +433,7 @@
                 <MenuItem text="Inventario fotográfico (inventario digital)" onAction="#onExportInventarioFotografico"/>
             </items>
         </MenuButton>
-        <MenuButton fx:id="btnEtiqueta" text="Etiqueta" styleClass="btn-secondary" graphicTextGap="6">
+        <MenuButton fx:id="btnEtiqueta" text="Etiqueta" styleClass="btn-secondary, cede-primero" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2t-tag-outline" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Imprimir la etiqueta del bien seleccionado (o de todos los seleccionados)" wrapText="true" maxWidth="260"/></tooltip>
             <items>
@@ -443,12 +448,12 @@
             </items>
         </MenuButton>
         <Button fx:id="btnEditar" text="Editar" onAction="#onEdit" styleClass="btn-secondary"
-                contentDisplay="LEFT" graphicTextGap="8">
+                contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2p-pencil" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Editar el bien seleccionado (o doble clic)"/></tooltip>
         </Button>
         <Button fx:id="btnEliminar" text="Dar de baja" onAction="#onDelete" styleClass="btn-danger"
-                contentDisplay="LEFT" graphicTextGap="8">
+                contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2d-delete-outline" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Dar de baja el bien seleccionado (baja patrimonial formal, con motivo)"/></tooltip>
         </Button>
@@ -458,7 +463,7 @@
             <graphic><FontIcon iconLiteral="mdi2c-chevron-left" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Página anterior"/></tooltip>
         </Button>
-        <Label fx:id="lblPage" text="Página 1" styleClass="pagination-lbl"/>
+        <Label fx:id="lblPage" text="Página 1" styleClass="pagination-lbl" style="-fx-padding: 0 4;"/>
         <Button fx:id="btnNext" onAction="#onNext" styleClass="pagination-btn" contentDisplay="GRAPHIC_ONLY"
                 accessibleText="Página siguiente">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-right" styleClass="btn-icon"/></graphic>

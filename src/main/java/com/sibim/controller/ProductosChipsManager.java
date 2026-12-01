@@ -92,14 +92,9 @@ class ProductosChipsManager {
             btnGuardarPreset.setVisible(hasFilters);
             btnGuardarPreset.setManaged(hasFilters);
         }
-        if (hasFilters) {
-            lblTotalAll.setText("de " + totalFiltered.getAsInt() + " total");
-            lblTotalAll.setVisible(true);
-            lblTotalAll.setManaged(true);
-        } else {
-            lblTotalAll.setVisible(false);
-            lblTotalAll.setManaged(false);
-        }
+        // «112 resultados de 112 total»: the same number twice (it was the filtered one), in a bar short of room.
+        lblTotalAll.setVisible(false);
+        lblTotalAll.setManaged(false);
         if (emptyStateMsg != null) {
             if (hasFilters) {
                 List<String> activeFilters = new ArrayList<>();

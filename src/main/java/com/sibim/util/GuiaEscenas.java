@@ -1,0 +1,1151 @@
+package com.sibim.util;
+
+import com.sibim.util.GuiaEscena.Campo;
+import com.sibim.util.GuiaEscena.Fila;
+import com.sibim.util.GuiaEscena.Pieza;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import static com.sibim.util.GuiaEscena.*;
+
+/**
+ * Which animation goes with each step of the guides ({@link GuiaEscena} draws them). By the step's
+ * title: {@code GuiaEscenasTest} fails when a step is renamed and its scene would be lost. The people,
+ * the numbers and the bienes are made up.
+ */
+final class GuiaEscenas {
+
+    private GuiaEscenas() {}
+
+    private static final String ANA = "ANA EJEMPLO", LUIS = "LUIS PRUEBA", EVA = "EVA MUESTRA";
+    private static final String SILLA = "mdi2s-seat-outline", COMPU = "mdi2l-laptop", ESCRITORIO = "mdi2d-desk", CARRO = "mdi2c-car-outline";
+
+    private static final Map<String, Supplier<GuiaEscena>> POR_TITULO = new HashMap<>();
+
+    private static void para(Supplier<GuiaEscena> escena, String... titulos) {
+        for (String t : titulos)
+            if (POR_TITULO.put(t, escena) != null) throw new IllegalStateException("Dos escenas para «" + t + "»");
+    }
+
+    /** The scene of a step, or null when its words are enough. */
+    static GuiaEscena de(String titulo) {
+        Supplier<GuiaEscena> s = POR_TITULO.get(titulo);
+        if (s == null && titulo != null && titulo.startsWith("¡Hola,")) s = POR_TITULO.get("Bienvenido a SIBIM");
+        return s == null ? null : s.get();
+    }
+
+    static Set<String> titulos() { return POR_TITULO.keySet(); }
+
+    static {
+        // Cambiar un bien de persona
+        para(GuiaEscenas::cambiarDePersona, "1. Una cosa a otra persona", "Cambiar de persona, una sola cosa", "Quién tiene cada cosa");
+        para(GuiaEscenas::intercambio, "2. Si se las intercambiaron");
+        para(GuiaEscenas::loQueSeFirma, "3. Lo que se firma");
+        para(GuiaEscenas::reacomodo, "4. Se movió toda la oficina");
+        // Transferir, recibir, bajas
+        para(GuiaEscenas::elegirBienes, "1. Elige de dónde y qué");
+        para(GuiaEscenas::transferir, "2. Llévalos al área que recibe", "Transferir varios de una vez");
+        para(GuiaEscenas::recibir, "Confirma lo que llegó", "Por recibir, por área");
+        para(GuiaEscenas::movimientos, "Movimientos", "Movimientos y Depreciación, a la vista");
+        para(GuiaEscenas::solicitudDeBaja, "1. La solicitud y el dictamen", "1. Genera la solicitud", "2. El dictamen, si aplica", "Pedir una baja es más fácil", "Pide una baja",
+            "Las áreas piden la baja por SIBIM");
+        para(GuiaEscenas::baja, "2. Regístrala", "Bajas definitivas");
+        para(GuiaEscenas::candidatosABaja, "Candidatos a baja");
+        // Resguardos
+        para(GuiaEscenas::abrirNuevo, "1. Abre Nuevo Resguardo");
+        para(GuiaEscenas::elegirPersona, "2. Elige a la persona", "Busca a la persona");
+        para(GuiaEscenas::guardarResguardo, "3. Revisa y guarda", "De PENDIENTE a vigente");
+        para(GuiaEscenas::elegirResguardos, "Elige qué imprimir", "Resguardo con marca, serie y precio");
+        para(GuiaEscenas::enLote, "2. Marca y registra");
+        para(GuiaEscenas::juntarResguardos, "Juntar resguardos de una persona");
+        para(GuiaEscenas::pasarResguardo, "Pasar un resguardo a otra persona");
+        para(() -> buscar("TES/40", "Un resguardo se encuentra también por el número de un bien"), "Buscar en Resguardos");
+        para(GuiaEscenas::documentos, "Documentos");
+        // Buscar y filtrar
+        para(() -> buscar("1520", "El buscador encuentra el bien por su número anterior"), "Buscar por el número anterior");
+        para(GuiaEscenas::filtro, "Escribe en los filtros");
+        para(GuiaEscenas::reporte, "Reportes", "Busca un reporte", "Reportes para Tesorería y Transparencia");
+        para(GuiaEscenas::bienes, "Bienes");
+        // Corregir y completar
+        para(GuiaEscenas::siguiente, "Corregir varios", "2. Escribe y pulsa Enter", "Completar datos, con más datos");
+        para(GuiaEscenas::registrarVarios, "Registrar varios", "Copiar lo del bien anterior");
+        para(GuiaEscenas::formulario, "El formulario, en el orden de la factura", "Editar sin pasar por los pasos", "Menos tecleo en el formulario", "Menos tecleo");
+        para(GuiaEscenas::elegirArea, "1. Ábrelo y elige un área", "1. Elige qué contar");
+        para(GuiaEscenas::seguro, "Lo seguro, de una vez", "4. De muchos a la vez");
+        para(GuiaEscenas::porFactura, "Completar por factura", "Lo mismo para toda la factura");
+        para(GuiaEscenas::leerArchivo, "El folio fiscal, sin teclearlo", "Las facturas en PDF");
+        para(GuiaEscenas::porGrupos, "Completar por grupos", "Tomar de los del mismo nombre", "El nombre nuevo, a los que se llamaban igual");
+        para(GuiaEscenas::color, "El color que ya dice su nombre", "El tipo y el color que ya se saben");
+        para(() -> antesYAhora("La factura se escribe como viene en su XML", "Factura", "CFDI905", "CFDI 905", "A667", "A 667"), "Las facturas, escritas igual");
+        para(() -> antesYAhora("Lo mismo escrito de dos formas queda de una sola", "Proveedor", "PAPELERIA SOL", "PAPELERÍA SOL", "Papeleria  Sol", "PAPELERÍA SOL"),
+            "Lo escrito de dos formas", "Folios fiscales y proveedores en orden");
+        para(() -> antesYAhora("El nombre queda sin título", "Resguardante", "LIC. " + ANA, ANA, "ING. " + LUIS, LUIS), "Solo el nombre, sin Lic. ni Ing.");
+        para(GuiaEscenas::corregirNombre, "Corregir el nombre de una persona");
+        para(GuiaEscenas::mismaUOtra, "¿La misma persona, u otra?");
+        para(GuiaEscenas::unir, "Personas repetidas", "1. Primero une los nombres repetidos");
+        para(GuiaEscenas::mismoBien, "Son el mismo bien", "¿Ya está registrado?");
+        para(() -> antesYAhora("Dos bienes con la misma serie: se corrige la que estaba mal", "Serie", "SN-4471", "SN-4471", "SN-4471 ", "SN-4417"), "Series repetidas");
+        para(GuiaEscenas::cambiarDatosDeVarios, "Cambiar datos de varios bienes a la vez", "Los datos de cada vehículo, en su campo");
+        para(GuiaEscenas::pregunta, "Pregunta antes de guardar");
+        para(GuiaEscenas::vidaUtil, "3. La vida útil, de una vez", "La vida útil, con el criterio del municipio", "El valor residual y el costo de su compra");
+        para(GuiaEscenas::lote, "Costo de los lotes");
+        para(() -> elegirDeLista("El tipo de bien se elige de una lista", "Tipo de bien", "MUEBLE", "INMUEBLE", "VEHÍCULO"), "El tipo de bien, de una lista");
+        para(() -> elegirDeLista("Los animales tienen su categoría", "Categoría", "ACTIVOS BIOLÓGICOS", "CÓMPUTO", "MUEBLES"), "Activos Biológicos");
+        para(GuiaEscenas::numeros, "Los números ya no se repiten");
+        para(GuiaEscenas::garantia, "La columna Garantía", "Alertas");
+        // Fotos, etiquetas y QR
+        para(GuiaEscenas::fotosDeCarpeta, "Las fotos de una carpeta");
+        para(GuiaEscenas::fotoYSerie, "La foto, junto a su serie");
+        para(GuiaEscenas::fotoPrincipal, "La foto nueva, la principal");
+        para(GuiaEscenas::listaParaFotos, "La lista para tomar las fotos");
+        para(GuiaEscenas::fotosRepetidas, "Fotos repetidas");
+        para(GuiaEscenas::etiquetas, "1. Elige el área y los bienes", "2. Imprime y confirma");
+        para(GuiaEscenas::qr, "Los QR, hechos para el teléfono");
+        // Conteo
+        para(GuiaEscenas::conteo, "2. Marca lo que tengas enfrente");
+        para(GuiaEscenas::noCoincide, "3. Anota lo que no coincida");
+        para(GuiaEscenas::finalizarConteo, "4. Finaliza cuando termines");
+        // Áreas
+        para(GuiaEscenas::organigrama, "Organigrama y avance de las áreas", "El Organigrama dice más");
+        para(GuiaEscenas::avance, "Avance de las áreas", "El avance de las áreas, más claro", "Tu avance, en tres pasos", "1. Ve qué falta");
+        para(GuiaEscenas::revisarMisBienes, "Revisar bienes, más fácil para las áreas", "Revisa tus bienes con el teclado");
+        para(GuiaEscenas::noEsDelArea, "Los avisos «No es de mi área», ahí mismo");
+        para(GuiaEscenas::cuentas, "Cuentas de las áreas, antes de crearlas");
+        para(GuiaEscenas::cuentaCompartida, "Cuenta compartida", "Tu usuario ya está escrito");
+        para(GuiaEscenas::separarArea, "Separar un área en una nueva");
+        para(GuiaEscenas::actualizarDatos, "2. Actualízalo");
+        para(GuiaEscenas::municipio, "1. Datos del municipio y firmas", "2. Titular de cada área", "Firmas: el nombre y abajo el cargo");
+        // Vehículos
+        para(GuiaEscenas::vehiculos, "La situación de los vehículos", "Un solo vehículo o una sola área", "El resguardo de un vehículo");
+        // El sistema
+        para(GuiaEscenas::bienvenida, "Bienvenido a SIBIM", "Lo nuevo en esta versión");
+        para(GuiaEscenas::porHacer, "Inicio", "«Por hacer» en Inicio", "«Por hacer», en orden", "Más avisos en «Por hacer»");
+        para(GuiaEscenas::menuMas, "Muchos bienes a la vez", "Más ordenado");
+        para(GuiaEscenas::sinInternet, "Sin internet");
+        para(GuiaEscenas::atajos, "Atajos que ahorran tiempo", "Con el teclado");
+        para(GuiaEscenas::deshacer, "Botones que dicen lo que hacen", "Todo más parejo", "Detalles que se arreglaron");
+        para(GuiaEscenas::textoGrande, "Menos tecleo y texto más grande", "Más fácil de leer", "Se lee mejor", "Se ve mejor");
+        para(GuiaEscenas::masEspacio, "Más espacio, menos bajar", "Más espacio donde hacía falta", "Las ventanas, más claras");
+        para(GuiaEscenas::historial, "El detalle, más claro", "Auditoría, más clara");
+        para(GuiaEscenas::avisos, "Avisos que dicen lo que te toca");
+        para(GuiaEscenas::ligero, "Modo ligero para computadoras lentas");
+    }
+
+    // ── Cambiar de persona ────────────────────────────────────────────────────
+
+    private static GuiaEscena cambiarDePersona() {
+        GuiaEscena e = new GuiaEscena("se elige la silla, se pulsa «Persona», se escribe el nombre y pasa a la otra persona con su hoja para firmar");
+        Fila f = e.fila(0, "TES/12", "SILLA SECRETARIAL", ANA);
+        Pieza transferir = e.boton(12, 46, 88, "Transferir", "mdi2s-swap-horizontal-bold", false);
+        Pieza persona = e.boton(106, 46, 84, "Persona", "mdi2a-account-switch-outline", false);
+        e.opacidadInicial(transferir, 0.55);
+        Campo c = e.oculto(e.campo(12, 82, 178, "¿Quién lo va a tener?", "Escribe el nombre"));
+        Pieza enter = e.oculto(e.tecla(200, 95, 58, "Enter ↵"));
+        Pieza h = e.oculto(e.hoja(304, 46, 84, 82, "CAMBIO"));
+        Pieza a = e.oculto(e.chip(12, 98, 214, "Ahora la tiene " + LUIS + " · Deshacer", VERDE_F, VERDE));
+        e.clic(f).ilumina(f).clic(persona).junto(() -> e.aparece(c), () -> e.aparece(enter));
+        e.escribe(c, LUIS).pulsa(enter).junto(() -> e.desaparece(c), () -> e.desaparece(enter));
+        e.cambia(f.persona, LUIS, GUINDA).espera(350).sube(h).sube(a);
+        return e;
+    }
+
+    private static GuiaEscena intercambio() {
+        GuiaEscena e = new GuiaEscena("dos personas con su silla; cada silla pasa con la otra persona en un solo paso");
+        e.persona(16, 10, ANA, null);
+        e.persona(W - 128, 10, LUIS, null);
+        Pieza s1 = e.bien(38, 80, SILLA, GUINDA), n1 = e.texto(78, 86, 56, "TES/12", 11, true, GUINDA);
+        Pieza s2 = e.bien(W - 112, 80, SILLA, DORADO), n2 = e.texto(W - 72, 86, 56, "TES/40", 11, true, DORADO);
+        Pieza b = e.boton(147, 52, 118, "Intercambiar", "mdi2s-swap-horizontal", true);
+        Pieza ok = e.oculto(e.chip(152, 88, 108, "Cada quien la suya", VERDE_F, VERDE));
+        e.clic(b).late(b);
+        e.junto(() -> e.lleva(s1, W - 112, 80, 900), () -> e.lleva(n1, W - 72, 86, 900), () -> e.lleva(s2, 38, 80, 900), () -> e.lleva(n2, 78, 86, 900));
+        e.junto(() -> e.late(s1), () -> e.late(s2)).aparece(ok);
+        return e;
+    }
+
+    private static GuiaEscena loQueSeFirma() {
+        GuiaEscena e = new GuiaEscena("se elige la hoja del cambio, sale, la firman las dos personas y se anexa a los dos resguardos");
+        Pieza[] o = { e.chip(12, 12, 98, "La hoja", ROSA, GUINDA), e.chip(116, 12, 98, "Los resguardos", "#EEF2F7", TINTA), e.chip(220, 12, 72, "Las dos", "#EEF2F7", TINTA),
+            e.chip(298, 12, 100, "Nada por ahora", "#EEF2F7", TINTA) };
+        Pieza m = e.marco(o[0]);
+        Pieza h = e.oculto(e.hoja(134, 42, 144, 86, "CAMBIO DE RESGUARDANTE", false));
+        e.llevaRenglones(h, 2);
+        Pieza f1 = e.oculto(e.centrado(170, 107, 60, "Entrega", 9, false, GRIS)), f2 = e.oculto(e.centrado(242, 107, 60, "Recibe", 9, false, GRIS));
+        Pieza p1 = e.oculto(e.icono(158, 86, "mdi2d-draw", 20, GUINDA)), p2 = e.oculto(e.icono(230, 86, "mdi2d-draw", 20, GUINDA));
+        Pieza r1 = e.oculto(e.chip(12, 74, 110, "Resguardo de Ana", DORADO_F, DORADO)), r2 = e.oculto(e.chip(290, 74, 110, "Resguardo de Luis", DORADO_F, DORADO));
+        e.clic(o[0]).aparece(m).sube(h).junto(() -> e.aparece(f1), () -> e.aparece(f2));
+        e.aparece(p1).espera(200).aparece(p2).espera(300).junto(() -> e.sube(r1), () -> e.sube(r2));
+        return e;
+    }
+
+    private static GuiaEscena reacomodo() {
+        GuiaEscena e = new GuiaEscena("se marcan los bienes de la izquierda, un clic en la persona de la derecha se los pasa y al final se guarda todo junto");
+        Fila[] f = new Fila[3];
+        Pieza[] c = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(34, 8 + i * 30, 186, "TES/" + (4 + i), new String[]{"SILLA", "ESCRITORIO", "ARCHIVERO"}[i], null);
+            c[i] = e.casilla(12, 13 + i * 30);
+        }
+        Pieza p1 = e.persona(258, 3, ANA, "3 bienes"), p2 = e.persona(258, 69, LUIS, "1 bien");
+        Pieza g = e.boton(12, 101, 122, "Guardar los cambios", null, true);
+        e.opacidadInicial(g, 0.45);
+        Pieza m = e.marco(p2);
+        e.clic(c[0]).marca(c[0]).clic(c[2]).marca(c[2]).clic(p2).aparece(m);
+        e.junto(() -> e.cambia(p1, "1 bien"), () -> e.cambia(p2, "3 bienes", GUINDA), () -> e.ilumina(f[0]), () -> e.ilumina(f[2]), () -> e.opacidad(g, 1, 300));
+        e.espera(300).clic(g);
+        Pieza a = e.oculto(e.chip(142, 104, 84, "Guardado", VERDE_F, VERDE));
+        e.sube(a);
+        return e;
+    }
+
+    // ── Transferir, recibir, bajas ────────────────────────────────────────────
+
+    private static GuiaEscena elegirBienes() {
+        GuiaEscena e = new GuiaEscena("se elige el área de origen y se marcan los bienes: un clic en cada uno, o su código y Enter");
+        Campo c = e.campo(12, 2, 150, "De qué área", "Elige un área");
+        Campo k = e.campo(12, 48, 150, "Código", "TES/…");
+        Pieza t = e.tecla(12, 100, 64, "Enter ↵");
+        Fila[] f = new Fila[3];
+        Pieza[] m = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(206, 10 + i * 32, 192, "TES/" + (12 + i), new String[]{"COMPUTADORA", "ESCRITORIO", "SILLA"}[i], null);
+            m[i] = e.casilla(182, 15 + i * 32);
+        }
+        Pieza n = e.oculto(e.chip(206, 108, 110, "2 bienes marcados", ROSA, GUINDA));
+        e.escribe(c, "Tesorería").clic(f[0]).junto(() -> e.marca(m[0]), () -> e.ilumina(f[0]));
+        e.escribe(k, "TES/14").pulsa(t).junto(() -> e.marca(m[2]), () -> e.ilumina(f[2])).sube(n);
+        return e;
+    }
+
+    private static GuiaEscena transferir() {
+        GuiaEscena e = new GuiaEscena("con un clic en la tarjeta del área los bienes se van a ella y toman su número nuevo");
+        e.area(12, 10, 150, "Tesorería");
+        Pieza o = e.area(W - 162, 10, 150, "Obras Públicas"), m = e.marco(o);
+        Pieza b1 = e.bien(26, 44, COMPU, GUINDA), n1 = e.texto(66, 50, 70, "TES/12", 11, true, GUINDA);
+        Pieza b2 = e.bien(26, 84, ESCRITORIO, GUINDA), n2 = e.texto(66, 90, 70, "TES/15", 11, true, GUINDA);
+        Pieza fl = e.icono(194, 44, "mdi2a-arrow-right", 24, GUINDA);
+        e.junto(() -> e.late(b1), () -> e.late(b2)).clic(o).aparece(m).late(fl);
+        e.junto(() -> e.lleva(b1, W - 148, 44, 900), () -> e.lleva(n1, W - 108, 50, 900), () -> e.lleva(b2, W - 148, 84, 900), () -> e.lleva(n2, W - 108, 90, 900));
+        e.junto(() -> e.cambia(n1, "OP/41", VERDE), () -> e.cambia(n2, "OP/42", VERDE)).junto(() -> e.late(b1), () -> e.late(b2));
+        Pieza a = e.oculto(e.chip(169, 88, 74, "Deshacer", VERDE_F, VERDE));
+        e.sube(a);
+        return e;
+    }
+
+    private static GuiaEscena recibir() {
+        GuiaEscena e = new GuiaEscena("llega el aviso, se confirma que el bien ya está y queda recibido");
+        Pieza campana = e.icono(16, 12, "mdi2b-bell-outline", 26, GUINDA), n = e.chip(36, 8, 22, "1", GUINDA, "white");
+        e.texto(68, 14, 300, "Te transfirieron un bien", 12, true, TINTA);
+        Fila f = e.fila(12, 48, W - 24, "OP/41", "COMPUTADORA", null);
+        Pieza st = e.chip(W - 132, 51, 110, "Por recibir", AMBAR_F, AMBAR);
+        Pieza b = e.boton(12, 86, 146, "Confirmar recepción", "mdi2c-check", true);
+        e.late(campana).espera(200).clic(b).ilumina(f);
+        Pieza ok = e.oculto(e.chip(W - 132, 51, 110, "Recibido", VERDE_F, VERDE));
+        e.junto(() -> e.desaparece(st), () -> e.aparece(ok), () -> e.desaparece(n)).late(ok);
+        return e;
+    }
+
+    private static GuiaEscena movimientos() {
+        GuiaEscena e = new GuiaEscena("cada transferencia queda en el historial: el número de antes, el nuevo y a qué área fue");
+        Fila f = e.fila(0, "TES/12", "COMPUTADORA", "Tesorería");
+        Fila h = e.oculto(e.fila(1, "Hoy", "TES/12 → OP/41", "Obras Públicas"));
+        Fila h2 = e.oculto(e.fila(2, "Ayer", "Lote: de 4 a 6 piezas", "Almacén"));
+        e.mueve(f).ilumina(f).junto(() -> e.cambia(f.codigo, "OP/41", VERDE), () -> e.cambia(f.persona, "Obras Públicas", VERDE));
+        e.espera(250).sube(h).espera(250).sube(h2);
+        return e;
+    }
+
+    private static GuiaEscena solicitudDeBaja() {
+        GuiaEscena e = new GuiaEscena("el área elige el bien, sale la solicitud, se firma con su dictamen y llega a Patrimonio");
+        Fila f = e.fila(0, "OP/18", "IMPRESORA (NO SIRVE)", null);
+        Pieza b = e.boton(12, 48, 118, "Solicitud de baja", "mdi2f-file-remove-outline", true);
+        Pieza h1 = e.oculto(e.hoja(148, 44, 78, 84, "SOLICITUD")), h2 = e.oculto(e.hoja(236, 44, 78, 84, "DICTAMEN"));
+        Pieza s1 = e.oculto(e.icono(176, 98, "mdi2d-draw", 20, GUINDA)), s2 = e.oculto(e.icono(264, 98, "mdi2d-draw", 20, GUINDA));
+        Pieza ok = e.oculto(e.chip(14, 92, 116, "A Patrimonio", VERDE_F, VERDE));
+        e.clic(f).ilumina(f).clic(b).sube(h1).aparece(s1).espera(150).sube(h2).aparece(s2).espera(200).sube(ok);
+        return e;
+    }
+
+    private static GuiaEscena baja() {
+        GuiaEscena e = new GuiaEscena("con la solicitud firmada se registra la baja; el bien sale del inventario y su historial se conserva");
+        Fila f = e.fila(0, "OP/18", "IMPRESORA", null);
+        Fila g = e.fila(1, "OP/19", "ESCRITORIO", null);
+        Pieza doc = e.hoja(16, 74, 56, 54, "FIRMADA");
+        Pieza b = e.boton(88, 86, 104, "Dar de baja", "mdi2a-archive-arrow-down-outline", true);
+        Pieza archivo = e.icono(312, 76, "mdi2a-archive-outline", 40, DORADO);
+        Pieza t = e.oculto(e.texto(280, 116, 120, "Su historial se queda", 10, true, DORADO));
+        e.clic(f).ilumina(f).late(doc).clic(b);
+        e.junto(() -> e.lleva(f, 290, 84, 700), () -> e.tamano(f, 0.12, 700), () -> e.opacidad(f, 0, 700));
+        e.late(archivo).junto(() -> e.lleva(g, 12, 10, 300), () -> e.aparece(t));
+        return e;
+    }
+
+    private static GuiaEscena candidatosABaja() {
+        GuiaEscena e = new GuiaEscena("los bienes en mal estado se juntan en una lista por área, los más viejos primero");
+        Fila a = e.fila(12, 10, 270, "OP/18", "IMPRESORA 2009", null), b = e.fila(12, 40, 270, "OP/22", "SILLA 2021", null), c = e.fila(12, 70, 270, "OP/30", "CPU 2012", null);
+        Pieza m1 = e.oculto(e.chip(212, 13, 62, "MALO", "#FEE2E2", "#B91C1C")), m2 = e.oculto(e.chip(212, 73, 62, "MALO", "#FEE2E2", "#B91C1C"));
+        Pieza h = e.oculto(e.hoja(300, 24, 96, 96, "CANDIDATOS", false));
+        e.junto(() -> e.aparece(m1), () -> e.aparece(m2)).junto(() -> e.opacidad(b, 0.25, 300), () -> e.ilumina(a), () -> e.ilumina(c));
+        e.espera(300).sube(h);
+        Pieza x1 = e.oculto(e.texto(307, 58, 86, "OP/18 · 17 años", 9.5, true, TINTA)), x2 = e.oculto(e.texto(307, 78, 86, "OP/30 · 14 años", 9.5, true, TINTA));
+        e.aparece(x1).aparece(x2);
+        return e;
+    }
+
+    // ── Resguardos ────────────────────────────────────────────────────────────
+
+    private static GuiaEscena abrirNuevo() {
+        GuiaEscena e = new GuiaEscena("arriba a la derecha de Resguardos se pulsa «Nuevo Resguardo», o Ctrl + N");
+        e.caja(12, 10, W - 24, 42, "white", LINEA, 10);
+        e.texto(26, 20, 160, "Resguardos", 14, true, TINTA);
+        Pieza b = e.boton(W - 160, 18, 136, "Nuevo Resguardo", "mdi2p-plus", true);
+        Pieza k1 = e.tecla(26, 78, 48, "Ctrl"), mas = e.texto(80, 80, 12, "+", 13, true, GRIS), k2 = e.tecla(94, 78, 34, "N");
+        Pieza v = e.oculto(e.caja(176, 64, 210, 60, "white", GUINDA, 10)), t = e.oculto(e.texto(190, 72, 180, "Nuevo resguardo", 12, true, GUINDA));
+        Pieza l = e.oculto(e.caja(190, 98, 150, 12, "#EEF2F7", null, 6));
+        e.clic(b).late(b).junto(() -> e.sube(v), () -> e.sube(t), () -> e.sube(l)).espera(300).junto(() -> e.pulsa(k1), () -> e.pulsa(k2));
+        return e;
+    }
+
+    private static GuiaEscena elegirPersona() {
+        GuiaEscena e = new GuiaEscena("se escribe parte del nombre, se elige con las flechas y Enter, y salen los bienes que tiene");
+        Campo c = e.campo(12, 4, 190, "Persona", "Nombre o área…");
+        Fila p1 = e.oculto(e.fila(12, 46, 190, "", "", null)), p2 = e.oculto(e.fila(12, 74, 190, "", "", null));
+        Pieza n1 = e.oculto(e.texto(24, 49, 170, "LUIS PRUEBA", 11, true, TINTA)), n2 = e.oculto(e.texto(24, 77, 170, "LUISA EJEMPLO", 11, true, TINTA));
+        Pieza k = e.oculto(e.tecla(144, 103, 58, "Enter ↵"));
+        Fila[] b = new Fila[3];
+        for (int i = 0; i < 3; i++) b[i] = e.oculto(e.fila(218, 19 + i * 32, 180, "TES/" + (40 + i), new String[]{"SILLA", "ESCRITORIO", "TELÉFONO"}[i], null));
+        e.clic(c).escribe(c, "luis").junto(() -> e.aparece(p1), () -> e.aparece(n1), () -> e.aparece(p2), () -> e.aparece(n2));
+        e.ilumina(p1).aparece(k).pulsa(k).cascada(170, () -> e.sube(b[0]), () -> e.sube(b[1]), () -> e.sube(b[2]));
+        return e;
+    }
+
+    private static GuiaEscena guardarResguardo() {
+        GuiaEscena e = new GuiaEscena("se revisan los bienes marcados, se guarda y sale el resguardo con su folio para firmar");
+        Pieza[] c = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            e.fila(34, 8 + i * 30, 200, "TES/" + (40 + i), new String[]{"SILLA", "ESCRITORIO", "TELÉFONO"}[i], null);
+            c[i] = e.casilla(12, 13 + i * 30);
+        }
+        Pieza g = e.boton(34, 101, 136, "Guardar resguardo", "mdi2c-content-save-outline", true);
+        Pieza h = e.oculto(e.hoja(268, 10, 96, 114, "RESGUARDO")), folio = e.oculto(e.chip(274, 46, 84, "RSG · vigente", VERDE_F, VERDE)), s = e.oculto(e.icono(304, 96, "mdi2d-draw", 20, GUINDA));
+        e.cascada(140, () -> e.marca(c[0]), () -> e.marca(c[1]), () -> e.marca(c[2]));
+        e.clic(g).late(g).sube(h).aparece(folio).espera(200).aparece(s);
+        return e;
+    }
+
+    private static GuiaEscena elegirResguardos() {
+        GuiaEscena e = new GuiaEscena("se marcan los resguardos de la persona y salen juntos en un solo PDF");
+        e.persona(12, 10, ANA, "3 resguardos");
+        Pieza[] c = new Pieza[3], r = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            r[i] = e.chip(164, 14 + i * 34, 104, "RSG-00" + (i + 1), DORADO_F, DORADO);
+            c[i] = e.casilla(142, 16 + i * 34);
+        }
+        Pieza b = e.boton(12, 92, 112, "Generar PDF", "mdi2f-file-pdf-box", true);
+        Pieza h = e.oculto(e.hoja(304, 16, 84, 102, "RESGUARDOS"));
+        e.clic(c[0]).marca(c[0]).clic(c[2]).marca(c[2]).clic(b).late(b).sube(h);
+        return e;
+    }
+
+    private static GuiaEscena enLote() {
+        GuiaEscena e = new GuiaEscena("se marcan varias personas, se registran de una vez y sale un solo PDF con todos los resguardos");
+        Pieza[] c = new Pieza[3];
+        String[] n = {ANA, LUIS, EVA};
+        for (int i = 0; i < 3; i++) {
+            e.fila(34, 8 + i * 30, 206, n[i].split(" ")[0], (4 + i) + " bienes sin resguardo", null);
+            c[i] = e.casilla(12, 13 + i * 30);
+        }
+        Pieza g = e.boton(34, 101, 152, "Registrar resguardos", "mdi2c-clipboard-check-outline", true);
+        Pieza h3 = e.oculto(e.hoja(310, 12, 80, 100, "RSG 3")), h2 = e.oculto(e.hoja(296, 18, 80, 100, "RSG 2")), h1 = e.oculto(e.hoja(282, 24, 80, 100, "RSG 1"));
+        e.cascada(160, () -> e.marca(c[0]), () -> e.marca(c[1]), () -> e.marca(c[2])).clic(g).late(g);
+        e.cascada(200, () -> e.sube(h3), () -> e.sube(h2), () -> e.sube(h1));
+        return e;
+    }
+
+    private static GuiaEscena juntarResguardos() {
+        GuiaEscena e = new GuiaEscena("los resguardos sueltos de una persona se juntan en uno");
+        e.persona(12, 34, ANA, null);
+        Pieza h1 = e.hoja(170, 10, 64, 50, "RSG 14"), h2 = e.hoja(170, 72, 64, 50, "RSG 31");
+        Pieza f = e.oculto(e.hoja(300, 16, 88, 104, "RSG 52"));
+        Pieza ok = e.oculto(e.chip(306, 54, 76, "12 bienes", VERDE_F, VERDE));
+        e.espera(300).junto(() -> e.lleva(h1, 312, 34, 800), () -> e.lleva(h2, 312, 50, 800));
+        e.junto(() -> e.opacidad(h1, 0, 260), () -> e.opacidad(h2, 0, 260), () -> e.opacidad(f, 1, 260)).aparece(ok).late(ok);
+        return e;
+    }
+
+    private static GuiaEscena pasarResguardo() {
+        GuiaEscena e = new GuiaEscena("el resguardo completo de una persona pasa a otra");
+        e.persona(14, 34, ANA, "se va");
+        e.persona(W - 126, 34, LUIS, "llega");
+        Pieza h = e.hoja(142, 26, 64, 78, "RSG 14"), fl = e.icono(197, 106, "mdi2a-arrow-right", 22, GUINDA);
+        Pieza ok = e.oculto(e.chip(W - 126, 102, 112, "Todo a su nombre", VERDE_F, VERDE));
+        e.late(fl).lleva(h, 214, 26, 900).late(h).sube(ok);
+        return e;
+    }
+
+    private static GuiaEscena documentos() {
+        GuiaEscena e = new GuiaEscena("resguardos, préstamos, comodatos, actas y bajas: los documentos del control patrimonial");
+        String[] n = {"Resguardos", "Préstamos", "Comodatos", "Actas", "Bajas"};
+        String[] i = {"mdi2c-clipboard-account-outline", "mdi2h-handshake-outline", "mdi2o-office-building-outline", "mdi2f-file-document-outline", "mdi2a-archive-outline"};
+        Pieza[] t = new Pieza[5];
+        for (int k = 0; k < 5; k++) {
+            t[k] = e.caja(12 + k * 78, 26, 72, 80, "white", LINEA, 10);
+            e.icono(33 + k * 78, 42, i[k], 26, GUINDA);
+            e.centrado(48 + k * 78, 76, 70, n[k], 11, true, TINTA);
+        }
+        Pieza[] m = new Pieza[5];
+        for (int k = 0; k < 5; k++) m[k] = e.marco(t[k]);
+        for (int k = 0; k < 5; k++) { Pieza x = m[k]; e.aparece(x).espera(120); if (k < 4) e.desaparece(x); }
+        return e;
+    }
+
+    // ── Buscar ────────────────────────────────────────────────────────────────
+
+    private static GuiaEscena buscar(String texto, String que) {
+        GuiaEscena e = new GuiaEscena(que);
+        Campo c = e.campo(12, 1, W - 24, "Buscar", "Código, número anterior, nombre…");
+        boolean num = texto.matches("\\d+");
+        Fila a = e.fila(12, 46, W - 24, "TES/12", "SILLA SECRETARIAL", ANA), b = e.fila(12, 75, W - 24, "TES/40", num ? "ESCRITORIO · antes 1520" : "ESCRITORIO", LUIS),
+            d = e.fila(12, 104, W - 24, "TES/51", "TELÉFONO", EVA);
+        e.escribe(c, texto).junto(() -> e.opacidad(a, 0, 260), () -> e.opacidad(d, 0, 260)).lleva(b, 12, 46, 360).ilumina(b);
+        return e;
+    }
+
+    private static GuiaEscena filtro() {
+        GuiaEscena e = new GuiaEscena("en un filtro se escribe y la lista se queda con lo que coincide");
+        Campo c = e.campo(12, 4, 180, "Área", "Todas las áreas");
+        String[] n = {"Catastro", "Obras Públicas", "Tesorería", "Deportes"};
+        Pieza[] r = new Pieza[4], t = new Pieza[4];
+        for (int i = 0; i < 4; i++) {
+            r[i] = e.caja(12, 48 + i * 21, 180, 20, "white", LINEA, 5);
+            t[i] = e.texto(22, 48 + i * 21, 160, n[i], 11, false, TINTA);
+        }
+        Fila[] f = new Fila[3];
+        for (int i = 0; i < 3; i++) f[i] = e.oculto(e.fila(212, 19 + i * 32, 186, "OP/" + (11 + i), new String[]{"PALA", "REVOLVEDORA", "ESCRITORIO"}[i], null));
+        e.clic(c).escribe(c, "obras");
+        e.junto(() -> e.desaparece(r[0]), () -> e.desaparece(t[0]), () -> e.desaparece(r[2]), () -> e.desaparece(t[2]), () -> e.desaparece(r[3]), () -> e.desaparece(t[3]));
+        e.junto(() -> e.lleva(r[1], 12, 48, 260), () -> e.lleva(t[1], 22, 48, 260)).clic(r[1]);
+        e.cascada(140, () -> e.sube(f[0]), () -> e.sube(f[1]), () -> e.sube(f[2]));
+        return e;
+    }
+
+    private static GuiaEscena reporte() {
+        GuiaEscena e = new GuiaEscena("se busca el reporte por su nombre y sale en PDF o Excel");
+        Campo c = e.campo(12, 4, 200, "Buscar un reporte", "Nombre del reporte…");
+        Fila a = e.fila(12, 52, 272, "PDF", "Inventario general", null), b = e.fila(12, 82, 272, "PDF", "Situación de los vehículos", null);
+        Pieza h = e.oculto(e.hoja(304, 20, 84, 102, "VEHÍCULOS"));
+        e.escribe(c, "vehículos").desaparece(a).lleva(b, 12, 52, 260).clic(b).ilumina(b).sube(h);
+        return e;
+    }
+
+    private static GuiaEscena bienes() {
+        GuiaEscena e = new GuiaEscena("doble clic en un bien abre su ficha: foto, código QR e historial");
+        Fila f = e.fila(0, "TES/12", "SILLA SECRETARIAL", ANA), g = e.fila(1, "TES/13", "ESCRITORIO", ANA);
+        Pieza v = e.oculto(e.caja(70, 42, 272, 84, "white", GUINDA, 10));
+        Pieza foto = e.oculto(e.foto(82, 52, 70, 64, SILLA, "#B56576")), qr = e.oculto(e.icono(290, 60, "mdi2q-qrcode", 38, TINTA));
+        Pieza t1 = e.oculto(e.texto(164, 52, 116, "SILLA SECRETARIAL", 11, true, TINTA)), t2 = e.oculto(e.texto(164, 72, 116, "Tesorería · " + ANA, 10, false, GRIS)), t3 = e.oculto(e.chip(164, 94, 90, "Historial", ROSA, GUINDA));
+        e.clic(f).ilumina(f).clic(f).junto(() -> e.opacidad(g, 0.2, 200), () -> e.sube(v));
+        e.cascada(110, () -> e.aparece(foto), () -> e.aparece(t1), () -> e.aparece(t2), () -> e.aparece(t3), () -> e.aparece(qr));
+        return e;
+    }
+
+    // ── Corregir y completar ──────────────────────────────────────────────────
+
+    private static GuiaEscena siguiente() {
+        GuiaEscena e = new GuiaEscena("se escribe el dato, Enter guarda y ya está el siguiente bien");
+        Pieza cuenta = e.texto(14, 8, 200, "Bien 1 de 12", 11, true, GRIS), cod = e.texto(14, 26, 200, "TES/12 · SILLA", 13, true, TINTA);
+        Campo c1 = e.campo(14, 56, 170, "Marca", "Sin marca"), c2 = e.oculto(e.campo(14, 56, 170, "Marca", "Sin marca"));
+        Pieza k = e.tecla(204, 69, 64, "Enter ↵");
+        Pieza b = e.barra(14, 114, 254, 0.08);
+        Pieza ok = e.oculto(e.icono(300, 48, "mdi2c-check-circle", 46, VERDE));
+        e.escribe(c1, "REQUIEZ").pulsa(k).aparece(ok).junto(() -> e.desaparece(ok), () -> e.desaparece(c1), () -> e.cambia(cuenta, "Bien 2 de 12"), () -> e.cambia(cod, "TES/13 · ESCRITORIO"), () -> e.llena(b, 0.17, 400));
+        e.aparece(c2).escribe(c2, "GEBESA").pulsa(k).junto(() -> e.aparece(ok), () -> e.llena(b, 0.25, 400));
+        return e;
+    }
+
+    private static GuiaEscena registrarVarios() {
+        GuiaEscena e = new GuiaEscena("«Guardar y otro» deja escritos los datos de la compra para el siguiente bien");
+        e.texto(14, 6, 180, "El bien anterior", 11, true, GRIS);
+        e.texto(222, 6, 180, "El nuevo", 11, true, GUINDA);
+        Campo a1 = e.campo(14, 24, 160, "Factura", ""), a2 = e.campo(14, 70, 160, "Proveedor", "");
+        Campo b1 = e.campo(222, 24, 160, "Factura", "—"), b2 = e.campo(222, 70, 160, "Proveedor", "—");
+        e.escribirDeInicio(a1, "A 667");
+        e.escribirDeInicio(a2, "MUEBLES SOL");
+        Pieza v1 = e.oculto(e.texto(23, 41, 80, "A 667", 11, true, GUINDA)), v2 = e.oculto(e.texto(23, 87, 110, "MUEBLES SOL", 11, true, GUINDA));
+        e.espera(300).junto(() -> e.opacidad(v1, 1, 120), () -> e.opacidad(v2, 1, 120));
+        e.junto(() -> e.lleva(v1, 231, 41, 800), () -> e.lleva(v2, 231, 87, 800));
+        e.junto(() -> e.pone(b1, "A 667"), () -> e.pone(b2, "MUEBLES SOL"), () -> e.opacidad(v1, 0, 200), () -> e.opacidad(v2, 0, 200));
+        Pieza k = e.oculto(e.chip(222, 112, 130, "Solo falta la serie", VERDE_F, VERDE));
+        e.sube(k);
+        return e;
+    }
+
+    private static GuiaEscena formulario() {
+        GuiaEscena e = new GuiaEscena("los campos van en el orden de la factura; Tab pasa al siguiente y Ctrl + Enter guarda");
+        Campo a = e.campo(12, 6, 120, "Factura", "—"), b = e.campo(142, 6, 120, "Fecha", "—"), c = e.campo(272, 6, 126, "Costo", "—");
+        Pieza t = e.tecla(12, 64, 48, "Tab"), k1 = e.tecla(72, 64, 48, "Ctrl"), k2 = e.tecla(126, 64, 64, "Enter ↵");
+        Pieza g = e.boton(272, 64, 100, "Guardar", "mdi2c-content-save-outline", true);
+        e.escribe(a, "A 667").pulsa(t).escribe(b, "01/12/2026").pulsa(t).escribe(c, "$2,320.00");
+        e.junto(() -> e.pulsa(k1), () -> e.pulsa(k2)).late(g);
+        Pieza ok = e.oculto(e.chip(12, 106, 150, "Guardado con su número", VERDE_F, VERDE));
+        e.sube(ok);
+        return e;
+    }
+
+    private static GuiaEscena elegirArea() {
+        GuiaEscena e = new GuiaEscena("a la izquierda se elige un área, que dice cuántos lleva, y a la derecha salen sus bienes");
+        String[] n = {"Catastro", "Obras Públicas", "Tesorería"}, v = {"41 de 41", "0 de 38", "12 de 96"};
+        Pieza[] a = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            a[i] = e.caja(12, 10 + i * 40, 160, 34, "white", LINEA, 8);
+            e.texto(22, 16 + i * 40, 92, n[i], 11, true, TINTA);
+            e.texto(114, 16 + i * 40, 56, v[i], 10, false, i == 0 ? VERDE : GRIS);
+        }
+        Pieza m = e.marco(a[1]);
+        Fila[] f = new Fila[3];
+        for (int i = 0; i < 3; i++) f[i] = e.oculto(e.fila(192, 12 + i * 40, 206, "OP/" + (11 + i), new String[]{"REVOLVEDORA", "ESCRITORIO", "PALA"}[i], null));
+        e.clic(a[1]).aparece(m).cascada(180, () -> e.sube(f[0]), () -> e.sube(f[1]), () -> e.sube(f[2]));
+        return e;
+    }
+
+    private static GuiaEscena seguro() {
+        GuiaEscena e = new GuiaEscena("se ve qué va a cambiar, se aplica lo marcado y cada arreglo se puede deshacer");
+        String[] n = {"Factura de su compra · 54 bienes", "El color que dice su nombre · 31", "Facturas escritas igual · 12"};
+        Pieza[] c = new Pieza[3], ok = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            e.fila(36, 8 + i * 30, 262, "", "", null);
+            e.texto(48, 11 + i * 30, 246, n[i], 11, false, TINTA);
+            c[i] = e.casilla(12, 13 + i * 30);
+            ok[i] = e.oculto(e.chip(310, 11 + i * 30, 84, "Deshacer", VERDE_F, VERDE));
+        }
+        Pieza b = e.boton(36, 101, 138, "Aplicar lo marcado", "mdi2c-check-decagram", true);
+        e.cascada(150, () -> e.marca(c[0]), () -> e.marca(c[1]), () -> e.marca(c[2])).clic(b).late(b);
+        e.cascada(220, () -> e.sube(ok[0]), () -> e.sube(ok[1]), () -> e.sube(ok[2]));
+        return e;
+    }
+
+    private static GuiaEscena porFactura() {
+        GuiaEscena e = new GuiaEscena("lo que se escribe una vez en la factura se pone a todos sus bienes");
+        e.hoja(14, 12, 84, 108, "FACTURA 1215");
+        Campo c = e.campo(112, 8, 130, "Proveedor", "—");
+        Fila[] f = new Fila[4];
+        Pieza[] p = new Pieza[4];
+        for (int i = 0; i < 4; i++) {
+            f[i] = e.fila(262, 8 + i * 30, 136, "TES/" + (20 + i), "", null);
+            p[i] = e.oculto(e.chip(320, 11 + i * 30, 74, "MUEBLES SOL", VERDE_F, VERDE));
+        }
+        Pieza k = e.tecla(112, 62, 64, "Enter ↵");
+        e.escribe(c, "MUEBLES SOL").pulsa(k).cascada(170, () -> e.sube(p[0]), () -> e.sube(p[1]), () -> e.sube(p[2]), () -> e.sube(p[3]));
+        return e;
+    }
+
+    private static GuiaEscena leerArchivo() {
+        GuiaEscena e = new GuiaEscena("SIBIM lee el PDF o el XML de la factura y llena los campos");
+        Pieza x = e.hoja(14, 24, 72, 86, "FACTURA");
+        Pieza b = e.boton(96, 54, 122, "Leer su PDF o XML…", null, true);
+        Campo c1 = e.campo(226, 2, 172, "Proveedor", "—"), c2 = e.campo(226, 44, 172, "Fecha", "—"), c3 = e.campo(226, 86, 150, "Folio fiscal", "—");
+        e.clic(b).junto(() -> e.lleva(x, 190, 24, 700), () -> e.opacidad(x, 0.15, 700));
+        e.cascada(220, () -> e.pone(c1, "MUEBLES SOL"), () -> e.pone(c2, "01/12/2026"), () -> e.pone(c3, "…9F2A-41C7"));
+        e.junto(() -> e.lleva(x, 14, 24, 400), () -> e.opacidad(x, 1, 400));
+        return e;
+    }
+
+    private static GuiaEscena porGrupos() {
+        GuiaEscena e = new GuiaEscena("los bienes del mismo nombre se completan juntos: el dato se escribe una vez");
+        e.texto(14, 6, 240, "SILLA SECRETARIAL · 24 iguales", 12, true, TINTA);
+        Campo c = e.campo(14, 28, 150, "Marca", "—");
+        Pieza k = e.tecla(174, 43, 64, "Enter ↵");
+        Pieza[] b = new Pieza[6], ok = new Pieza[6];
+        for (int i = 0; i < 6; i++) {
+            b[i] = e.bien(14 + i * 60, 82, SILLA, "#94A3B8");
+            ok[i] = e.oculto(e.icono(38 + i * 60, 76, "mdi2c-check-circle", 15, VERDE));
+        }
+        e.escribe(c, "REQUIEZ").pulsa(k);
+        e.cascada(110, () -> e.aparece(ok[0]), () -> e.aparece(ok[1]), () -> e.aparece(ok[2]), () -> e.aparece(ok[3]), () -> e.aparece(ok[4]), () -> e.aparece(ok[5]));
+        return e;
+    }
+
+    private static GuiaEscena color() {
+        GuiaEscena e = new GuiaEscena("el color que ya dice el nombre del bien pasa a su campo");
+        e.texto(16, 14, 70, "Nombre", 10, true, GRIS);
+        e.caja(14, 32, 250, 28, "white", LINEA, 7);
+        e.texto(24, 34, 120, "SILLA EJECUTIVA", 12, true, TINTA);
+        Pieza p = e.texto(132, 34, 60, "NEGRA", 12, true, GUINDA);
+        Campo c = e.campo(14, 76, 150, "Color", "—");
+        Pieza v = e.texto(132, 34, 60, "NEGRA", 12, true, GUINDA);
+        Pieza gota = e.oculto(e.caja(180, 94, 18, 18, "#1F2937", "#94A3B8", 9));
+        Pieza s = e.bien(318, 44, SILLA, "#94A3B8"), s2 = e.oculto(e.bien(318, 44, SILLA, "#1F2937"));
+        e.late(p).lleva(v, 24, 92, 800).opacidad(v, 0, 120).pone(c, "NEGRO").junto(() -> e.aparece(gota), () -> e.aparece(s2), () -> e.opacidad(s, 0, 200)).late(s2);
+        return e;
+    }
+
+    private static GuiaEscena antesYAhora(String que, String campo, String a1, String d1, String a2, String d2) {
+        GuiaEscena e = new GuiaEscena(que);
+        e.texto(16, 6, 160, campo + ": como estaba", 10.5, true, GRIS);
+        e.texto(232, 6, 160, "Como queda", 10.5, true, VERDE);
+        String[] a = {a1, a2}, d = {d1, d2};
+        for (int i = 0; i < 2; i++) {
+            double y = 30 + i * 46;
+            e.caja(14, y, 160, 34, "#FEF2F2", "#F3C4C4", 8);
+            e.texto(24, y + 7, 146, a[i].trim(), 11.5, true, "#B91C1C");
+            Pieza fl = e.oculto(e.icono(188, y + 5, "mdi2a-arrow-right", 22, GUINDA));
+            Pieza c = e.oculto(e.caja(230, y, 160, 34, VERDE_F, "#86D3A8", 8)), t = e.oculto(e.texto(240, y + 7, 146, d[i], 11.5, true, VERDE));
+            e.espera(200).aparece(fl).junto(() -> e.sube(c), () -> e.sube(t));
+        }
+        return e;
+    }
+
+    private static GuiaEscena corregirNombre() {
+        GuiaEscena e = new GuiaEscena("se corrige el nombre una vez y cambia en todos sus bienes y resguardos");
+        Campo c = e.campo(12, 4, 170, "Nombre correcto", "ANA EGENPLO");
+        Pieza k = e.tecla(192, 19, 64, "Enter ↵");
+        Fila[] f = new Fila[2];
+        for (int i = 0; i < 2; i++) f[i] = e.fila(12, 54 + i * 31, W - 24, "TES/" + (12 + i), new String[]{"SILLA", "ESCRITORIO"}[i], "ANA EGENPLO");
+        e.escribe(c, ANA).pulsa(k).cascada(180, () -> e.cambia(f[0].persona, ANA, VERDE), () -> e.cambia(f[1].persona, ANA, VERDE));
+        Pieza a = e.oculto(e.chip(274, 22, 124, "2 bienes · Deshacer", VERDE_F, VERDE));
+        e.sube(a);
+        return e;
+    }
+
+    private static GuiaEscena mismaUOtra() {
+        GuiaEscena e = new GuiaEscena("si el nombre escrito ya es de alguien, SIBIM pregunta si es la misma persona u otra");
+        Pieza p1 = e.persona(16, 12, ANA, "8 bienes"), p2 = e.persona(W - 128, 12, "ANA EJEMPLO R.", "5 bienes");
+        Pieza q = e.icono(188, 18, "mdi2c-comment-question-outline", 32, GUINDA);
+        Pieza b1 = e.boton(64, 92, 136, "Es la misma persona", null, false), b2 = e.boton(212, 92, 120, "Es otra persona", null, true);
+        Pieza ok = e.oculto(e.chip(150, 64, 112, "Cada quien lo suyo", VERDE_F, VERDE));
+        e.late(q).mueve(b1).espera(200).clic(b2).late(b2).junto(() -> e.late(p1), () -> e.late(p2), () -> e.aparece(ok));
+        return e;
+    }
+
+    private static GuiaEscena unir() {
+        GuiaEscena e = new GuiaEscena("dos formas de escribir a la misma persona quedan en un solo nombre");
+        Pieza p1 = e.persona(16, 14, "ANA EJEMPLO", "8 bienes"), p2 = e.persona(W - 128, 14, "ANNA EJENPLO", "3 bienes");
+        Pieza b = e.boton(158, 96, 96, "Unir", "mdi2c-call-merge", true);
+        Pieza u = e.oculto(e.persona(150, 14, "ANA EJEMPLO", "11 bienes"));
+        e.clic(b).late(b).junto(() -> e.lleva(p1, 150, 14, 700), () -> e.lleva(p2, 150, 14, 700));
+        e.junto(() -> e.opacidad(p1, 0, 120), () -> e.opacidad(p2, 0, 120), () -> e.opacidad(u, 1, 120)).late(u);
+        return e;
+    }
+
+    private static GuiaEscena mismoBien() {
+        GuiaEscena e = new GuiaEscena("SIBIM avisa que el bien ya está registrado; se comparan y queda uno");
+        Fila a = e.fila(0, "TES/12", "COMPUTADORA · serie SN-4471", null), b = e.fila(1, "TES/98", "COMPUTADORA · serie SN-4471", null);
+        Pieza av = e.oculto(e.chip(12, 76, 210, "La misma serie: ¿son el mismo?", AMBAR_F, AMBAR));
+        Pieza bt = e.boton(12, 102, 130, "Son el mismo bien", "mdi2c-call-merge", true);
+        e.junto(() -> e.ilumina(a), () -> e.ilumina(b)).sube(av).clic(bt).late(bt);
+        e.junto(() -> e.lleva(b, 12, 10, 600), () -> e.opacidad(b, 0, 600), () -> e.desaparece(av)).apaga(a).late(a);
+        Pieza ok = e.oculto(e.chip(12, 76, 210, "Queda uno, con su historial", VERDE_F, VERDE));
+        e.sube(ok);
+        return e;
+    }
+
+    private static GuiaEscena cambiarDatosDeVarios() {
+        GuiaEscena e = new GuiaEscena("se seleccionan varios bienes, se escribe el dato una vez y cambia en todos");
+        Fila[] f = new Fila[3];
+        String[] n = {"PATRULLA 1", "PATRULLA 2", "PATRULLA 3"};
+        Pieza[] c = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(34, 6 + i * 29, 196, "SP/" + (1 + i), n[i], null);
+            c[i] = e.casilla(12, 11 + i * 29);
+        }
+        Campo p = e.campo(246, 2, 152, "Póliza", "—");
+        Pieza g = e.boton(246, 50, 120, "Cambiar datos", "mdi2p-pencil-box-multiple-outline", true);
+        Pieza[] ok = new Pieza[3];
+        for (int i = 0; i < 3; i++) ok[i] = e.oculto(e.chip(182, 9 + i * 29, 44, "P-778", VERDE_F, VERDE));
+        e.cascada(200, () -> e.marca(c[0]), () -> e.marca(c[1]), () -> e.marca(c[2]));
+        e.escribe(p, "P-778").clic(g).late(g).cascada(150, () -> e.aparece(ok[0]), () -> e.aparece(ok[1]), () -> e.aparece(ok[2]));
+        Pieza a = e.oculto(e.chip(34, 98, 150, "3 bienes · Deshacer", VERDE_F, VERDE));
+        e.sube(a);
+        return e;
+    }
+
+    private static GuiaEscena pregunta() {
+        GuiaEscena e = new GuiaEscena("antes de guardar un costo que no coincide con su factura, SIBIM pregunta y se elige");
+        Campo c = e.campo(12, 8, 130, "Costo", "—");
+        Pieza g = e.boton(12, 62, 96, "Guardar", null, true);
+        Pieza v = e.oculto(e.caja(160, 10, 238, 112, "white", GUINDA, 10)), t = e.oculto(e.texto(174, 18, 210, "¿Le falta el IVA?", 12, true, GUINDA)),
+            s = e.oculto(e.texto(174, 38, 214, "Los demás de su factura: $2,320.00", 10.5, false, TINTA));
+        Pieza b1 = e.oculto(e.boton(174, 64, 104, "Poner $2,320", null, true)), b2 = e.oculto(e.boton(284, 64, 104, "Dejar $2,000", null, false));
+        e.escribe(c, "$2,000.00").clic(g).late(g).junto(() -> e.sube(v), () -> e.sube(t), () -> e.sube(s), () -> e.sube(b1), () -> e.sube(b2));
+        e.espera(250).clic(b1).late(b1);
+        Pieza ok = e.oculto(e.chip(174, 96, 130, "Guardado: $2,320.00", VERDE_F, VERDE));
+        e.aparece(ok);
+        return e;
+    }
+
+    private static GuiaEscena vidaUtil() {
+        GuiaEscena e = new GuiaEscena("el valor baja cada año de la vida útil hasta el valor residual del 15 por ciento");
+        e.texto(14, 4, 240, "COMPUTADORA · vida útil 3 años", 11.5, true, TINTA);
+        double[] h = {84, 60, 36, 13};
+        String[] n = {"Compra", "Año 1", "Año 2", "Año 3"}, v = {"$10,000", "$7,167", "$4,333", "$1,500"};
+        Pieza[] b = new Pieza[4], t = new Pieza[4];
+        for (int i = 0; i < 4; i++) {
+            b[i] = e.oculto(e.caja(30 + i * 84, 112 - h[i], 46, h[i], i == 3 ? DORADO : GUINDA, null, 5));
+            t[i] = e.oculto(e.texto(80 + i * 84, 112 - Math.max(h[i], 14), 52, v[i], 9.5, true, i == 3 ? DORADO : TINTA));
+            e.centrado(53 + i * 84, 113, 70, n[i], 10, false, GRIS);
+        }
+        e.cascada(380, () -> e.junto(() -> e.sube(b[0]), () -> e.aparece(t[0])), () -> e.junto(() -> e.sube(b[1]), () -> e.aparece(t[1])),
+            () -> e.junto(() -> e.sube(b[2]), () -> e.aparece(t[2])), () -> e.junto(() -> e.sube(b[3]), () -> e.aparece(t[3])));
+        Pieza r = e.oculto(e.chip(258, 30, 140, "15 % de valor residual", DORADO_F, DORADO));
+        e.sube(r);
+        return e;
+    }
+
+    private static GuiaEscena lote() {
+        GuiaEscena e = new GuiaEscena("el costo de un lote se reparte entre sus piezas");
+        e.hoja(14, 20, 84, 90, "FACTURA", false);
+        Pieza t = e.centrado(56, 58, 70, "$4,000", 14, true, GUINDA);
+        Pieza[] s = new Pieza[4], p = new Pieza[4];
+        for (int i = 0; i < 4; i++) {
+            s[i] = e.bien(136 + i * 66, 34, SILLA, "#64748B");
+            p[i] = e.oculto(e.chip(124 + i * 66, 80, 58, "$1,000", VERDE_F, VERDE));
+        }
+        e.late(t).cascada(180, () -> e.sube(p[0]), () -> e.sube(p[1]), () -> e.sube(p[2]), () -> e.sube(p[3]));
+        return e;
+    }
+
+    private static GuiaEscena elegirDeLista(String que, String etiqueta, String elegido, String b, String c) {
+        GuiaEscena e = new GuiaEscena(que);
+        Campo f = e.campo(106, 4, 200, etiqueta, "Elige…");
+        String[] n = {b, elegido, c};
+        Pieza[] r = new Pieza[3], t = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            r[i] = e.oculto(e.caja(106, 50 + i * 25, 200, 24, "white", LINEA, 6));
+            t[i] = e.oculto(e.texto(118, 52 + i * 25, 180, n[i], 11, true, TINTA));
+        }
+        e.clic(f).junto(() -> e.aparece(r[0]), () -> e.aparece(t[0]), () -> e.aparece(r[1]), () -> e.aparece(t[1]), () -> e.aparece(r[2]), () -> e.aparece(t[2]));
+        e.clic(r[1]).cambia(t[1], elegido, GUINDA).pone(f, elegido).espera(350);
+        e.junto(() -> e.desaparece(r[0]), () -> e.opacidad(t[0], 0, 220), () -> e.desaparece(r[1]), () -> e.opacidad(t[1].conLetra(), 0, 220), () -> e.desaparece(r[2]), () -> e.opacidad(t[2], 0, 220));
+        return e;
+    }
+
+    private static GuiaEscena numeros() {
+        GuiaEscena e = new GuiaEscena("cada bien nuevo toma un número que nunca se usó, aunque el de antes se haya dado de baja");
+        Fila a = e.fila(0, "TES/50", "SILLA", null), b = e.fila(1, "TES/51", "ESCRITORIO", null), c = e.oculto(e.fila(2, "TES/52", "BIEN NUEVO", null));
+        Pieza x = e.oculto(e.chip(W - 132, 43, 112, "Dado de baja", "#FEE2E2", "#B91C1C")), ok = e.oculto(e.chip(W - 132, 73, 112, "Número nuevo", VERDE_F, VERDE));
+        e.aparece(x).opacidad(b, 0.45, 260).espera(250).sube(c).ilumina(c).aparece(ok).apaga(a);
+        return e;
+    }
+
+    private static GuiaEscena garantia() {
+        GuiaEscena e = new GuiaEscena("SIBIM avisa solo cuando una garantía está por vencer");
+        Fila f = e.fila(0, "TES/12", "COMPUTADORA", null);
+        Pieza g1 = e.chip(W - 142, 13, 120, "Garantía: 45 días", VERDE_F, VERDE), g2 = e.oculto(e.chip(W - 142, 13, 120, "Vence en 7 días", AMBAR_F, AMBAR));
+        Pieza cal = e.icono(40, 62, "mdi2c-calendar-clock", 46, GUINDA);
+        Pieza bell = e.icono(190, 66, "mdi2b-bell-outline", 40, GUINDA), n = e.oculto(e.chip(218, 62, 24, "1", GUINDA, "white"));
+        Pieza t = e.oculto(e.texto(258, 76, 130, "Te avisa en Alertas", 11.5, true, TINTA));
+        e.late(cal).junto(() -> e.desaparece(g1), () -> e.aparece(g2)).ilumina(f).late(bell).aparece(n).aparece(t);
+        return e;
+    }
+
+    // ── Fotos, etiquetas y QR ─────────────────────────────────────────────────
+
+    private static GuiaEscena fotosDeCarpeta() {
+        GuiaEscena e = new GuiaEscena("se marca la foto del bien, Enter la guarda y pasa al siguiente con la foto que sigue");
+        Fila a = e.fila(12, 10, 150, "TES/12", "SILLA", null), b = e.fila(12, 42, 150, "TES/13", "LAPTOP", null), c = e.fila(12, 74, 150, "TES/14", "CARRO", null);
+        Pieza f1 = e.foto(184, 10, 66, 52, SILLA, "#B56576"), f2 = e.foto(258, 10, 66, 52, COMPU, "#6D7F95"), f3 = e.foto(332, 10, 66, 52, CARRO, "#8A7A5C");
+        Pieza m1 = e.marco(f1), m2 = e.marco(f2);
+        Pieza k = e.tecla(258, 82, 66, "Enter ↵");
+        Pieza o1 = e.oculto(e.icono(140, 13, "mdi2c-check-circle", 16, VERDE)), o2 = e.oculto(e.icono(140, 45, "mdi2c-check-circle", 16, VERDE));
+        Pieza bar = e.barra(12, 114, 150, 0);
+        e.ilumina(a).clic(f1).aparece(m1).pulsa(k).junto(() -> e.aparece(o1), () -> e.desaparece(m1), () -> e.apaga(a), () -> e.llena(bar, 0.33, 300));
+        e.junto(() -> e.ilumina(b), () -> e.aparece(m2)).espera(200).pulsa(k).junto(() -> e.aparece(o2), () -> e.desaparece(m2), () -> e.apaga(b), () -> e.llena(bar, 0.66, 300)).ilumina(c);
+        return e;
+    }
+
+    private static GuiaEscena fotoYSerie() {
+        GuiaEscena e = new GuiaEscena("la foto se abre en grande junto a la serie del bien, para comparar lo que se lee en ella");
+        Pieza chica = e.foto(16, 44, 60, 46, "mdi2b-barcode", "#6D7F95"), grande = e.oculto(e.foto(120, 10, 150, 114, "mdi2b-barcode", "#6D7F95"));
+        Pieza s = e.oculto(e.chip(134, 98, 122, "SN-4471-B", "white", TINTA));
+        Pieza t = e.oculto(e.texto(288, 30, 116, "Serie del bien", 10, true, GRIS)), v = e.oculto(e.texto(288, 46, 116, "SN-4471-B", 13, true, TINTA)), ok = e.oculto(e.chip(288, 76, 92, "Es la misma", VERDE_F, VERDE));
+        e.clic(chica).aparece(grande).aparece(s).junto(() -> e.aparece(t), () -> e.aparece(v)).espera(200).junto(() -> e.late(s), () -> e.late(v)).sube(ok);
+        return e;
+    }
+
+    private static GuiaEscena fotoPrincipal() {
+        GuiaEscena e = new GuiaEscena("la foto nueva queda primero: es la principal");
+        Pieza v = e.foto(30, 34, 90, 66, SILLA, "#94A3B8"), n = e.oculto(e.foto(30, 34, 90, 66, SILLA, "#B56576"));
+        Pieza p = e.oculto(e.chip(36, 106, 78, "Principal", GUINDA, "white"));
+        Pieza b = e.boton(270, 52, 120, "Agregar foto", "mdi2c-camera-plus-outline", true);
+        e.clic(b).late(b).lleva(v, 136, 34, 500).sube(n).aparece(p).late(p);
+        return e;
+    }
+
+    private static GuiaEscena listaParaFotos() {
+        GuiaEscena e = new GuiaEscena("la lista sale por área con el número que trae pegado cada bien; se toma la foto y se palomea");
+        e.hoja(24, 8, 150, 118, "SIN FOTO · TESORERÍA", false);
+        Pieza[] c = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            e.texto(56, 44 + i * 26, 110, new String[]{"1520 · SILLA", "1521 · LAPTOP", "1522 · MESA"}[i], 10.5, true, TINTA);
+            c[i] = e.casilla(34, 46 + i * 26);
+        }
+        Pieza cam = e.icono(238, 34, "mdi2c-camera-outline", 60, GUINDA), fl = e.oculto(e.caja(330, 40, 60, 48, "#B56576", "#B9C4D3", 6));
+        e.late(cam).aparece(fl).marca(c[0]).espera(150).late(cam).marca(c[1]).espera(150).late(cam).marca(c[2]);
+        return e;
+    }
+
+    private static GuiaEscena fotosRepetidas() {
+        GuiaEscena e = new GuiaEscena("la misma foto en dos bienes: se ve de cuál es y se quita del otro");
+        Pieza f1 = e.foto(40, 18, 90, 66, SILLA, "#B56576"), f2 = e.foto(W - 130, 18, 90, 66, SILLA, "#B56576");
+        e.texto(50, 90, 90, "TES/12 · SILLA", 10.5, true, TINTA);
+        e.texto(W - 122, 90, 100, "TES/19 · MESA", 10.5, true, TINTA);
+        Pieza ig = e.texto(192, 38, 30, "=", 22, true, GUINDA), b = e.boton(146, 98, 120, "No es de este", "mdi2i-image-remove", true);
+        e.late(ig).clic(b).late(b).junto(() -> e.opacidad(f2, 0.12, 400), () -> e.desaparece(ig)).late(f1);
+        return e;
+    }
+
+    private static GuiaEscena etiquetas() {
+        GuiaEscena e = new GuiaEscena("se imprimen las etiquetas del área, se pegan y SIBIM lleva la cuenta");
+        Pieza im = e.icono(24, 30, "mdi2p-printer", 58, GUINDA);
+        Pieza et = e.oculto(e.caja(96, 46, 62, 32, "white", "#64748B", 4)), q = e.oculto(e.icono(99, 50, "mdi2q-qrcode", 20, TINTA)), n = e.oculto(e.texto(124, 53, 40, "TES/12", 9, true, TINTA));
+        Pieza s = e.bien(282, 34, SILLA, GUINDA);
+        Pieza cuenta = e.texto(176, 88, 160, "11 de 40 pegadas", 11, true, TINTA), bar = e.barra(176, 112, 190, 0.27);
+        e.late(im).junto(() -> e.sube(et), () -> e.sube(q), () -> e.sube(n)).espera(150);
+        e.junto(() -> e.lleva(et, 268, 62, 800), () -> e.lleva(q, 271, 66, 800), () -> e.lleva(n, 296, 69, 800)).late(s);
+        e.junto(() -> e.cambia(cuenta, "12 de 40 pegadas", VERDE), () -> e.llena(bar, 0.3, 400));
+        return e;
+    }
+
+    private static GuiaEscena qr() {
+        GuiaEscena e = new GuiaEscena("el teléfono lee el QR de la etiqueta y abre la ficha del bien");
+        e.caja(36, 32, 110, 70, "white", "#64748B", 6);
+        Pieza q = e.icono(44, 40, "mdi2q-qrcode", 50, TINTA);
+        e.texto(104, 56, 40, "TES/12", 10, true, TINTA);
+        e.caja(262, 4, 74, 126, "#1F2937", null, 12);
+        e.caja(267, 12, 64, 110, "white", null, 6);
+        Pieza mira = e.icono(277, 42, "mdi2q-qrcode-scan", 40, GUINDA);
+        Pieza foto = e.oculto(e.foto(274, 20, 50, 38, SILLA, "#B56576")), t1 = e.oculto(e.texto(272, 62, 58, "SILLA", 10, true, TINTA)), t2 = e.oculto(e.texto(272, 78, 58, "Tesorería", 9, false, GRIS)), ok = e.oculto(e.chip(272, 98, 54, "ACTIVO", VERDE_F, VERDE));
+        Pieza l = e.oculto(e.raya(150, 66, 258, 66, GUINDA));
+        e.late(q).aparece(l).late(mira).junto(() -> e.desaparece(l), () -> e.desaparece(mira));
+        e.cascada(140, () -> e.aparece(foto), () -> e.aparece(t1), () -> e.aparece(t2), () -> e.aparece(ok));
+        return e;
+    }
+
+    // ── Conteo ────────────────────────────────────────────────────────────────
+
+    private static GuiaEscena conteo() {
+        GuiaEscena e = new GuiaEscena("se marca cada bien que está enfrente y la barra dice cuántos faltan");
+        Fila[] f = new Fila[3];
+        Pieza[] c = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(36, 8 + i * 30, W - 48, "TES/" + (12 + i), new String[]{"SILLA", "LAPTOP", "ESCRITORIO"}[i], null);
+            c[i] = e.casilla(12, 13 + i * 30);
+        }
+        Pieza n = e.texto(36, 98, 120, "0 de 3", 11, true, TINTA), b = e.barra(96, 104, 200, 0);
+        e.clic(c[0]).junto(() -> e.marca(c[0]), () -> e.ilumina(f[0]), () -> e.llena(b, 0.33, 300), () -> e.cambia(n, "1 de 3"));
+        e.clic(c[1]).junto(() -> e.marca(c[1]), () -> e.ilumina(f[1]), () -> e.llena(b, 0.66, 300), () -> e.cambia(n, "2 de 3"));
+        e.clic(c[2]).junto(() -> e.marca(c[2]), () -> e.ilumina(f[2]), () -> e.llena(b, 1, 300), () -> e.cambia(n, "3 de 3", VERDE));
+        return e;
+    }
+
+    private static GuiaEscena noCoincide() {
+        GuiaEscena e = new GuiaEscena("«Incidencia» anota si está en mal estado, en otra área o si falta");
+        Fila a = e.fila(0, "TES/12", "SILLA", null), b = e.fila(1, "TES/13", "LAPTOP", null);
+        Pieza ok = e.oculto(e.chip(W - 128, 13, 104, "Visto", VERDE_F, VERDE)), in = e.boton(W - 128, 40, 104, "Incidencia", "mdi2a-alert-circle-outline", false);
+        String[] n = {"Mal estado", "En otra área", "Faltante"};
+        Pieza[] o = new Pieza[3];
+        for (int i = 0; i < 3; i++) o[i] = e.oculto(e.chip(12 + i * 104, 78, 96, n[i], "#EEF2F7", TINTA));
+        Pieza m = e.marco(o[1]);
+        Pieza q = e.oculto(e.chip(W - 128, 43, 104, "En otra área", AMBAR_F, AMBAR));
+        Pieza t = e.oculto(e.texto(12, 104, 260, "Nota: la tiene Catastro", 11, false, GRIS));
+        e.ilumina(a).aparece(ok).apaga(a).clic(in).junto(() -> e.ilumina(b), () -> e.aparece(o[0]), () -> e.aparece(o[1]), () -> e.aparece(o[2]));
+        e.clic(o[1]).aparece(m).junto(() -> e.desaparece(in), () -> e.aparece(q)).sube(t);
+        return e;
+    }
+
+    private static GuiaEscena finalizarConteo() {
+        GuiaEscena e = new GuiaEscena("al finalizar se guarda lo encontrado y las incidencias; lo que nadie marcó queda sin revisar");
+        e.texto(16, 12, 180, "Tesorería", 13, true, TINTA);
+        Pieza b = e.barra(16, 40, 200, 0.86);
+        Pieza n = e.texto(16, 54, 200, "33 de 38", 11, true, TINTA);
+        Pieza g = e.boton(16, 86, 130, "Finalizar conteo", "mdi2c-check-circle-outline", true);
+        Pieza p = e.oculto(e.caja(252, 12, 144, 110, "white", LINEA, 10));
+        Pieza x1 = e.oculto(e.chip(264, 24, 120, "36 encontrados", VERDE_F, VERDE)), x2 = e.oculto(e.chip(264, 56, 120, "1 con incidencia", AMBAR_F, AMBAR)), x3 = e.oculto(e.chip(264, 88, 120, "1 sin revisar", "#EEF2F7", TINTA));
+        e.junto(() -> e.llena(b, 0.97, 700), () -> e.cambia(n, "37 de 38")).clic(g).late(g).sube(p).cascada(180, () -> e.aparece(x1), () -> e.aparece(x2), () -> e.aparece(x3));
+        return e;
+    }
+
+    // ── Áreas ─────────────────────────────────────────────────────────────────
+
+    private static GuiaEscena organigrama() {
+        GuiaEscena e = new GuiaEscena("cada secretaría con sus direcciones, sus bienes y su avance");
+        Pieza r1 = e.oculto(e.raya(206, 32, 90, 66, "#94A3B8")), r2 = e.oculto(e.raya(206, 32, 206, 66, "#94A3B8")), r3 = e.oculto(e.raya(206, 32, 322, 66, "#94A3B8"));
+        e.chip(130, 12, 152, "Presidencia", GUINDA, "white");
+        String[] n = {"Tesorería", "Obras Públicas", "Catastro"}, v = {"96 bienes", "214 bienes", "41 bienes"};
+        Pieza[] c = new Pieza[3], t = new Pieza[3], s = new Pieza[3], b = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double x = 36 + i * 116;
+            c[i] = e.oculto(e.caja(x, 66, 108, 64, "white", LINEA, 9));
+            t[i] = e.oculto(e.texto(x + 10, 68, 94, n[i], 11, true, TINTA));
+            s[i] = e.oculto(e.texto(x + 10, 84, 94, v[i], 10, false, GRIS));
+            b[i] = e.oculto(e.chip(x + 8, 104, 92, new String[]{"Terminó", "Va en el paso 2", "Terminó"}[i], i == 1 ? AMBAR_F : VERDE_F, i == 1 ? AMBAR : VERDE));
+        }
+        e.junto(() -> e.aparece(r1), () -> e.aparece(r2), () -> e.aparece(r3));
+        for (int i = 0; i < 3; i++) { int k = i; e.junto(() -> e.sube(c[k]), () -> e.aparece(t[k]), () -> e.aparece(s[k]), () -> e.aparece(b[k])); }
+        return e;
+    }
+
+    private static GuiaEscena avance() {
+        GuiaEscena e = new GuiaEscena("los tres pasos del área: entrar a SIBIM, revisar sus bienes y confirmar sus etiquetas");
+        String[] n = {"Entrar a SIBIM", "Revisar bienes", "Etiquetas"};
+        Pieza[] c = new Pieza[3], ok = new Pieza[3];
+        Pieza bar = e.barra(80, 48, 252, 0);
+        for (int i = 0; i < 3; i++) {
+            double x = 62 + i * 126;
+            e.caja(x, 34, 36, 36, "white", "#94A3B8", 18);
+            e.centrado(x + 18, 41, 30, String.valueOf(i + 1), 14, true, GRIS);
+            c[i] = e.oculto(e.caja(x, 34, 36, 36, VERDE, null, 18));
+            ok[i] = e.oculto(e.icono(x + 6, 40, "mdi2c-check", 20, "#FFFFFF"));
+            e.centrado(x + 18, 76, 100, n[i], 12, true, TINTA);
+        }
+        e.junto(() -> e.aparece(c[0]), () -> e.aparece(ok[0])).llena(bar, 0.5, 600).junto(() -> e.aparece(c[1]), () -> e.aparece(ok[1])).llena(bar, 1, 600).junto(() -> e.aparece(c[2]), () -> e.aparece(ok[2]));
+        Pieza f = e.oculto(e.chip(136, 106, 140, "Los tres, hechos", VERDE_F, VERDE));
+        e.sube(f);
+        return e;
+    }
+
+    private static GuiaEscena revisarMisBienes() {
+        GuiaEscena e = new GuiaEscena("con las flechas y Enter se revisan los bienes del área uno tras otro");
+        Fila[] f = new Fila[3];
+        Pieza[] ok = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(12, 8 + i * 30, 270, "OP/" + (11 + i), new String[]{"REVOLVEDORA", "ESCRITORIO", "PALA"}[i], null);
+            ok[i] = e.oculto(e.chip(206, 11 + i * 30, 70, "Revisado", VERDE_F, VERDE));
+        }
+        Pieza k = e.tecla(306, 26, 70, "Enter ↵"), d = e.tecla(324, 62, 34, "↓");
+        for (int i = 0; i < 3; i++) {
+            int j = i;
+            e.ilumina(f[j]).pulsa(k).aparece(ok[j]);
+            if (j < 2) e.pulsa(d).apaga(f[j]);
+        }
+        return e;
+    }
+
+    private static GuiaEscena noEsDelArea() {
+        GuiaEscena e = new GuiaEscena("el área avisa que el bien no es suyo y Patrimonio lo pasa a donde está, o dice que sí es suyo");
+        Fila f = e.fila(0, "OP/18", "IMPRESORA", null);
+        Pieza av = e.chip(W - 152, 13, 132, "«No es de mi área»", AMBAR_F, AMBAR);
+        Pieza b1 = e.boton(12, 50, 146, "Pasar a Catastro", "mdi2s-swap-horizontal-bold", true), b2 = e.boton(168, 50, 92, "Es suyo", null, false);
+        Pieza ok = e.oculto(e.chip(12, 92, 180, "Ya está en Catastro: CAT/42", VERDE_F, VERDE));
+        e.late(av).mueve(b2).espera(150).clic(b1).late(b1).junto(() -> e.cambia(f.codigo, "CAT/42", VERDE), () -> e.desaparece(av)).sube(ok);
+        return e;
+    }
+
+    private static GuiaEscena cuentas() {
+        GuiaEscena e = new GuiaEscena("se ven las cuentas que se van a crear, una por área, y salen en hojas para entregar");
+        String[] n = {"Tesorería", "Obras Públicas", "Catastro"};
+        Pieza[] u = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            e.fila(12, 8 + i * 30, 252, "", "", null);
+            e.texto(24, 11 + i * 30, 100, n[i], 11, true, TINTA);
+            u[i] = e.oculto(e.chip(150, 11 + i * 30, 108, "cuenta lista", VERDE_F, VERDE));
+        }
+        Pieza b = e.boton(12, 101, 144, "Crear las cuentas", "mdi2a-account-multiple-plus-outline", true);
+        Pieza h3 = e.oculto(e.hoja(314, 10, 72, 92, "CATASTRO")), h2 = e.oculto(e.hoja(302, 18, 72, 92, "OBRAS P.")), h1 = e.oculto(e.hoja(290, 26, 72, 92, "TESORERÍA"));
+        e.clic(b).late(b).cascada(180, () -> e.aparece(u[0]), () -> e.aparece(u[1]), () -> e.aparece(u[2]));
+        e.cascada(160, () -> e.sube(h3), () -> e.sube(h2), () -> e.sube(h1));
+        return e;
+    }
+
+    private static GuiaEscena cuentaCompartida() {
+        GuiaEscena e = new GuiaEscena("al entrar se confirma quién usa la cuenta; así cada cambio queda a su nombre");
+        e.caja(16, 8, 180, 118, "white", LINEA, 12);
+        e.icono(26, 16, "mdi2a-account-outline", 22, GUINDA);
+        e.texto(56, 18, 130, "Cuenta de Catastro", 11.5, true, TINTA);
+        Campo c = e.campo(30, 46, 152, "¿Quién usa la cuenta?", "Tu nombre");
+        Pieza b = e.boton(30, 94, 84, "Entrar", null, true);
+        Fila f = e.oculto(e.fila(216, 30, 182, "Hoy", "Ubicación", null));
+        Pieza p = e.oculto(e.chip(216, 66, 130, "por " + EVA, VERDE_F, VERDE));
+        e.escribe(c, EVA).clic(b).late(b).sube(f).aparece(p);
+        return e;
+    }
+
+    private static GuiaEscena separarArea() {
+        GuiaEscena e = new GuiaEscena("los bienes elegidos se van a un área nueva, con sus números nuevos");
+        e.area(14, 10, 170, "Reglamentos");
+        Pieza nueva = e.oculto(e.area(W - 184, 10, 170, "Mercado (nueva)"));
+        Pieza b1 = e.bien(26, 42, SILLA, "#64748B"), b2 = e.bien(70, 42, COMPU, "#64748B"), b3 = e.bien(114, 42, ESCRITORIO, GUINDA), b4 = e.bien(26, 82, "mdi2f-fridge-outline", GUINDA);
+        e.aparece(nueva).junto(() -> e.late(b3), () -> e.late(b4));
+        e.junto(() -> e.lleva(b3, W - 170, 42, 800), () -> e.lleva(b4, W - 126, 42, 800));
+        Pieza ok = e.oculto(e.chip(W - 170, 90, 116, "MER/1 y MER/2", VERDE_F, VERDE));
+        e.sube(ok).junto(() -> e.late(b1), () -> e.late(b2));
+        return e;
+    }
+
+    private static GuiaEscena actualizarDatos() {
+        GuiaEscena e = new GuiaEscena("el área pone la ubicación, el estado y la foto de su bien, y guarda");
+        Pieza v = e.foto(14, 24, 92, 80, "mdi2i-image-off-outline", "#94A3B8"), f = e.oculto(e.foto(14, 24, 92, 80, SILLA, "#B56576"));
+        Campo u = e.campo(124, 4, 180, "Ubicación", "¿Dónde está?");
+        Pieza b1 = e.chip(124, 58, 72, "BUENO", "#EEF2F7", TINTA), b2 = e.chip(202, 58, 72, "REGULAR", "#EEF2F7", TINTA), m = e.marco(b1);
+        Pieza g = e.boton(124, 94, 96, "Guardar", "mdi2c-content-save-outline", true);
+        e.escribe(u, "Oficina 2, ventana").clic(b1).aparece(m).clic(v).junto(() -> e.aparece(f), () -> e.opacidad(v, 0, 260)).clic(g).late(g);
+        Pieza a = e.oculto(e.chip(236, 98, 110, "Datos al día", VERDE_F, VERDE));
+        e.sube(a);
+        return e;
+    }
+
+    private static GuiaEscena municipio() {
+        GuiaEscena e = new GuiaEscena("los nombres que se capturan una vez salen en las firmas de todos los formatos");
+        Campo a = e.campo(12, 6, 170, "Titular del área", "—"), b = e.campo(12, 56, 170, "Cargo", "—");
+        e.hoja(246, 6, 132, 122, "RESGUARDO");
+        e.caja(252, 74, 120, 48, "white", null, 2);
+        e.raya(262, 92, 362, 92, "#64748B");
+        Pieza n = e.oculto(e.texto(270, 92, 100, EVA, 10, true, TINTA)), c = e.oculto(e.texto(270, 106, 100, "Directora de área", 9, false, GRIS));
+        e.escribe(a, EVA).escribe(b, "Directora de área").espera(150).sube(n).sube(c);
+        return e;
+    }
+
+    private static GuiaEscena vehiculos() {
+        GuiaEscena e = new GuiaEscena("los datos de cada vehículo pasan a su anexo y a su resguardo");
+        Pieza v = e.icono(24, 18, CARRO, 64, GUINDA);
+        Campo a = e.campo(112, 4, 110, "Placas", "—"), b = e.campo(112, 48, 110, "Póliza", "—"), c = e.campo(112, 90, 110, "Tarjeta", "—");
+        Pieza h = e.oculto(e.hoja(268, 10, 104, 114, "VEHÍCULO"));
+        Pieza s1 = e.oculto(e.chip(274, 44, 92, "Placas: sí", VERDE_F, VERDE)), s2 = e.oculto(e.chip(274, 68, 92, "Póliza: sí", VERDE_F, VERDE)), s3 = e.oculto(e.chip(274, 92, 92, "Tarjeta: sí", VERDE_F, VERDE));
+        e.late(v).escribe(a, "HX-000-A").escribe(b, "P-778").escribe(c, "T-1520").sube(h).cascada(160, () -> e.aparece(s1), () -> e.aparece(s2), () -> e.aparece(s3));
+        return e;
+    }
+
+    // ── El sistema ────────────────────────────────────────────────────────────
+
+    private static GuiaEscena bienvenida() {
+        GuiaEscena e = new GuiaEscena("cada paso marca su botón en la pantalla y deja probarlo");
+        e.caja(14, 8, 240, 118, "white", LINEA, 10);
+        e.caja(14, 8, 56, 118, "#EEF2F7", LINEA, 10);
+        for (int i = 0; i < 4; i++) e.caja(22, 22 + i * 24, 40, 8, "#C3CEDB", null, 4);
+        e.caja(80, 18, 90, 10, "#C3CEDB", null, 5);
+        Pieza b = e.boton(180, 14, 64, "Nuevo", null, true), m = e.marco(b);
+        for (int i = 0; i < 3; i++) e.caja(80, 50 + i * 24, 162, 16, "#F1F5F9", LINEA, 5);
+        Pieza p = e.oculto(e.caja(270, 22, 126, 76, "white", GUINDA, 10)), t = e.oculto(e.texto(282, 28, 106, "Paso 1 de 4", 10.5, true, GUINDA)),
+            l1 = e.oculto(e.caja(282, 52, 96, 6, "#C3CEDB", null, 3)), l2 = e.oculto(e.caja(282, 64, 76, 6, "#C3CEDB", null, 3)), pr = e.oculto(e.chip(282, 76, 102, "Probarlo ahora", ROSA, GUINDA));
+        e.aparece(m).junto(() -> e.sube(p), () -> e.sube(t), () -> e.sube(l1), () -> e.sube(l2)).sube(pr).clic(pr).late(pr);
+        return e;
+    }
+
+    private static GuiaEscena porHacer() {
+        GuiaEscena e = new GuiaEscena("«Por hacer» dice qué falta; un clic lo abre y el número baja hasta quedar listo");
+        String[] n = {"Empieza aquí", "Sin factura", "Sin foto"}, v = {"12", "48", "739"};
+        Pieza[] c = new Pieza[3], x = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            c[i] = e.caja(14 + i * 132, 20, 122, 88, "white", i == 0 ? GUINDA : LINEA, 12);
+            e.texto(26 + i * 132, 26, 104, n[i], 11.5, true, i == 0 ? GUINDA : TINTA);
+            x[i] = e.texto(26 + i * 132, 48, 80, v[i], 24, true, TINTA);
+            e.texto(26 + i * 132, 82, 80, "bienes", 10.5, false, GRIS);
+        }
+        Pieza ok = e.oculto(e.icono(96, 54, "mdi2c-check-circle", 26, VERDE));
+        e.clic(c[0]).cambia(x[0], "8").espera(220).cambia(x[0], "3").espera(220).cambia(x[0], "0", VERDE).aparece(ok).late(ok);
+        return e;
+    }
+
+    private static GuiaEscena menuMas() {
+        GuiaEscena e = new GuiaEscena("«Más» de Bienes abre, por secciones, lo que trabaja con muchos bienes a la vez");
+        Pieza b = e.boton(16, 10, 76, "··· Más ▾", null, false);
+        Pieza m = e.oculto(e.caja(16, 40, 200, 88, "white", LINEA, 9));
+        String[] n = {"Completar datos", "Completar por factura", "Lo seguro, de una vez"};
+        Pieza[] t = new Pieza[3], l = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            l[i] = e.oculto(e.caja(22, 46 + i * 27, 188, 24, ROSA, null, 6));
+            t[i] = e.oculto(e.texto(32, 48 + i * 27, 170, n[i], 11, true, TINTA));
+        }
+        Fila[] f = new Fila[3];
+        Pieza[] ok = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(236, 16 + i * 34, 162, "TES/" + (12 + i), "", null);
+            ok[i] = e.oculto(e.chip(304, 19 + i * 34, 88, "completo", VERDE_F, VERDE));
+        }
+        e.clic(b).sube(m).junto(() -> e.aparece(t[0]), () -> e.aparece(t[1]), () -> e.aparece(t[2]));
+        e.mueve(t[0]).aparece(l[0]).desaparece(l[0]).mueve(t[1]).aparece(l[1]).clic(t[1]);
+        e.cascada(160, () -> e.aparece(ok[0]), () -> e.aparece(ok[1]), () -> e.aparece(ok[2]));
+        return e;
+    }
+
+    private static GuiaEscena sinInternet() {
+        GuiaEscena e = new GuiaEscena("sin internet se sigue capturando; al volver, todo se sube solo");
+        Pieza red = e.icono(30, 40, "mdi2w-web", 44, VERDE), no = e.oculto(e.icono(30, 40, "mdi2w-wifi-off", 44, "#B45309"));
+        Pieza fr = e.oculto(e.chip(12, 10, 92, "Sin conexión", AMBAR_F, AMBAR));
+        e.icono(176, 34, "mdi2l-laptop", 60, TINTA);
+        Pieza a = e.oculto(e.chip(166, 100, 92, "1 guardado aquí", "#EEF2F7", TINTA));
+        Pieza nube = e.icono(316, 40, "mdi2c-cloud-upload-outline", 46, GUINDA), ok = e.oculto(e.chip(302, 100, 78, "Subido", VERDE_F, VERDE));
+        Pieza d = e.oculto(e.bien(189, 46, SILLA, GUINDA));
+        e.junto(() -> e.desaparece(red), () -> e.aparece(no), () -> e.aparece(fr)).espera(250).aparece(d).sube(a).espera(400);
+        e.junto(() -> e.aparece(red), () -> e.desaparece(no), () -> e.desaparece(fr)).junto(() -> e.lleva(d, 324, 46, 800), () -> e.desaparece(a)).opacidad(d, 0, 160).late(nube).aparece(ok);
+        return e;
+    }
+
+    private static GuiaEscena atajos() {
+        GuiaEscena e = new GuiaEscena("los atajos del teclado: Ctrl + K busca, Ctrl + N crea, F2 abre las guías");
+        Pieza c1 = e.tecla(20, 14, 48, "Ctrl"), k = e.tecla(74, 14, 34, "K"), c2 = e.tecla(20, 54, 48, "Ctrl"), n = e.tecla(74, 54, 34, "N"), f2 = e.tecla(74, 94, 34, "F2");
+        Pieza r1 = e.oculto(e.chip(126, 18, 180, "Busca en todo SIBIM", ROSA, GUINDA)), r2 = e.oculto(e.chip(126, 58, 180, "Un registro nuevo", ROSA, GUINDA)), r3 = e.oculto(e.chip(126, 98, 180, "Estas guías", ROSA, GUINDA));
+        e.junto(() -> e.pulsa(c1), () -> e.pulsa(k)).aparece(r1).espera(250).junto(() -> e.pulsa(c2), () -> e.pulsa(n)).aparece(r2).espera(250).pulsa(f2).aparece(r3);
+        return e;
+    }
+
+    private static GuiaEscena deshacer() {
+        GuiaEscena e = new GuiaEscena("después de cada cambio, «Deshacer» o Ctrl + Z lo regresa como estaba");
+        Fila f = e.fila(12, 48, W - 24, "TES/12", "SILLA", ANA);
+        Pieza a = e.aviso("Cambió de persona", true);
+        Pieza d = new Pieza(a.nodo, W - 82, 12, 66, 20);
+        Pieza k1 = e.tecla(12, 90, 48, "Ctrl"), k2 = e.tecla(66, 90, 34, "Z"), t = e.texto(110, 94, 160, "hace lo mismo", 11, false, GRIS);
+        e.cambia(f.persona, LUIS, GUINDA).aparece(a).espera(250).clic(d).desaparece(a).cambia(f.persona, ANA, VERDE).espera(200).junto(() -> e.pulsa(k1), () -> e.pulsa(k2)).late(t);
+        return e;
+    }
+
+    private static GuiaEscena textoGrande() {
+        GuiaEscena e = new GuiaEscena("«Texto: Grande» hace crecer la letra y las columnas para que nada se corte");
+        Pieza b = e.boton(16, 14, 116, "Texto: Normal", "mdi2f-format-size", false), b2 = e.oculto(e.boton(16, 14, 116, "Texto: Grande", "mdi2f-format-size", true));
+        Pieza a1 = e.texto(34, 58, 60, "Aa", 18, true, GUINDA);
+        Pieza a2 = e.oculto(e.texto(28, 50, 90, "Aa", 34, true, GUINDA));
+        Pieza f1 = e.caja(160, 34, 236, 30, "white", LINEA, 7), t1 = e.texto(172, 38, 216, "SILLA SECRETARIAL", 11, true, TINTA), t2 = e.oculto(e.texto(172, 36, 216, "SILLA SECRETARIAL", 15, true, TINTA));
+        Pieza u1 = e.texto(172, 78, 216, "Tesorería · Oficina 2", 11, false, GRIS), u2 = e.oculto(e.texto(172, 76, 216, "Tesorería · Oficina 2", 14, false, GRIS));
+        e.clic(b).junto(() -> e.aparece(b2), () -> e.desaparece(a1), () -> e.aparece(a2), () -> e.desaparece(t1), () -> e.aparece(t2), () -> e.desaparece(u1), () -> e.aparece(u2)).junto(() -> e.late(a2), () -> e.late(f1));
+        return e;
+    }
+
+    private static GuiaEscena masEspacio() {
+        GuiaEscena e = new GuiaEscena("el nombre que salía cortado ahora se lee completo");
+        e.texto(16, 8, 120, "Antes", 11, true, GRIS);
+        e.fila(16, 28, 150, "TES/12", "SILLA SEC…", null);
+        e.texto(16, 68, 120, "Ahora", 11, true, VERDE);
+        Pieza c = e.caja(16, 88, 150, 30, "white", GUINDA, 7), l = e.oculto(e.caja(16, 88, 372, 30, "white", GUINDA, 7));
+        Pieza co = e.texto(26, 91, 60, "TES/12", 11, true, GUINDA), t = e.texto(92, 91, 70, "SILLA SEC…", 11, false, TINTA);
+        Pieza t2 = e.oculto(e.texto(92, 91, 290, "SILLA SECRETARIAL CON RODAJAS, COLOR NEGRO", 11, true, TINTA));
+        e.espera(400).junto(() -> e.aparece(l), () -> e.opacidad(c, 0, 300)).junto(() -> e.desaparece(t), () -> e.aparece(t2)).late(co);
+        return e;
+    }
+
+    private static GuiaEscena historial() {
+        GuiaEscena e = new GuiaEscena("el historial dice qué cambió: de qué valor a cuál, quién y cuándo");
+        e.raya(26, 22, 26, 116, "#C3CEDB");
+        String[] q = {"Transferencia", "Cambio de persona", "Cambio de precio"}, d = {"TES/12 → OP/41", ANA + " → " + LUIS, "$2,000 → $2,320"};
+        String[] i = {"mdi2s-swap-horizontal", "mdi2a-account-switch-outline", "mdi2c-cash"};
+        for (int k = 0; k < 3; k++) {
+            double y = 8 + k * 41;
+            Pieza p = e.oculto(e.caja(16, y + 6, 22, 22, ROSA, GUINDA, 11)), ic = e.oculto(e.icono(19, y + 9, i[k], 12, GUINDA));
+            Pieza t = e.oculto(e.texto(50, y, 170, q[k], 11.5, true, TINTA)), v = e.oculto(e.texto(50, y + 16, 260, d[k], 11, false, GRIS));
+            e.junto(() -> e.aparece(p), () -> e.aparece(ic), () -> e.sube(t), () -> e.sube(v)).espera(220);
+        }
+        return e;
+    }
+
+    private static GuiaEscena avisos() {
+        GuiaEscena e = new GuiaEscena("la campana cuenta solo lo que tú atiendes");
+        Pieza b = e.icono(40, 36, "mdi2b-bell-outline", 54, GUINDA), n1 = e.chip(78, 30, 40, "99+", GUINDA, "white"), n2 = e.oculto(e.chip(78, 30, 30, "3", GUINDA, "white"));
+        Fila f1 = e.oculto(e.fila(152, 14, 246, "Tú", "3 bienes sin resguardo", null)), f2 = e.oculto(e.fila(152, 48, 246, "El área", "96 esperan su acuse", null));
+        e.late(b).junto(() -> e.desaparece(n1), () -> e.aparece(n2)).late(n2).sube(f1).ilumina(f1).sube(f2).opacidad(f2, 0.55, 260);
+        return e;
+    }
+
+    private static GuiaEscena ligero() {
+        GuiaEscena e = new GuiaEscena("en una computadora lenta se marca «Modo ligero» y las pantallas abren antes");
+        Pieza c = e.casilla(16, 18);
+        e.texto(40, 15, 200, "Modo ligero", 13, true, TINTA);
+        Pieza v = e.icono(48, 56, "mdi2s-speedometer", 54, GUINDA);
+        e.texto(176, 54, 120, "Antes", 11, true, GRIS);
+        e.texto(176, 90, 120, "Con modo ligero", 11, true, VERDE);
+        Pieza b1 = e.barra(176, 74, 200, 0), b2 = e.barra(176, 110, 200, 0);
+        e.junto(() -> e.llena(b1, 1, 1600)).clic(c).marca(c).late(v).llena(b2, 1, 450);
+        return e;
+    }
+}

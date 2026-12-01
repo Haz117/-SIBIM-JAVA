@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.38";
+    public static final String VERSION_NOVEDADES = "1.0.39";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -96,6 +96,7 @@ final class TutorialGuias {
             g.add(personasYSeries());
             g.add(etiquetas());
             g.add(resguardosEnLote());
+            g.add(cambiarDePersona());
             g.add(transferir());
             g.add(darDeBaja());
             g.add(prepararFormatos());
@@ -119,10 +120,29 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Aquí está solo lo nuevo: lo seguro de una vez, completar por factura, las fotos de una carpeta y la foto junto a su serie, los candidatos a baja, completar por grupos, el color que ya dice su nombre, lo que quedó más ordenado (Bienes › Más, Por hacer y las categorías), Movimientos y Depreciación, los QR hechos para el teléfono, «Corregir nombre» y «Pasar a otra persona», los datos de los vehículos y lo que se ve mejor",
+                "Primero, lo de esta versión: cambiar un bien de persona y el detalle más claro. Después, lo de la 1.0.38: lo seguro de una vez, completar por factura, las fotos de una carpeta y la foto junto a su serie, los candidatos a baja, completar por grupos, el color que ya dice su nombre, lo que quedó más ordenado (Bienes › Más, Por hacer y las categorías), Movimientos y Depreciación, los QR hechos para el teléfono, «Corregir nombre» y «Pasar a otra persona», los datos de los vehículos y lo que se ve mejor",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
+                "Nuevo: cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores (el valor residual, las facturas en PDF, la Auditoría, los vehículos…) está en las guías por tema (F2): «Corregir o registrar varios bienes seguidos», «Completar los datos de los bienes», «Encontrar y corregir bienes», «SIBIM más cómodo» y las demás"));
+            // 1-dic-2026: «que se haga el resguardo de una sola cosa, rápido», asked by the people of the áreas.
+            p.add(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "Cambiar de persona, una sola cosa", "productos", "#btnCambiarPersona",
+                "En Bienes selecciona la silla y pulsa «Persona» (o clic derecho › «Cambiar de persona»): escribe el nombre y Enter. Sale de un resguardo y entra al otro, con su mismo número; si la persona no tiene, se le hace uno. También está en la ficha del bien («Cambiar») y en el detalle de un resguardo",
+                "«Intercambiar con otro bien»: si se cambiaron las sillas, escribe el número de la otra y cada una pasa con la otra persona, en un paso",
+                "Antes de aceptar dice qué pasa con cada resguardo; después, se deshace desde el aviso. Paso por paso, en la guía «Cambiar un bien de persona» (F2)",
+                "Para firma eliges: solo la hoja «Cambio de resguardante» (una por cambio, se anexa a los resguardos), los resguardos completos, las dos o nada por ahora",
+                "Se movió toda la oficina: Resguardos › Más › «Reacomodo de un área…». Marcas los bienes, das clic en quien se los queda y guardas todo junto",
+                "Con varios seleccionados, «Cambiar de persona» ya funciona aunque estén en un resguardo firmado (antes no dejaba); y en esa barra «Etiquetas» ya se lee"));
+            // 1-dic-2026: the windows and the PDF no round had looked at.
+            p.add(paso("mdi2e-eye-settings-outline", GUINDA, GUINDA_D, "El detalle, más claro", "depreciacion", "#table",
+                "El historial de un bien dice «Actualización», «Cambio de precio» y qué cambió; una transferencia, de qué número a cuál. El detalle de un movimiento es el mismo en Movimientos y en Inicio",
+                "Depreciación cabe en una laptop con su valor actual a la vista: la barra lleva su porcentaje, y lo demás está en el menú de columnas (⋮). Inicio dice el valor con sus centavos",
+                "«Equipos por cuenta», «Último acceso» y «Errores de los equipos» dicen la hora de aquí (salían con seis horas de más), y en ámbar la computadora con una versión anterior",
+                "«Comparar» enseña los textos completos; al editar una categoría sale marcado su color y su ícono se elige solo, por su nombre",
+                "El menú de la izquierda siempre enseña la pantalla en la que estás, y el número de «Alertas» va en su renglón. La letra de estas guías ya no sale borrosa y el marco rodea bien cada botón",
+                "Los PDF: el de Auditoría con sus palabras y «de X a Y», el del Organigrama en orden y con un tercio menos de hojas, renglones que ya no se cortan entre hojas y el logo más grande"));
+            int deEstaVersion = p.size();
+            // 1.0.38 went to one PC only (1-dic-2026), and Windows doesn't install the same version again.
             p.add(probar(paso("mdi2c-check-decagram", VERDE, VERDE_D, "Lo seguro, de una vez", "productos", "#btnMasBienes",
                 "Inicio › Por hacer › «cambios que SIBIM hace sin dudas» (y Bienes › Más › «Lo seguro, de una vez…»): en una ventana, lo que ya tiene su factura, las facturas escritas igual («CFDI905» queda «CFDI 905»), el folio fiscal a su lugar, MUEBLE a lo que no es vehículo, el 15 % de valor residual y el color que dice su nombre",
                 "Cada uno dice a cuántos bienes y trae un ejemplo; «Ver cuáles» enseña la lista. Quita la marca a lo que no quieras y pulsa «Aplicar lo marcado»",
@@ -248,19 +268,13 @@ final class TutorialGuias {
                 "Las listas de los filtros dicen completo el nombre del área y de la persona, y las categorías llevan su ícono (antes decían «Truck», «Zap»…)",
                 "En los formularios, las listas y las fechas miden lo mismo que los demás campos",
                 "Bienes › «Más» cabe entero en una laptop, y los atajos (F1) van en una sola columna"));
-            // 1-dic-2026: the windows and the PDF no round had looked at.
-            p.add(paso("mdi2e-eye-settings-outline", GUINDA, GUINDA_D, "El detalle, más claro", "depreciacion", "#table",
-                "El historial de un bien dice «Actualización», «Cambio de precio» y qué cambió; una transferencia, de qué número a cuál. El detalle de un movimiento es el mismo en Movimientos y en Inicio",
-                "Depreciación cabe en una laptop con su valor actual a la vista: la barra lleva su porcentaje, y lo demás está en el menú de columnas (⋮). Inicio dice el valor con sus centavos",
-                "«Equipos por cuenta», «Último acceso» y «Errores de los equipos» dicen la hora de aquí (salían con seis horas de más), y en ámbar la computadora con una versión anterior",
-                "«Comparar» enseña los textos completos; al editar una categoría sale marcado su color y su ícono se elige solo, por su nombre",
-                "El menú de la izquierda siempre enseña la pantalla en la que estás, y el número de «Alertas» va en su renglón",
-                "Los PDF: el de Auditoría con sus palabras y «de X a Y», el del Organigrama en orden y con un tercio menos de hojas, renglones que ya no se cortan entre hojas y el logo más grande"));
-            // Only what is new in this version; what came before is in the guides by topic (F2).
-            enGrupo(p, 1, p.size(), NUEVO);
+            // Only what is new; what came before 1.0.38 is in the guides by topic (F2).
+            enGrupo(p, 1, deEstaVersion, NUEVO);
+            enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
                 "Aquí está solo lo nuevo; lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
+                "Nuevo: cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
             p.add(paso("mdi2c-camera-plus-outline", VERDE, VERDE_D, "La foto nueva, la principal", null, null,
                 "Al poner una foto a un bien, la nueva queda primero: es la que se ve en la lista y en su ficha; la que tenía sigue ahí hasta que la quites",
@@ -272,6 +286,7 @@ final class TutorialGuias {
                 "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
                 "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
                 "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
+                "El menú de la izquierda siempre enseña la pantalla en la que estás",
                 "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
                 "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre"));
             enGrupo(p, 1, p.size(), NUEVO);
@@ -607,6 +622,10 @@ final class TutorialGuias {
                 "Bienes › «Más» junta lo que trabaja con muchos bienes: Completar datos, por factura, por grupos del mismo nombre, Fotos de una carpeta y Lo seguro",
                 "Va por secciones: completar y corregir con la factura, lo escrito de varias formas y los repetidos",
                 "Todo enseña antes qué va a cambiar, y se deshace desde el aviso"));
+            p.add(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "Quién tiene cada cosa", "productos", "#btnCambiarPersona",
+                "«Persona» pasa un bien a otra persona de su área, o lo intercambia con el de otra, con su resguardo y la hoja para firmar",
+                "«Transferir» lo lleva a otra área, con número nuevo",
+                "Si se movió toda una oficina: Resguardos › Más › «Reacomodo de un área…»"));
             p.add(paso("mdi2s-stairs-up", VERDE, VERDE_D, "Organigrama y avance de las áreas", "organigrama", "#btnAvanceAreas",
                 "Cada secretaría y dirección con sus bienes, su valor y sus resguardos",
                 "«Avance de las áreas» dice cuáles ya entraron con su cuenta, revisaron sus bienes y pegaron sus etiquetas"));
@@ -774,6 +793,29 @@ final class TutorialGuias {
                 "En «Con bienes sueltos», los que sobran entran al resguardo que su persona ya tiene en esa área; sin la casilla, se le hace otro",
                 "Si una falla, las demás siguen, y al final te dice cuál"),
                 "Abrir Resguardos en lote", abrir("resguardos", "lote"))));
+    }
+
+    /** 1-dic-2026: «me dieron otra silla», asked by the people of the áreas; the fastest way, first. */
+    private static Guia cambiarDePersona() {
+        return new Guia("cambiar-persona", "Cambiar un bien de persona", "Una sola cosa, dos que se intercambiaron o toda la oficina", "mdi2a-account-switch-outline", List.of(
+            paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "1. Una cosa a otra persona", "productos", "#btnCambiarPersona",
+                "En Bienes busca el bien por su número, selecciónalo y pulsa «Persona» (también con clic derecho › «Cambiar de persona»)",
+                "Escribe el nombre: salen primero los de su área. Si no existe, «Persona nueva»",
+                "Abajo dice qué pasa: de qué resguardo sale y a cuál entra; si la persona no tiene uno ahí, se le hace. Enter y listo",
+                "El bien sigue en su área y con su número. Si se va a otra área, eso es «Transferir»"),
+            paso("mdi2s-swap-horizontal", GUINDA, GUINDA_D, "2. Si se las intercambiaron", "productos", "#btnCambiarPersona",
+                "Con un bien seleccionado: «Persona» › «Intercambiar con otro bien»",
+                "Escribe el número del otro (o el nombre de quien lo tiene): cada uno pasa con la otra persona, en un paso",
+                "Si algo no se puede (está prestado, alguien lo movió), no cambia ninguno de los dos"),
+            paso("mdi2f-file-document-edit-outline", DORADO, DORADO_D, "3. Lo que se firma", "productos", "#btnCambiarPersona",
+                "En «Para firma se imprime» eliges: solo la hoja del cambio, los resguardos completos, las dos o nada por ahora. Se queda como lo dejaste",
+                "La hoja «Cambio de resguardante» lleva el bien, quién entrega, quién recibe y sus firmas: se anexa a los dos resguardos",
+                "¿Te equivocaste? «Deshacer» en el aviso (o Ctrl + Z): todo regresa, también los resguardos"),
+            probar(paso("mdi2a-account-group-outline", VERDE, VERDE_D, "4. Se movió toda la oficina", "resguardos", "#btnMasResguardos",
+                "Resguardos › Más › «Reacomodo de un área…»: los bienes a la izquierda, las personas a la derecha",
+                "Marca los bienes (o código y Enter) y da clic en quien se los queda; sigue con los demás",
+                "Nada se guarda hasta «Guardar los cambios»; cada renglón tiene su «Deshacer» antes de guardar"),
+                "Abrir Reacomodo", abrir("resguardos", "reacomodo"))));
     }
 
     private static Guia transferir() {

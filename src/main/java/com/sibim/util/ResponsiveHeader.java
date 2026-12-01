@@ -37,6 +37,9 @@ public final class ResponsiveHeader {
     /** Extra width needed to leave compact mode — avoids flicker at the edge. */
     private static final double HYSTERESIS = 24;
 
+    /** The buttons that lose their name before the rest of their bar. */
+    public static final String CEDE_PRIMERO = "cede-primero";
+
     public static void installAll(Node root) {
         // Bottom bars have a plain spacer where headers have a title — it may
         // shrink to nothing before any button gives up its label.
@@ -104,6 +107,26 @@ public final class ResponsiveHeader {
 
         double full = requiredWidth(header, secondary, primary, false, false);
         double noSecondary = requiredWidth(header, secondary, primary, true, false);
+        // Some go first («cede-primero»), and the rest keep their names if that is enough: one more button
+        // in the bar of Bienes left the six of them as icons (1-dic-2026).
+        List<ButtonBase> primeros = secondary.stream().filter(b -> b.getStyleClass().contains(CEDE_PRIMERO)).toList();
+        if (!primeros.isEmpty()) {
+            double sinPrimeros = full;
+            for (ButtonBase b : primeros) sinPrimeros += b.isManaged() ? buttonWidth(b, true) - buttonWidth(b, false) : 0;
+            boolean algunoCompacto = primeros.stream().anyMatch(ResponsiveHeader::isCollapsed);
+            boolean losDemas = secondary.stream().anyMatch(b -> !primeros.contains(b) && isCollapsed(b));
+            boolean todos = available < sinPrimeros + (losDemas ? HYSTERESIS : 0);
+            boolean soloPrimeros = !todos && available < full + (algunoCompacto ? HYSTERESIS : 0);
+            if (soloPrimeros) {
+                secondary.forEach(b -> setCollapsed(b, primeros.contains(b)));
+                primary.forEach(b -> setCollapsed(b, false));
+                @SuppressWarnings("unchecked")
+                List<javafx.scene.control.Label> contadores =
+                    (List<javafx.scene.control.Label>) header.getProperties().getOrDefault(CONTADORES, List.of());
+                contadores.forEach(l -> l.setMinWidth(Region.USE_PREF_SIZE));
+                return;
+            }
+        }
         boolean wasCompact = secondary.stream().anyMatch(ResponsiveHeader::isCollapsed);
         boolean wasPrimaryCompact = primary.stream().anyMatch(ResponsiveHeader::isCollapsed);
 

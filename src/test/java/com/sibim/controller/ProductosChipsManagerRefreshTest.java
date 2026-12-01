@@ -133,8 +133,7 @@ class ProductosChipsManagerRefreshTest {
 
         assertTrue(btnClearFilters.isVisible());
         assertTrue(btnGuardarPreset.isVisible());
-        assertEquals("de 10 total", lblTotalAll.getText());
-        assertTrue(lblTotalAll.isVisible());
+        assertFalse(lblTotalAll.isVisible(), "el mismo número que los resultados no se repite");
         assertEquals("No se encontraron bienes (búsqueda «laptop»)", emptyStateMsg.getText());
         assertTrue(btnEmptyLimpiar.isVisible());
         assertFalse(emptyStateHint.isVisible());
@@ -239,7 +238,7 @@ class ProductosChipsManagerRefreshTest {
         manager.refresh("", null, null, null, null, null, null);
 
         assertTrue(btnClearFilters.isVisible());
-        assertTrue(lblTotalAll.isVisible());
+        assertFalse(lblTotalAll.isVisible());
     }
 
     /** Simulates a click on the chip's close (X) button built by buildChip(). */

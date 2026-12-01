@@ -42,6 +42,10 @@
     -fx-border-color: #E4EAF4;
     -fx-border-radius: 16;
     -fx-border-width: 1;
+}
+.tutorial-card-sombra {
+    -fx-background-color: white;
+    -fx-background-radius: 16;
     -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.24), 32, 0.04, 0, 10);
 }
 
@@ -83,6 +87,27 @@
     -fx-background-color: sibim-indigo;
     -fx-background-radius: 0 3 3 0;
 }
+
+/* The animation of a step: a board of its own over the points */
+.tutorial-escena {
+    -fx-background-color: #F6F8FB;
+    -fx-background-radius: 10;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 10;
+}
+.tutorial-escena-ver {
+    -fx-background-color: rgba(255,255,255,0.92);
+    -fx-background-radius: 99;
+    -fx-border-color: sibim-slate-300;
+    -fx-border-radius: 99;
+    -fx-padding: 0;
+    -fx-min-width: 19; -fx-min-height: 19;
+    -fx-pref-width: 19; -fx-pref-height: 19;
+    -fx-max-width: 19; -fx-max-height: 19;
+    -fx-cursor: hand;
+}
+.tutorial-escena-ver:hover { -fx-background-color: sibim-indigo-50; -fx-border-color: sibim-indigo; }
+.tutorial-escena-ver:focused { -fx-border-color: sibim-indigo; -fx-border-width: 2; }
 
 /* Step title */
 .tutorial-title {
