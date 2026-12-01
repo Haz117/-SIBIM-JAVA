@@ -130,6 +130,7 @@ public class AuditoriaController {
         DialogUtil.setupColumnReset(table, btnResetColumns, STICKY);
         AuditoriaColumnSetup.configure(table, colCuando, colSobre, colArea, colAccion, colQuien, colCambio, STICKY);
         com.sibim.util.ColumnasLegibles.fijas(colCuando, colAccion);
+        com.sibim.util.ColumnasLegibles.crecen(colSobre, colArea, colCambio);
         setupComboFilter(entidadFilter, TODAS_ENTIDADES, "entidad", auditRepo::findDistinctEntidades,
             EtiquetasAuditoria::entidadPlural);
         setupComboFilter(usuarioFilter, TODOS_USUARIOS, "usuario", auditRepo::findDistinctUsuarios, u -> u);
@@ -407,7 +408,8 @@ public class AuditoriaController {
     private Button chip(String texto, int cuantos, String valor) {
         Button b = new Button(texto + "  ·  " + String.format("%,d", cuantos));
         boolean activo = java.util.Objects.equals(valor, accion);
-        b.getStyleClass().add(activo ? "btn-preset-active" : "btn-preset");
+        b.getStyleClass().add("btn-preset");
+        if (activo) b.getStyleClass().add("btn-preset-active");   // on its own it came out square and taller than the rest
         b.setAccessibleText(texto + ": " + cuantos + (activo ? ", elegido" : ""));
         b.setOnAction(e -> elegirAccion(activo && valor != null ? null : valor));
         return b;

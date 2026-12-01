@@ -552,6 +552,7 @@ public final class TransferenciaArrastreDialog {
         StackPane fondoIcono = new StackPane(icono);
         fondoIcono.getStyleClass().add("trf-tarjeta-icono-fondo");
         fondoIcono.setMinSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        fondoIcono.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);   // the card stretched it
         VBox textos = new VBox(2, nombre, cuenta);
         HBox.setHgrow(textos, Priority.ALWAYS);
         HBox t = new HBox(10, fondoIcono, textos);
@@ -952,7 +953,7 @@ public final class TransferenciaArrastreDialog {
             caja = new HBox(10, casilla, textos);
             caja.setAlignment(Pos.CENTER_LEFT);
             caja.getStyleClass().add("cnt-fila");
-            caja.maxWidthProperty().bind(lv.widthProperty().subtract(30));
+            caja.maxWidthProperty().bind(lv.widthProperty().subtract(18));
             caja.setMinWidth(0);
             casilla.setFocusTraversable(false);
             casilla.setOnAction(e -> { if (getItem() != null) alternar(getItem(), false); });

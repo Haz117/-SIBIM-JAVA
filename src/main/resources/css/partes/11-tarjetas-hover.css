@@ -6,6 +6,10 @@
     -fx-background-color: white;
     -fx-background-radius: 18;
     -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.07), 18, 0, 0, 5);
+    /* The same width all four: each one was as wide as its words (365 px «ACTIVOS», 438 px
+       «BIENES RESGUARDADOS»), and what is left of the row is shared alike (30-nov-2026). */
+    -fx-pref-width: 210;
+    -fx-alignment: TOP_LEFT;
 }
 
 /* Circular icon badge — the color lives here now, not on the whole card */
@@ -76,11 +80,15 @@
 
 /* Descendant selectors (0,0,2,0) — dark text now that the card is white */
 .rich-stat-card .rich-stat-label { -fx-font-size: 11px; -fx-text-fill: sibim-slate-600; -fx-font-weight: bold; }
-.rich-stat-card .rich-stat-value { -fx-font-size: 30px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
-.rich-stat-card .rich-stat-value.rich-stat-value-sm { -fx-font-size: 18px; }
+.rich-stat-card .rich-stat-value { -fx-font-size: 30px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; -fx-min-height: 40; }
+/* An amount is written smaller but takes the line of the big figures: the cards of a row line up. */
+.rich-stat-card .rich-stat-value.rich-stat-value-sm { -fx-font-size: 18px; -fx-wrap-text: true; }
+/* A name instead of a figure («Secretaría de Seguridad Pública y Tránsito»): two lines in the room
+   of a figure, instead of a card wider than the others. */
+.rich-stat-card .rich-stat-value.rich-stat-value-nombre { -fx-font-size: 15px; -fx-wrap-text: true; }
 /* Extra-small variant — a rich-stat-value repurposed as a short description
    line (e.g. "Acerca de esta función" cards) instead of a big number. */
-.rich-stat-card .rich-stat-value.rich-stat-value-xs { -fx-font-size: 13px; }
+.rich-stat-card .rich-stat-value.rich-stat-value-xs { -fx-font-size: 13px; -fx-min-height: 0; }
 .rich-stat-card .rich-stat-hint  { -fx-font-size: 11px; -fx-text-fill: sibim-slate-600; }
 /* Single-class fallbacks for sizing only */
 .rich-stat-label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-wrap-text: true; }  /* two lines beat "VALOR TOTAL DE COM…" */
@@ -93,6 +101,7 @@
    CONFIGURACIÓN — system info section
    ═══════════════════════════════════════════════════════════════════ */
 .sys-info-col      { -fx-border-color: transparent sibim-slate-200 transparent transparent; -fx-border-width: 0 1 0 0; -fx-padding: 0 20 0 0; }
+.sys-info-col-mid  { -fx-padding: 0 20; }   /* its title was against the line between the columns */
 .sys-info-col-last { -fx-border-color: transparent; -fx-padding: 0 0 0 20; }
 .sys-info-value   { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
 .sys-info-ok      { -fx-text-fill: #15803D; }

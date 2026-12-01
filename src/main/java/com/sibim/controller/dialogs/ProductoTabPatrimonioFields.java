@@ -339,7 +339,7 @@ class ProductoTabPatrimonioFields {
         g.add(DialogUtil.fieldLabelWithHelp("Próxima revisión",
             "Fecha programada para la próxima revisión o mantenimiento preventivo del bien."),
             0, rp); g.add(fProximaRevision, 1, rp++);
-        g.add(DialogUtil.fieldLabel("Notas de mantenimiento"), 0, rp); g.add(fNotasMant, 1, rp++);
+        g.add(DialogUtil.fieldLabel("Notas"), 0, rp); g.add(fNotasMant, 1, rp++);
 
         g = gridVeh;
         rp = seccion(g, "Vehículos", 0, false);

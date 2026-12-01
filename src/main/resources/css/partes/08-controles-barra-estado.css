@@ -157,7 +157,8 @@
     -fx-effect: none;
 }
 
-.notif-center-menu .custom-menu-item { -fx-padding: 2 4; }
+/* As the rest of the menus: at 2 4 the icon was against the border and the rows one over the other. */
+.notif-center-menu .custom-menu-item { -fx-padding: 7 16; }
 .notif-item-text { -fx-font-size: 13px; -fx-text-fill: sibim-slate-900; }
 .notif-item-icon-danger  { -fx-icon-color: sibim-red; -fx-icon-size: 16; }
 .notif-item-icon-warning { -fx-icon-color: sibim-amber; -fx-icon-size: 16; }

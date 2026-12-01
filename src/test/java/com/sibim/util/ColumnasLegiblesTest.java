@@ -67,11 +67,24 @@ class ColumnasLegiblesTest {
      *  column (a pill, a date) keeps all it asked for; the text ones give up what is missing. */
     @Test
     void unaColumnaFija_noSeEncoge() {
-        var tipo = new ColumnasLegibles.Columna(null, 140, 140, Double.MAX_VALUE, 50, true);
+        var tipo = new ColumnasLegibles.Columna(null, 140, 140, Double.MAX_VALUE, 50, true, false);
         var motivo = col(300, 70);
         double[] m = minimos(List.of(tipo, motivo), 300);
         assertEquals(140, m[0], 0.01, "la etiqueta «Transferencia» entera");
         assertEquals(160, m[1], 0.01, "el motivo cede lo que falta");
+    }
+
+    /** 30-nov-2026: on a 1920 px screen Movimientos had 270 px for «Transferencia» and the names cut. */
+    @Test
+    void enUnaPantallaAncha_loQueSobraEsParaLasDeTexto() {
+        var nombre = new ColumnasLegibles.Columna(null, 170, 254, 600, 60, false, true);
+        var tipo = new ColumnasLegibles.Columna(null, 124, 126, Double.MAX_VALUE, 60, true, false);
+        double[] w = ColumnasLegibles.anchos(List.of(nombre, tipo), new double[]{170, 124}, 700);
+        assertEquals(574, w[0], 0.5, "todo lo que sobra al nombre");
+        assertEquals(126, w[1], 0.5, "la etiqueta se queda con lo que pidió");
+        w = ColumnasLegibles.anchos(List.of(nombre, tipo), new double[]{170, 124}, 900);
+        assertEquals(600, w[0], 0.5, "hasta su máximo");
+        assertEquals(900, suma(w), 0.5, "y lo demás a las otras: la tabla sigue llena");
     }
 
     @Test

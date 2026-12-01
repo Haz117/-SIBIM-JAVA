@@ -176,9 +176,10 @@
                     <tooltip><Tooltip text="Total de bienes activos registrados en el inventario, dados de baja excluidos." wrapText="true" maxWidth="240"/></tooltip>
                 </Label>
             </HBox>
-            <VBox spacing="5">
+            <VBox spacing="5" VBox.vgrow="ALWAYS">
                 <Label text="TOTAL DE BIENES" styleClass="rich-stat-label"/>
                 <Label fx:id="lblTotalBienes" text="—" styleClass="rich-stat-value"/>
+                <Region VBox.vgrow="ALWAYS"/>
                 <Label text="Ver inventario →" styleClass="rich-stat-hint"/>
             </VBox>
         </VBox>
@@ -198,9 +199,10 @@
                     <tooltip><Tooltip text="Suma del valor de adquisición de todos los bienes activos del inventario." wrapText="true" maxWidth="240"/></tooltip>
                 </Label>
             </HBox>
-            <VBox spacing="5">
+            <VBox spacing="5" VBox.vgrow="ALWAYS">
                 <Label text="VALOR PATRIMONIAL" styleClass="rich-stat-label"/>
                 <Label fx:id="lblValorTotal" text="—" styleClass="rich-stat-value, rich-stat-value-sm"/>
+                <Region VBox.vgrow="ALWAYS"/>
                 <Label text="Ver reportes →" styleClass="rich-stat-hint"/>
             </VBox>
         </VBox>
@@ -220,9 +222,10 @@
                     <tooltip><Tooltip text="Entradas, salidas, ajustes y transferencias registrados hoy." wrapText="true" maxWidth="240"/></tooltip>
                 </Label>
             </HBox>
-            <VBox spacing="5">
+            <VBox spacing="5" VBox.vgrow="ALWAYS">
                 <Label text="MOVIMIENTOS HOY" styleClass="rich-stat-label"/>
                 <Label fx:id="lblMovimientosHoy" text="—" styleClass="rich-stat-value"/>
+                <Region VBox.vgrow="ALWAYS"/>
                 <Label fx:id="hintMovimientosHoy" text="Ver historial →" styleClass="rich-stat-hint"/>
             </VBox>
         </VBox>
@@ -242,9 +245,10 @@
                     <tooltip><Tooltip text="Categorías con al menos un bien activo asignado." wrapText="true" maxWidth="240"/></tooltip>
                 </Label>
             </HBox>
-            <VBox spacing="5">
+            <VBox spacing="5" VBox.vgrow="ALWAYS">
                 <Label text="CATEGORÍAS ACTIVAS" styleClass="rich-stat-label"/>
                 <Label fx:id="lblCategorias" text="—" styleClass="rich-stat-value"/>
+                <Region VBox.vgrow="ALWAYS"/>
                 <Label fx:id="hintCategorias" text="Ver categorías →" styleClass="rich-stat-hint"/>
             </VBox>
         </VBox>

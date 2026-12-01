@@ -245,7 +245,7 @@ public class CategoriasController {
                 setOnMouseClicked(null);
                 setCursor(null);
                 if (empty || item == null) { setText(null); return; }
-                setText(String.valueOf(item));
+                setText(FormatUtils.miles(item));
                 if (item > 0) {
                     getStyleClass().addAll("cat-count-active", "org-area-count-clickable");
                     setCursor(javafx.scene.Cursor.HAND);
@@ -261,6 +261,8 @@ public class CategoriasController {
                 }
             }
         });
+        com.sibim.util.ColumnasLegibles.fijas(colColor, colIcono, colProductos);
+        com.sibim.util.ColumnasLegibles.crecen(colNombre, colDescripcion);
         DialogUtil.setupColumnReset(table, btnResetColumns, STICKY);
         DialogUtil.persistTableSort(table, STICKY, "sort");
         DialogUtil.persistColumnWidths(table, STICKY, "colW");
@@ -631,8 +633,8 @@ public class CategoriasController {
         // Slate (#64748B) reads as grey, not blue: muted colors count as greys.
         if (s < 0.3) return b > 0.92 ? "Blanco" : b > 0.6 ? "Gris claro" : b > 0.35 ? "Gris" : "Gris oscuro";
         String base = h < 15 || h >= 345 ? "Rojo" : h < 40 ? "Naranja" : h < 65 ? "Amarillo"
-            : h < 160 ? "Verde" : h < 195 ? "Turquesa" : h < 250 ? "Azul" : h < 290 ? "Morado" : "Rosa";
-        if (b < 0.55) return base + " oscuro";
+            : h < 170 ? "Verde" : h < 195 ? "Turquesa" : h < 250 ? "Azul" : h < 290 ? "Morado" : "Rosa";
+        if (b < 0.55) return base.equals("Naranja") ? "Café" : base + " oscuro";
         if (s < 0.5 && b > 0.8) return base + " claro";
         return base;
     }

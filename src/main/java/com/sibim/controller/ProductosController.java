@@ -338,6 +338,7 @@ public class ProductosController {
         tableManager.setup();
         agregarCambiarDatosAlMenu();
         ProductosColumnSetup.configureResguardante(colResguardante);
+        com.sibim.util.ColumnasLegibles.crecen(colNombre, colArea, colResguardante);
         // Captured now, before the saved column preferences are applied, so it restores the FXML defaults.
         DialogUtil.setupColumnReset(table, btnResetColumns, null);
         // expose empty-state refs set up inside TableManager

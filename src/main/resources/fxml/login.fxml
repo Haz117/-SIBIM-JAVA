@@ -61,14 +61,13 @@
                 </Label>
             </VBox>
 
-            <Region prefHeight="32"/>
-            <Separator styleClass="brand-divider"/>
-            <Region prefHeight="20"/>
-
             <!-- Quick-access accounts — only shown in demo mode (see
                  LoginController#initialize); a real deployment against
                  production Postgres has no seeded test accounts to fill. -->
             <VBox fx:id="testAccountsBox" spacing="0">
+                <Region prefHeight="32"/>
+                <Separator styleClass="brand-divider"/>
+                <Region prefHeight="20"/>
                 <Label text="CUENTAS DE PRUEBA" styleClass="brand-hint"/>
                 <Region prefHeight="10"/>
                 <HBox spacing="8" alignment="CENTER_LEFT">

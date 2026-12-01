@@ -38,8 +38,10 @@ public final class FiltroArea {
                     setText(empty || area == null ? null : area);
                     setGraphic(empty || area == null ? null : icono(area));
                 }
+                @Override protected double computePrefWidth(double alto) {
+                    return com.sibim.util.DialogUtil.anchoDeOpcion(combo, super.computePrefWidth(alto));
+                }
             };
-            celda.prefWidthProperty().bind(combo.widthProperty().subtract(24));
             celda.setTextOverrun(OverrunStyle.ELLIPSIS);
             celda.setGraphicTextGap(8);
             return celda;

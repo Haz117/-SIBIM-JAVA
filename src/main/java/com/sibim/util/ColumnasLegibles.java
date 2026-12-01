@@ -71,9 +71,9 @@ public final class ColumnasLegibles {
 
     /** A visible column: what the screen asked for (minimum and width), its maximum and
      *  what its title needs. */
-    record Columna(TableColumnBase<?, ?> col, double original, double pref, double max, double titulo, boolean fija) {
+    record Columna(TableColumnBase<?, ?> col, double original, double pref, double max, double titulo, boolean fija, boolean crece) {
         Columna(TableColumnBase<?, ?> col, double original, double pref, double max, double titulo) {
-            this(col, original, pref, max, titulo, false);
+            this(col, original, pref, max, titulo, false, false);
         }
         double meta() { return Math.max(original, titulo); }
         /** What it can shrink to: its title; all it asked for when it holds a pill or a date. */
@@ -86,6 +86,15 @@ public final class ColumnasLegibles {
      *  «Transfere…» or «13 nov 14…» says nothing (19-nov-2026, with «Texto: Grande»). */
     public static void fijas(TableColumnBase<?, ?>... columnas) {
         for (TableColumnBase<?, ?> c : columnas) if (c != null) c.getProperties().put(FIJA, Boolean.TRUE);
+    }
+
+    private static final String CRECE = "columnasLegibles.crece";
+
+    /** The columns a wide window is for: free text that comes out cut. On a 1920 px screen what
+     *  was left over went to every column alike, and Movimientos had 270 px for «Transferencia»
+     *  next to names cut at 290 (30-nov-2026). */
+    public static void crecen(TableColumnBase<?, ?>... columnas) {
+        for (TableColumnBase<?, ?> c : columnas) if (c != null) c.getProperties().put(CRECE, Boolean.TRUE);
     }
 
     static void ajustar(TableView<?> tabla) {
@@ -109,7 +118,8 @@ public final class ColumnasLegibles {
                 boolean ordena = tabla.getSortOrder().contains(col);
                 titulo = Math.ceil(t.prefWidth(-1) + pad.getLeft() + pad.getRight() + (ordena ? FLECHA : 0) + 2);
             }
-            cols.add(new Columna(col, original, pref, col.getMaxWidth(), titulo, Boolean.TRUE.equals(col.getProperties().get(FIJA))));
+            cols.add(new Columna(col, original, pref, col.getMaxWidth(), titulo,
+                Boolean.TRUE.equals(col.getProperties().get(FIJA)), Boolean.TRUE.equals(col.getProperties().get(CRECE))));
         }
         if (cols.isEmpty()) return;
         double metas = 0, titulos = 0;
@@ -134,7 +144,12 @@ public final class ColumnasLegibles {
             col.setMinWidth(m);
             // The width itself: the resize policy only shares it out again when the window
             // changes size, and a column kept its old width while the last one went out.
-            if (Math.abs(col.getWidth() - w) >= 1) col.setPrefWidth(w);
+            if (Math.abs(col.getWidth() - w) >= 1) {
+                // Already its preferred width but drawn wider by the policy: set again as it is, it
+                // changes nothing and the last column goes out of the table.
+                if (Math.abs(col.getPrefWidth() - w) < 0.5) col.setPrefWidth(w + 1);
+                col.setPrefWidth(w);
+            }
         }
     }
 
@@ -174,20 +189,31 @@ public final class ColumnasLegibles {
         }
         double parte = Math.min(1, quieren > 0 ? resto / quieren : 0);
         for (int i = 0; i < n; i++) { w[i] += quiere[i] * parte; resto -= quiere[i] * parte; }
-        // Still room: to the ones that can grow, by the width they asked for.
+        // Still room: to the ones the screen says should have it, and what they can't take to
+        // all the others, by the width they asked for.
+        resto = repartir(cols, w, resto, Columna::crece);
+        repartir(cols, w, resto, c -> true);
+        return w;
+    }
+
+    private static double repartir(List<Columna> cols, double[] w, double resto, java.util.function.Predicate<Columna> cuales) {
         for (int vuelta = 0; vuelta < 3 && resto > 0.5; vuelta++) {
             double peso = 0;
-            for (int i = 0; i < n; i++) if (w[i] < cols.get(i).max()) peso += Math.max(1, cols.get(i).pref());
+            for (int i = 0; i < w.length; i++) {
+                Columna c = cols.get(i);
+                if (cuales.test(c) && w[i] < c.max()) peso += Math.max(1, c.pref());
+            }
             if (peso == 0) break;
             double repartido = 0;
-            for (int i = 0; i < n; i++) {
-                if (w[i] >= cols.get(i).max()) continue;
-                double mas = Math.min(cols.get(i).max() - w[i], resto * Math.max(1, cols.get(i).pref()) / peso);
+            for (int i = 0; i < w.length; i++) {
+                Columna c = cols.get(i);
+                if (!cuales.test(c) || w[i] >= c.max()) continue;
+                double mas = Math.min(c.max() - w[i], resto * Math.max(1, c.pref()) / peso);
                 w[i] += mas;
                 repartido += mas;
             }
             resto -= repartido;
         }
-        return w;
+        return resto;
     }
 }

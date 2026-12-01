@@ -199,6 +199,7 @@ public class DepreciacionController {
         colVidaUtil.setCellValueFactory(c ->
             new SimpleStringProperty(anios(c.getValue().getVidaUtilAnios())));
         com.sibim.util.ColumnasLegibles.fijas(colRestante, colFechaAdq, colVidaUtil);
+        com.sibim.util.ColumnasLegibles.crecen(colNombre, colArea);
         colRestante.setCellValueFactory(c ->
             new SimpleStringProperty(vidaUtilRestante(c.getValue())));
         colRestante.setCellFactory(DialogUtil.badgeCellFactory(item -> {
@@ -550,7 +551,7 @@ public class DepreciacionController {
         if (lblStatPct != null) AnimationUtils.animateCount(lblStatPct, pctPromedio, 580, v -> v + "%");
         if (lblStatSinDatos != null) lblStatSinDatos.setText(sinDatos == 0
             ? "todos los bienes con datos completos"
-            : FormatUtils.plural(sinDatos, "bien", "bienes") + " sin datos de depreciación");
+            : FormatUtils.plural(sinDatos, "bien", "bienes") + " sin datos");
         if (lblStatTotalmente != null) AnimationUtils.animateCount(lblStatTotalmente, totalmenteDepreciados, 700);
         updateRangos(bienes);
 

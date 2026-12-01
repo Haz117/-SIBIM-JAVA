@@ -275,19 +275,32 @@
     -fx-effect: dropshadow(gaussian, rgba(245,158,11,0.45), 26, 0, 0, 8);
 }
 
-/* ── Toast action button ─────────────────────────────────────────────── */
+/* ── Toast action button («Deshacer», «Reintentar») ───────────────────
+   It was white on white since the toasts became light: «Deshacer» couldn't be
+   seen (30-nov-2026). White, with the border and the letter of its toast. */
 .toast-action-btn {
-    -fx-background-color: rgba(255,255,255,0.22);
-    -fx-text-fill: white;
-    -fx-border-color: rgba(255,255,255,0.38);
-    -fx-border-radius: 4;
-    -fx-background-radius: 4;
-    -fx-padding: 3 10 3 10;
+    -fx-background-color: white;
+    -fx-text-fill: sibim-indigo-darker;
+    -fx-border-color: sibim-indigo-300;
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+    -fx-padding: 4 12;
     -fx-font-size: 12px;
+    -fx-font-weight: bold;
     -fx-cursor: hand;
+    -fx-effect: none;
 }
-.toast-action-btn:hover { -fx-background-color: rgba(255,255,255,0.34); }
-.toast-action-btn:pressed { -fx-background-color: rgba(255,255,255,0.45); }
+.toast-action-btn:hover   { -fx-background-color: sibim-indigo-50; }
+.toast-action-btn:pressed { -fx-background-color: #F9DEE0; }
+.toast-success .toast-action-btn { -fx-text-fill: #14532D; -fx-border-color: #16A34A; }
+.toast-success .toast-action-btn:hover   { -fx-background-color: #DCFCE7; }
+.toast-success .toast-action-btn:pressed { -fx-background-color: #BBF7D0; }
+.toast-error .toast-action-btn   { -fx-text-fill: #7F1D1D; -fx-border-color: #EF4444; }
+.toast-error .toast-action-btn:hover   { -fx-background-color: #FEE2E2; }
+.toast-error .toast-action-btn:pressed { -fx-background-color: #FECACA; }
+.toast-warning .toast-action-btn { -fx-text-fill: #78350F; -fx-border-color: #F59E0B; }
+.toast-warning .toast-action-btn:hover   { -fx-background-color: #FEF3C7; }
+.toast-warning .toast-action-btn:pressed { -fx-background-color: #FDE68A; }
 
 /* ── Inactivity countdown dialog ─────────────────────────────────────── */
 .inactivity-countdown {

@@ -73,7 +73,7 @@
                 <DatePicker fx:id="hastaField" prefWidth="140" onAction="#onFiltroFecha" promptText="Hasta"
                             accessibleText="Hasta"/>
             </HBox>
-            <Button fx:id="btnSoloBien" onAction="#onQuitarSoloBien" styleClass="btn-preset-active"
+            <Button fx:id="btnSoloBien" onAction="#onQuitarSoloBien" styleClass="btn-preset, btn-preset-active"
                     visible="false" managed="false" contentDisplay="RIGHT" graphicTextGap="6">
                 <graphic><FontIcon iconLiteral="mdi2c-close" styleClass="btn-icon"/></graphic>
                 <tooltip><Tooltip text="Quitar: volver a ver todos los registros"/></tooltip>
@@ -111,8 +111,8 @@
     </TableView>
 
     <!-- PAGINATION BAR -->
-    <HBox fx:id="paginationBar" alignment="CENTER" spacing="8" styleClass="pagination-bar">
-        <padding><Insets top="10" right="22" bottom="10" left="34"/></padding>
+    <HBox fx:id="paginationBar" alignment="CENTER" spacing="8" styleClass="bottom-action-bar">
+        <VBox.margin><Insets top="12" right="22" bottom="20" left="34"/></VBox.margin>
         <Button fx:id="btnPrimera"  onAction="#onPrimera"  styleClass="btn-page" contentDisplay="GRAPHIC_ONLY" accessibleText="Primera página">
             <graphic><FontIcon iconLiteral="mdi2p-page-first" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Primera página  (Ctrl+Inicio)"/></tooltip>

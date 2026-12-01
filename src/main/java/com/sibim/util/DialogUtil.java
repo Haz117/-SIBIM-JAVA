@@ -770,12 +770,23 @@ public final class DialogUtil {
      * function used by the combo's StringConverter, so what's shown while
      * filtering matches what's shown once an item is picked.
      */
+    /** How wide a filter's list may get when its field is narrower. */
+    private static final double ANCHO_DE_LISTA = 350;
+
+    /** An option of a list that opens under {@code combo}: the field's width or, in a narrow one,
+     *  what it says. The áreas filter (200 px) read «Despacho de Preside...», «Comunicación
+     *  Social ...», «Oficialía del Registro ...» (30-nov-2026). */
+    public static double anchoDeOpcion(ComboBox<?> combo, double natural) {
+        return Math.max(combo.getWidth() - 24, Math.min(natural, ANCHO_DE_LISTA * EscalaTexto.factorActual()));
+    }
+
     public static <T> void makeFilterable(ComboBox<T> combo, java.util.List<T> allItems, Function<T, String> toText) {
         combo.setEditable(true);
         combo.setItems(FXCollections.observableArrayList(allItems));
         combo.setVisibleRowCount(9);
-        // The list is as wide as the field, never wider: one very long name used to
-        // stretch it across the whole screen. Long names end in "…".
+        // The list is as wide as the field, and in a narrow field as its longest option up to
+        // ANCHO_DE_LISTA: one very long name used to stretch it across the whole screen. What is
+        // longer still ends in "…".
         if (combo.getCellFactory() == null) {
             combo.setCellFactory(lv -> {
                 ListCell<T> celda = new ListCell<>() {
@@ -783,8 +794,10 @@ public final class DialogUtil {
                         super.updateItem(item, empty);
                         setText(empty || item == null ? null : toText.apply(item));
                     }
+                    @Override protected double computePrefWidth(double alto) {
+                        return anchoDeOpcion(combo, super.computePrefWidth(alto));
+                    }
                 };
-                celda.prefWidthProperty().bind(combo.widthProperty().subtract(24));
                 celda.setTextOverrun(OverrunStyle.ELLIPSIS);
                 return celda;
             });

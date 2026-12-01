@@ -139,6 +139,7 @@
 .text-scale-lg .dash-section-label         { -fx-font-size: 12px; }
 .text-scale-lg .rich-stat-label            { -fx-font-size: 12px; }
 .text-scale-lg .rich-stat-value            { -fx-font-size: 34px; }
+.text-scale-lg .rich-stat-card .rich-stat-value { -fx-min-height: 46; }
 .text-scale-lg .rich-stat-hint             { -fx-font-size: 13px; }
 .text-scale-lg .dlg-header-title           { -fx-font-size: 18px; }
 .text-scale-lg .dlg-header-subtitle        { -fx-font-size: 13.5px; }
@@ -153,6 +154,7 @@
 .text-scale-xl .dash-section-label         { -fx-font-size: 13.5px; }
 .text-scale-xl .rich-stat-label            { -fx-font-size: 13.5px; }
 .text-scale-xl .rich-stat-value            { -fx-font-size: 39px; }
+.text-scale-xl .rich-stat-card .rich-stat-value { -fx-min-height: 52; }
 .text-scale-xl .rich-stat-hint             { -fx-font-size: 14px; }
 .text-scale-xl .dlg-header-title           { -fx-font-size: 20px; }
 .text-scale-xl .dlg-header-subtitle        { -fx-font-size: 15px; }

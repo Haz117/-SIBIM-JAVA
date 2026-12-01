@@ -13,8 +13,11 @@
     -fx-max-width: 52; -fx-max-height: 52;
 }
 /* Default (indigo) and danger (red) badge backgrounds */
-.confirm-icon-badge-default { -fx-background-color: #FBEFF3; -fx-border-color: #6366F133; }
+/* 30-nov-2026: the lilac border was from before the guinda, and the icon came out black. */
+.confirm-icon-badge-default { -fx-background-color: #FBEFF3; -fx-border-color: sibim-indigo-200; }
 .confirm-icon-badge-danger  { -fx-background-color: #FEF2F2; -fx-border-color: #EF444433; }
+.confirm-icon-badge-default .confirm-icon-text { -fx-icon-color: sibim-indigo-dark; -fx-icon-size: 22; }
+.confirm-icon-badge-danger .confirm-icon-text  { -fx-icon-color: sibim-red; -fx-icon-size: 22; }
 .confirm-title {
     -fx-font-size: 15px;
     -fx-font-weight: bold;
@@ -34,9 +37,9 @@
 }
 .confirm-ok-btn:hover   { -fx-background-color: sibim-indigo-dark; }
 .confirm-ok-btn:pressed { -fx-background-color: sibim-indigo-darker; -fx-translate-y: 1; }
-.confirm-ok-btn-danger          { -fx-background-color: #EF4444; }
-.confirm-ok-btn-danger:hover    { -fx-background-color: sibim-red; }
-.confirm-ok-btn-danger:pressed  { -fx-background-color: #B91C1C; -fx-translate-y: 1; }
+.confirm-ok-btn-danger          { -fx-background-color: sibim-red; }
+.confirm-ok-btn-danger:hover    { -fx-background-color: sibim-red-dark; }
+.confirm-ok-btn-danger:pressed  { -fx-background-color: #991B1B; -fx-translate-y: 1; }
 .confirm-cancel-btn {
     -fx-background-color: white;
     -fx-text-fill: #374151;

@@ -31,9 +31,38 @@ class DashboardTablaRecienteSetup {
         this.log              = log;
     }
 
+    /** As tall as whole rows: at a fixed 190 px the last one showed only its upper half, whatever
+     *  «Filas» and «Texto» (30-nov-2026). As many as come closest to that height. */
+    static void renglonesEnteros(TableView<?> tabla, double alto) {
+        javafx.animation.PauseTransition espera = new javafx.animation.PauseTransition(javafx.util.Duration.millis(150));
+        espera.setOnFinished(e -> {
+            if (!(tabla.lookup(".column-header-background") instanceof javafx.scene.layout.Region cabecera)) return;
+            double renglon = 0;
+            for (javafx.scene.Node n : tabla.lookupAll(".table-row-cell"))
+                if (n instanceof TableRow<?> r && !r.isEmpty() && r.getHeight() > 0) { renglon = r.getHeight(); break; }
+            if (renglon <= 0) return;
+            double fijo = cabecera.getHeight() + tabla.getInsets().getTop() + tabla.getInsets().getBottom();
+            double entero = altoDeRenglones(alto, fijo, renglon, tabla.getItems().size());
+            if (Math.abs(tabla.getPrefHeight() - entero) >= 1) tabla.setPrefHeight(entero);
+        });
+        Runnable luego = () -> javafx.application.Platform.runLater(espera::playFromStart);
+        tabla.getItems().addListener((javafx.collections.ListChangeListener<Object>) c -> luego.run());
+        tabla.itemsProperty().addListener((o, antes, ahora) -> {
+            if (ahora != null) ahora.addListener((javafx.collections.ListChangeListener<Object>) c -> luego.run());
+            luego.run();
+        });
+        tabla.widthProperty().addListener((o, antes, ahora) -> luego.run());
+    }
+
+    static double altoDeRenglones(double alto, double fijo, double renglon, int cuantos) {
+        long caben = Math.max(3, Math.round((alto - fijo) / renglon));
+        return Math.ceil(fijo + renglon * Math.min(caben, Math.max(1, cuantos)));
+    }
+
     void setup() {
         if (tablaReciente == null) return;
         tablaReciente.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        renglonesEnteros(tablaReciente, tablaReciente.getPrefHeight());
 
         tablaReciente.setRowFactory(tv -> new TableRow<>() {
             @Override protected void updateItem(Movimiento m, boolean empty) {

@@ -253,8 +253,8 @@
     -fx-background-radius: 12 12 0 0;
     -fx-effect: null;
 }
-.org-table .column-header.col-num .label    { -fx-alignment: CENTER-RIGHT; }
-.org-table .column-header.col-center .label { -fx-alignment: CENTER; }
+.org-table .column-header.col-num .label    { -fx-alignment: CENTER-RIGHT; -fx-padding: 0; }
+.org-table .column-header.col-center .label { -fx-alignment: CENTER; -fx-padding: 0; }
 .org-table .table-cell.col-num {
     -fx-alignment: CENTER-RIGHT;
     -fx-font-weight: bold;
@@ -402,6 +402,14 @@
     -fx-padding: 4 0 0 2;
 }
 /* Step 1 before an origen is chosen: the áreas that have bienes, one click each. */
+.trf-areas {
+    -fx-background-color: white;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 10;
+    -fx-padding: 4 0;
+}
 .trf-areas .list-cell { -fx-padding: 6 10; -fx-background-color: white; -fx-cursor: hand; }
 .trf-areas .list-cell:filled:hover { -fx-background-color: #FDF4F5; }
 .trf-areas .list-cell:filled:selected { -fx-background-color: #F9DEE0; }
@@ -423,7 +431,8 @@
 .trf-deshecho .ikonli-font-icon { -fx-icon-color: sibim-slate-500; -fx-icon-size: 14; }
 
 /* ── Conteo físico: los bienes de lo elegido ─────────────────────── */
-.cnt-lista { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+/* Its rows are cards: the theme's square line around them all said nothing. */
+.cnt-lista { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-color: transparent; }
 .cnt-lista .list-cell { -fx-padding: 0 4 6 0; -fx-background-color: transparent; }
 .cnt-fila {
     -fx-background-color: white;

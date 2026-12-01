@@ -131,7 +131,6 @@
             <TableColumn fx:id="colValor" text="Valor" prefWidth="110"/>
             <TableColumn fx:id="colDefinitiva" text="Definitiva" prefWidth="170"/>
         </columns>
-        <placeholder><Label fx:id="lblVacio" text="No hay bienes dados de baja" styleClass="muted"/></placeholder>
     </TableView>
 
     <!-- ══ ACCIONES ═════════════════════════════════════════════════ -->

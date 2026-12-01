@@ -105,7 +105,7 @@
                     <tooltip><Tooltip text="El área con la mayor cantidad de bienes asignados, sin importar su valor." wrapText="true" maxWidth="250"/></tooltip>
                 </Label>
             </HBox>
-            <Label fx:id="lblStatTopArea" text="—" styleClass="rich-stat-value, rich-stat-value-sm"/>
+            <Label fx:id="lblStatTopArea" text="—" styleClass="rich-stat-value, rich-stat-value-nombre"/>
             <Label text="mayor concentración de inventario" styleClass="rich-stat-hint"/>
         </VBox>
 

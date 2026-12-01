@@ -210,16 +210,16 @@
     <TableView fx:id="table" prefHeight="360" styleClass="data-table" tableMenuButtonVisible="true">
         <columns>
             <TableColumn fx:id="colNombre"      text="Nombre"             prefWidth="200" minWidth="160" sortable="true"/>
-            <TableColumn fx:id="colCategoria"   text="Categoría"          prefWidth="140" minWidth="110" sortable="true"/>
+            <TableColumn fx:id="colCategoria"   text="Categoría"          prefWidth="120" minWidth="105" sortable="true"/>
             <TableColumn fx:id="colArea"        text="Área"               prefWidth="170" minWidth="130" sortable="true"/>
             <TableColumn fx:id="colFechaAdq"    text="Fecha adquisición"  prefWidth="130" minWidth="145" sortable="true"/>
             <TableColumn fx:id="colVidaUtil"    text="Vida útil"          prefWidth="90" minWidth="95"  sortable="true"/>
             <TableColumn fx:id="colRestante"    text="Vida útil restante" prefWidth="130" minWidth="150" sortable="true"/>
-            <TableColumn fx:id="colValorCompra" text="Valor compra"       prefWidth="140" minWidth="125" sortable="true"/>
-            <TableColumn fx:id="colValorActual" text="Valor actual"       prefWidth="140" minWidth="120" sortable="true"/>
-            <TableColumn fx:id="colDepBar"      text="Dep. visual"        prefWidth="130" minWidth="160" sortable="false"/>
+            <TableColumn fx:id="colValorCompra" text="Valor compra"       prefWidth="126" minWidth="125" sortable="true"/>
+            <TableColumn fx:id="colValorActual" text="Valor actual"       prefWidth="124" minWidth="120" sortable="true"/>
+            <TableColumn fx:id="colDepBar"      text="Dep. visual"        prefWidth="120" minWidth="110" sortable="false"/>
             <TableColumn fx:id="colPct"         text="Depreciado (%)"     prefWidth="120" minWidth="135" sortable="true"/>
-            <TableColumn fx:id="colFechaTotal"  text="Depreciado el"      prefWidth="120" minWidth="130" sortable="true"/>
+            <TableColumn fx:id="colFechaTotal"  text="Depreciado el"      prefWidth="120" minWidth="118" sortable="true"/>
         </columns>
         <placeholder>
             <VBox alignment="CENTER" spacing="8">

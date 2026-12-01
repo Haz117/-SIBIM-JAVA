@@ -8,6 +8,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -25,17 +26,24 @@ class MainShortcutHelpDialog {
             "Referencia rápida de todos los atajos disponibles en SIBIM",
             AppColors.INDIGO, AppColors.INDIGO_D);
 
+        // The same column of keys in the four sections: each one had the width of its longest
+        // key and the explanations started in four different places (30-nov-2026).
+        java.util.List<Label> teclas = new java.util.ArrayList<>();
+        java.util.List<ColumnConstraints> columnas = new java.util.ArrayList<>();
         java.util.function.BiFunction<String, String[][], GridPane> makeSection = (title, rows) -> {
             GridPane g = new GridPane();
-            g.setHgap(20); g.setVgap(5);
-            g.setPadding(new Insets(6, 16, 10, 16));
+            g.setHgap(20); g.setVgap(6);
+            g.setPadding(new Insets(10, 16, 12, 16));
+            ColumnConstraints cTecla = new ColumnConstraints();
+            columnas.add(cTecla);
+            g.getColumnConstraints().add(cTecla);
             Label tit = new Label(title);
-            tit.getStyleClass().add("nav-section-label");
-            tit.setPadding(new Insets(0, 0, 4, 0));
+            tit.getStyleClass().addAll("nav-section-label", "shortcut-section");
             g.add(tit, 0, 0, 2, 1);
             for (int i = 0; i < rows.length; i++) {
                 Label key = new Label(rows[i][0]);
                 key.getStyleClass().add("shortcut-key");
+                teclas.add(key);
                 // The key is never cut ("Clic en filtro guar…"); the description wraps instead.
                 key.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
                 Label desc = new Label(rows[i][1]);
@@ -58,10 +66,10 @@ class MainShortcutHelpDialog {
             {"Ctrl + 7",      "Reportes"},
             {"Ctrl + 8",      "Depreciación"},
             {"Ctrl + 9",      "Configuración"},
-            {"Ctrl+Alt + G",  "Resguardos"},
-            {"Ctrl+Alt + P",  "Préstamos"},
-            {"Ctrl+Alt + A",  "Entrega-recepción"},
-            {"Ctrl+Alt + C",  "Conteo físico"},
+            {"Ctrl + Alt + G",  "Resguardos"},
+            {"Ctrl + Alt + P",  "Préstamos"},
+            {"Ctrl + Alt + A",  "Entrega-recepción"},
+            {"Ctrl + Alt + C",  "Conteo físico"},
         });
 
         GridPane accGrid = makeSection.apply("ACCIONES EN TABLA", new String[][]{
@@ -76,7 +84,7 @@ class MainShortcutHelpDialog {
             {"Escape",          "Deseleccionar todas las filas de la tabla"},
             {"Doble clic / Enter", "Ver detalle del registro"},
             {"F5",              "Actualizar datos de la vista actual"},
-            {"Ctrl / Shift+clic","Selección múltiple — muestra las acciones en lote (solo en Bienes)"},
+            {"Ctrl / Shift + clic","Selección múltiple — muestra las acciones en lote (solo en Bienes)"},
         });
 
         GridPane busqGrid = makeSection.apply("BÚSQUEDA Y FILTROS", new String[][]{
@@ -90,13 +98,13 @@ class MainShortcutHelpDialog {
         });
 
         GridPane sysGrid = makeSection.apply("SISTEMA", new String[][]{
-            {"Ctrl+K",      "Buscar en todo SIBIM"},
+            {"Ctrl + K",    "Buscar en todo SIBIM"},
             {"F1",          "Mostrar esta ayuda de atajos"},
             {"F2",          "Guías paso a paso: te llevan a cada pantalla"},
-            {"F5 / Ctrl+R", "Actualizar vista actual"},
-            {"Ctrl+F",      "Enfocar campo de búsqueda"},
+            {"F5 / Ctrl + R", "Actualizar vista actual"},
+            {"Ctrl + F",    "Enfocar campo de búsqueda"},
             {"Ctrl + «+» / «−»", "Texto más grande / más chico (también en el menú de tu cuenta)"},
-            {"Ctrl+0",      "Auditoría del sistema  (solo administrador)"},
+            {"Ctrl + 0",    "Auditoría del sistema (solo administrador)"},
         });
 
         VBox scrollable = new VBox(0, navGrid, new Separator(),
@@ -113,6 +121,9 @@ class MainShortcutHelpDialog {
 
         VBox content = new VBox(0, header, scroll);
         dlg.getDialogPane().setContent(content);
+        dlg.getDialogPane().applyCss();
+        double ancho = teclas.stream().mapToDouble(k -> k.prefWidth(-1)).max().orElse(0);
+        columnas.forEach(c -> { c.setMinWidth(ancho); c.setPrefWidth(ancho); });
         com.sibim.util.AnimationUtils.staggeredFadeInUp(
             java.util.List.of(header, navGrid, accGrid, busqGrid, sysGrid), 260, 60);
         dlg.showAndWait();

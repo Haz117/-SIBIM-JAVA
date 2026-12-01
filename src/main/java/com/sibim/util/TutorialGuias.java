@@ -234,6 +234,14 @@ final class TutorialGuias {
                 "«Comparar» dice el número de cada bien (dos iguales se llaman igual), y el Panel ejecutivo lo pone antes del nombre",
                 "«Dar de baja» dice de qué bien se trata en un renglón, y sus botones dicen lo que hacen",
                 "«Unir lo escrito de dos formas» da el espacio a los nombres, que salían cortados"));
+            // 30-nov-2026: the screens at 1366 and 1920, the notices, the menus and the forms.
+            p.add(paso("mdi2v-view-dashboard-outline", VERDE, VERDE_D, "Todo más parejo", "categorias", "#table",
+                "El botón «Deshacer» de los avisos ya se ve (era blanco sobre verde claro); Ctrl + Z sigue haciendo lo mismo",
+                "Las tarjetas de resumen y las acciones rápidas miden lo mismo, con sus cifras a la misma altura, y el título de cada columna empieza donde su columna",
+                "En una pantalla grande, el espacio que sobra es para los nombres y las descripciones; antes se repartía igual y salían cortados",
+                "Las listas de los filtros dicen completo el nombre del área y de la persona, y las categorías llevan su ícono (antes decían «Truck», «Zap»…)",
+                "En los formularios, las listas y las fechas miden lo mismo que los demás campos",
+                "Bienes › «Más» cabe entero en una laptop, y los atajos (F1) van en una sola columna"));
             // Only what is new in this version; what came before is in the guides by topic (F2).
             enGrupo(p, 1, p.size(), NUEVO);
         } else {
@@ -250,7 +258,8 @@ final class TutorialGuias {
                 "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
                 "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
                 "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
-                "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado"));
+                "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
+                "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre"));
             enGrupo(p, 1, p.size(), NUEVO);
         }
         return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);

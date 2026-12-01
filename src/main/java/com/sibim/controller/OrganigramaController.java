@@ -524,27 +524,36 @@ public class OrganigramaController {
         areaDistribCard.setVisible(true); areaDistribCard.setManaged(true);
         int maxCount = sorted.get(0).getValue().size();
 
+        // One grid for the five: each row had its own width for the name, and the bars,
+        // which are there to be compared, started each in its own place (30-nov-2026).
+        GridPane barras = new GridPane();
+        barras.setHgap(12);
+        barras.setVgap(10);
+        ColumnConstraints cNombre = new ColumnConstraints(120, Region.USE_COMPUTED_SIZE, 300 * com.sibim.util.EscalaTexto.factorActual());
+        ColumnConstraints cBarra = new ColumnConstraints();
+        cBarra.setHgrow(Priority.ALWAYS);
+        ColumnConstraints cCuantos = new ColumnConstraints();
+        cCuantos.setHalignment(javafx.geometry.HPos.RIGHT);
+        barras.getColumnConstraints().setAll(cNombre, cBarra, cCuantos);
+        areaDistribBox.getChildren().add(barras);
+
         for (int i = 0; i < top; i++) {
             var entry = sorted.get(i);
             int count = entry.getValue().size();
 
             Label nameLbl = new Label(entry.getKey());
             nameLbl.getStyleClass().add("area-bar-name");
-            nameLbl.setMinWidth(120);
-            nameLbl.setMaxWidth(180);
 
             javafx.scene.control.ProgressBar pb = new javafx.scene.control.ProgressBar(0);
             pb.getStyleClass().addAll("area-bar-pb", DISTRIB_COLORS[i]);
             pb.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(pb, Priority.ALWAYS);
 
             Label countLbl = new Label("0 bienes");
             countLbl.getStyleClass().add("area-bar-count");
             countLbl.setMinWidth(70);
+            countLbl.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
 
-            HBox row = new HBox(10, nameLbl, pb, countLbl);
-            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            areaDistribBox.getChildren().add(row);
+            barras.addRow(i, nameLbl, pb, countLbl);
 
             double target = maxCount > 0 ? (double) count / maxCount : 0;
             long countL = count;

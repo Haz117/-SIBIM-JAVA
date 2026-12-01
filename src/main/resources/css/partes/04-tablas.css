@@ -20,7 +20,10 @@
     -fx-font-weight: bold;
     -fx-text-fill: sibim-indigo-200;
     -fx-font-size: 12px;
+    /* The theme adds 6 px on each side: the titles didn't start where their column does. */
+    -fx-padding: 0 4 0 0;
 }
+.recent-table .column-header { -fx-padding: 11 16; }
 .data-table .column-header-background {
     -fx-background-color: linear-gradient(from 0% 0% to 100% 0%, #691C32, #41111F);
     -fx-background-radius: 12 12 0 0;
@@ -96,6 +99,9 @@
 /* The cell over the vertical scroll bar, at the header's right end: Modena
    paints it as a grey button, a square corner on the rounded header. */
 .data-table .column-header-background .filler { -fx-background-color: transparent; }
+/* The theme's light line under that cell and the columns button: a step in the corner of every table. */
+.data-table > .column-header-background > .filler,
+.data-table > .column-header-background > .show-hide-columns-button { -fx-border-color: transparent; -fx-border-width: 0; }
 
 /* ── Inputs ── */
 .text-field {

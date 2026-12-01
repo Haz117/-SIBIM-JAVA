@@ -484,6 +484,7 @@ public class MainController {
             com.sibim.util.ResponsiveHeader.installAll(node);
             com.sibim.util.TablaRedondeada.instalarTodas(node);
             com.sibim.util.ColumnasLegibles.instalarTodas(node);
+            com.sibim.util.SeparadoresDeFiltros.instalarTodas(node);
             // What a screen is for, in two lines when it doesn't fit in one (with «Texto:
             // Grande» Movimientos, Resguardos and Comodatos cut it, 18-nov-2026).
             for (Node sub : node.lookupAll(".page-subtitle"))

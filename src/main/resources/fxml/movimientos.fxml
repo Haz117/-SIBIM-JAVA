@@ -168,13 +168,13 @@
             <tooltip><Tooltip text="Movimientos de los bienes de un área, o transferencias que salieron o llegaron ahí" wrapText="true" maxWidth="260"/></tooltip>
         </ComboBox>
         <Separator orientation="VERTICAL"/>
+        <!-- The whole range wraps as one (as in Bienes): «Desde» used to stay at the end of one
+             line with «Hasta» on the next. -->
         <HBox spacing="6" alignment="CENTER_LEFT">
             <Label text="Desde:" styleClass="muted"/>
             <DatePicker fx:id="desdeFilter" prefWidth="130" promptText="dd/mm/aaaa">
                 <tooltip><Tooltip text="Fecha inicial del rango"/></tooltip>
             </DatePicker>
-        </HBox>
-        <HBox spacing="6" alignment="CENTER_LEFT">
             <Label text="Hasta:" styleClass="muted"/>
             <DatePicker fx:id="hastaFilter" prefWidth="130" promptText="dd/mm/aaaa">
                 <tooltip><Tooltip text="Fecha final del rango"/></tooltip>
@@ -258,7 +258,7 @@
                  and takes what is left; Estado is its icon (its word on hover); Cuándo is a date. -->
             <!-- 27-nov-2026: at 1366 «Bien» read «ESCRITORIO CHA IRMA A...» beside a «Quién» of 168 px that
                  says the same name in almost every row (its whole text, on hover): 40 px went to «Bien». -->
-            <TableColumn fx:id="colProducto"   text="Bien"        prefWidth="254" maxWidth="460" sortable="true" minWidth="170"/>
+            <TableColumn fx:id="colProducto"   text="Bien"        prefWidth="254" maxWidth="640" sortable="true" minWidth="170"/>
             <TableColumn fx:id="colTipo"       text="Tipo"        prefWidth="126" sortable="true" minWidth="124"/>
             <TableColumn fx:id="colCantidad"   text="Cant."       prefWidth="52"  sortable="true" minWidth="50" maxWidth="70"/>
             <TableColumn fx:id="colStock"      text="Qué cambió"  prefWidth="158" sortable="false" minWidth="150"/>

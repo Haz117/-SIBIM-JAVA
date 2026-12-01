@@ -354,6 +354,13 @@ public class ConfiguracionController {
         avisoFormatos.getChildren().add(fila);
     }
 
+    /** The Ayuntamiento whole in one line («H. Ayuntamiento de» / «Ixmiquilpan» was split in two) and
+     *  its municipio below. */
+    private void ponerInsignia(String nombre, String municipio) {
+        if (lblDecoNombre != null) lblDecoNombre.setText(nombre);
+        if (lblDecoSub != null) lblDecoSub.setText(municipio);
+    }
+
     /** Once something was saved: the warning has to stop asking for it right away. */
     private void refrescarAvisoFormatos() {
         DialogUtil.runAsync(() -> configRepo.findAll(), this::pintarAvisoFormatos, e -> { });
@@ -394,11 +401,7 @@ public class ConfiguracionController {
                     spInactividadTimeout.getEditor().setAccessibleText("Tiempo de inactividad, en minutos");
                 }
                 // update decorative badge in profile card
-                if (lblDecoNombre != null) {
-                    String[] parts = nombre.split("\\s+de\\s+", 2);
-                    lblDecoNombre.setText(parts.length > 1 ? parts[0] + " de" : nombre);
-                    if (lblDecoSub != null) lblDecoSub.setText(parts.length > 1 ? parts[1] : municipio);
-                }
+                ponerInsignia(nombre, municipio);
                 if (btnGuardarConfig != null) btnGuardarConfig.setDisable(!isAdmin);
                 if (tfNombreAyuntamiento != null) tfNombreAyuntamiento.setEditable(isAdmin);
                 if (tfMunicipio         != null) tfMunicipio.setEditable(isAdmin);
@@ -499,11 +502,7 @@ public class ConfiguracionController {
                 NotificacionUtil.exito(configCard != null ? configCard.getScene() : null, "Configuración guardada");
                 refrescarAvisoFormatos();
                 // refresh decorative badge
-                if (lblDecoNombre != null) {
-                    String[] parts = nombre.split("\\s+de\\s+", 2);
-                    lblDecoNombre.setText(parts.length > 1 ? parts[0] + " de" : nombre);
-                    if (lblDecoSub != null) lblDecoSub.setText(parts.length > 1 ? parts[1] : municipio);
-                }
+                ponerInsignia(nombre, municipio);
                 if (configCard != null) AnimationUtils.statCardPop(configCard);
             },
             e -> NotificacionUtil.error(configCard != null ? configCard.getScene() : null,

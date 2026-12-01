@@ -103,7 +103,7 @@
                     <tooltip><Tooltip text="La categoría con la mayor cantidad de bienes asignados, sin importar su valor." wrapText="true" maxWidth="250"/></tooltip>
                 </Label>
             </HBox>
-            <Label fx:id="lblStatTop" text="—" styleClass="rich-stat-value, rich-stat-value-sm"/>
+            <Label fx:id="lblStatTop" text="—" styleClass="rich-stat-value, rich-stat-value-nombre"/>
             <Label text="mayor concentración de bienes" styleClass="rich-stat-hint"/>
         </VBox>
     </HBox>
@@ -139,7 +139,7 @@
     <!-- ══ DATA TABLE ════════════════════════════════════════════════ -->
     <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colColor"       text="Color"       prefWidth="80"  sortable="false"/>
+            <TableColumn fx:id="colColor"       text="Color"       prefWidth="140" minWidth="138" sortable="false"/>
             <TableColumn fx:id="colIcono"       text="Ícono"       prefWidth="70"  sortable="false"/>
             <TableColumn fx:id="colNombre"      text="Nombre"      prefWidth="200" sortable="true"/>
             <TableColumn fx:id="colDescripcion" text="Descripción" prefWidth="310" sortable="true"/>
@@ -155,9 +155,9 @@
     </TableView>
 
     <!-- ══ BOTTOM ACTION BAR ══════════════════════════════════════════ -->
-    <HBox spacing="8" alignment="CENTER_RIGHT" styleClass="bottom-action-bar">
-        <Label text="Selecciona una categoría para editar o eliminar"
-               styleClass="muted-sm" HBox.hgrow="ALWAYS"/>
+    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="bottom-action-bar">
+        <Label text="Selecciona una categoría: aquí se activa lo que puedes hacer con ella" styleClass="muted-sm"/>
+        <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnEditCat" text="Editar" onAction="#onEdit" styleClass="btn-secondary"
                 disable="true" contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2p-pencil" styleClass="btn-icon"/></graphic>

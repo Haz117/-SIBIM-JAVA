@@ -304,6 +304,7 @@ public class MovimientosController {
         // «Qué cambió» too (27-nov-2026): with «Texto: Extra» it shrank to its title and the
         // transfer's números read «SGM/54 → SOP/2…».
         com.sibim.util.ColumnasLegibles.fijas(colTipo, colCantidad, colFecha, colEstado, colStock);
+        com.sibim.util.ColumnasLegibles.crecen(colProducto, colStock, colUsuario, colMotivo);
         MovimientosColumnSetup.configureRowFactory(table, () -> pendingHighlightId);
 
         table.getSortOrder().clear();

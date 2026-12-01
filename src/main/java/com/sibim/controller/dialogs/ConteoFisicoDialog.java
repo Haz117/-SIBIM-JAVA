@@ -1028,7 +1028,7 @@ public final class ConteoFisicoDialog {
             nota.getStyleClass().add("form-input");
             VBox.setMargin(nota, new Insets(0, 12, 8, 42));
             caja = new VBox(fila, nota);
-            caja.maxWidthProperty().bind(lv.widthProperty().subtract(30));
+            caja.maxWidthProperty().bind(lv.widthProperty().subtract(18));
             caja.setMinWidth(0);
 
             visto.setOnAction(e -> {

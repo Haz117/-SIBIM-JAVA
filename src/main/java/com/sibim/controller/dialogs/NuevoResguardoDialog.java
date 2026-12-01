@@ -517,7 +517,7 @@ public final class NuevoResguardoDialog {
             fila = new HBox(10, casilla, textos, ocupado);
             fila.setAlignment(Pos.CENTER_LEFT);
             fila.getStyleClass().add("cnt-fila");
-            fila.maxWidthProperty().bind(lv.widthProperty().subtract(30));
+            fila.maxWidthProperty().bind(lv.widthProperty().subtract(18));
             fila.setMinWidth(0);
             casilla.setOnAction(e -> { if (getItem() != null) alternar(getItem()); });
             fila.setOnMouseClicked(e -> {

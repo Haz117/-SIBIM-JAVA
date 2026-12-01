@@ -7,19 +7,26 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 class ProductosListCells {
 
+    /** The category with the icon it has in the table. What is stored as its icon is the word of an
+     *  old catalog: the list read «Truck  Aparatos Deportivos», «Zap  Equipo Médico» (30-nov-2026). */
     static ListCell<Categoria> categoriaListCell() {
-        return new ListCell<>() {
+        ListCell<Categoria> celda = new ListCell<>() {
             @Override protected void updateItem(Categoria c, boolean empty) {
                 super.updateItem(c, empty);
                 if (empty || c == null) {
                     setText("Todas las categorías"); setGraphic(null);
                     return;
                 }
-                String icono = c.getIcono();
-                setText(icono != null && !icono.isBlank() ? icono + "  " + c.getNombre() : c.getNombre());
-                setGraphic(null);
+                FontIcon fi = com.sibim.util.CategoriaIcons.iconFor(c.getNombre());
+                fi.setIconSize(13);
+                fi.getStyleClass().add("area-filter-icon");
+                setText(c.getNombre());
+                setGraphic(fi);
             }
         };
+        celda.setGraphicTextGap(8);
+        celda.setTextOverrun(OverrunStyle.ELLIPSIS);
+        return celda;
     }
 
     /** The área with its icon. Text and icon go on the cell itself, not inside a

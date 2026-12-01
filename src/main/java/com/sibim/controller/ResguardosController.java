@@ -571,7 +571,9 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         }
         if (com.sibim.session.Permisos.veValores()) {
             TableColumn<ResguardoItem, String> cValor = new TableColumn<>("Valor");
+            // Without a price it says «—», as in Bienes: «$0.00» read as a bien that is worth nothing.
             cValor.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getValorUnitario() != null
+                && c.getValue().getValorUnitario().signum() > 0
                 ? FormatUtils.formatCurrency(c.getValue().getValorUnitario()) : "—"));
             cValor.setPrefWidth(120);
             tabla.getColumns().add(cValor);

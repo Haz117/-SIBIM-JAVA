@@ -290,12 +290,14 @@
     -fx-border-color: transparent;
     -fx-effect: none;
 }
-/* .form-input pads a plain TextField to ~42 px tall; on a combo/spinner that padding
-   went AROUND the inner editor (a tall empty frame). Pad the editor instead. */
+/* .form-input's padding went AROUND the inner editor of a combo, a spinner or a date (a tall
+   empty frame): pad the editor instead, to the height of the text fields. They were 41 px
+   next to fields of 33, in every form (30-nov-2026). */
 .combo-box.form-input, .spinner.form-input, .date-picker.form-input { -fx-padding: 0; }
 .combo-box.form-input .text-field, .spinner.form-input .text-field,
-.date-picker.form-input .text-field { -fx-padding: 10 12; }
-.combo-box.form-input .list-cell { -fx-padding: 10 12; }
+.date-picker.form-input .text-field { -fx-padding: 6 12; }
+.combo-box.form-input .list-cell { -fx-padding: 7 12; }
+.check-box.form-input { -fx-padding: 6 12; -fx-border-width: 1; -fx-border-color: #D1D9E6; }
 .spinner.form-input .increment-arrow-button { -fx-background-radius: 0 9 0 0; }
 .spinner.form-input .decrement-arrow-button { -fx-background-radius: 0 0 9 0; }
 /* White like the text fields: in grey it read as a box inside the box (30-nov-2026). */
@@ -411,10 +413,11 @@
    ═══════════════════════════════════════════════════════════════════ */
 .bottom-action-bar {
     -fx-background-color: white;
-    -fx-background-radius: 0 0 12 12;
+    /* It is apart from the table, which has its four corners round: this one had two square ones. */
+    -fx-background-radius: 12;
     -fx-border-color: #E0E4ED;
     -fx-border-width: 1 1 1 1;
-    -fx-border-radius: 0 0 12 12;
+    -fx-border-radius: 12;
     -fx-padding: 9 14;
     -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.06), 6, 0, 0, 2);
 }

@@ -1,11 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════
-   AUDITORÍA — pagination bar + icon-only buttons
+   AUDITORÍA — page + icon-only buttons
    ═══════════════════════════════════════════════════════════════════ */
-.pagination-bar {
-    -fx-background-color: white;
-    -fx-border-color: sibim-slate-200 transparent transparent transparent;
-    -fx-border-width: 1 0 0 0;
-}
 /* .pagination-label / the shared look for .btn-page are defined once,
    together with .pagination-lbl / .pagination-btn, near "PAGINACIÓN" above.
    Both are icon-only now (chevrons), so the icon-color rules are shared too. */
@@ -196,6 +191,9 @@
     -fx-text-fill: sibim-indigo-darker;
 }
 .menu-item .label { -fx-text-fill: inherit; }
+/* Bienes › Más: 22 options. At 32 px each it was taller than a 768 px screen, with arrows to
+   scroll it; closer together it fits whole (30-nov-2026). */
+#btnMasBienes .menu-item { -fx-padding: 4 14; }
 .menu-item .graphic { -fx-padding: 0 6 0 0; }
 .separator-menu-item { -fx-padding: 3 0; }
 .separator-menu-item .separator { -fx-padding: 0; }

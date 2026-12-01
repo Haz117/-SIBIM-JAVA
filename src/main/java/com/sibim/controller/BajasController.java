@@ -168,6 +168,9 @@ public class BajasController {
         sorted.comparatorProperty().bind(table.comparatorProperty());
         table.setItems(sorted);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // Como Préstamos, Comodatos y Entrega-recepción: aquí era un renglón suelto.
+        table.setPlaceholder(com.sibim.util.EmptyStateUtil.build("mdi2a-archive-arrow-down-outline",
+            "No hay bienes dados de baja", "Saldrán aquí, con su acta"));
         colFecha.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.of(colFecha));
 

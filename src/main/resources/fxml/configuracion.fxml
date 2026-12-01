@@ -95,7 +95,7 @@
                 <Label fx:id="lblSistemaVersion" text="SIBIM" styleClass="sys-info-value"/>
             </VBox>
             <!-- Modo -->
-            <VBox spacing="4" HBox.hgrow="ALWAYS" styleClass="sys-info-col">
+            <VBox spacing="4" HBox.hgrow="ALWAYS" styleClass="sys-info-col, sys-info-col-mid">
                 <Label text="MODO" styleClass="profile-field-key"/>
                 <HBox spacing="5" alignment="CENTER_LEFT">
                     <Label fx:id="dotSistemaModo" text="●"/>
