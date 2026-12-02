@@ -55,7 +55,15 @@ public final class FichaPersona {
                 }),
             persona -> verSusBienes(persona.nombre()),
             !com.sibim.session.SessionManager.isAdmin() ? null : persona -> corregirNombre(persona, personas, bienes, resguardos, persona.nombre(), scene),
-            !com.sibim.session.SessionManager.isAdmin() ? null : persona -> PasarBienes.deUnaPersona(persona, null, bienes, resguardos, scene));
+            !com.sibim.session.SessionManager.isAdmin() ? null : persona -> PasarBienes.deUnaPersona(persona, null, bienes, resguardos, scene),
+            !com.sibim.session.SessionManager.isAdmin() ? null : persona -> com.sibim.controller.dialogs.NuevaActaDialog.abrir(scene,
+                persona.nombre(), acta -> {
+                    NotificacionUtil.exito(scene, "Acta " + acta.getNumero() + " generada · " + com.sibim.util.FormatUtils.plural(
+                        acta.getTotalBienes(), "bien", "bienes"));
+                    DialogUtil.runAsync(() -> new com.sibim.service.ActaService().exportarPdf(acta),
+                        f -> com.sibim.util.ArchivoUtil.abrir(f, scene),
+                        e -> NotificacionUtil.error(scene, "Se generó el acta, pero no su PDF"));
+                }));
     }
 
     /** Patrimonio fixes how the name is written ("GÓNZALEZ"), everywhere at once, and

@@ -57,6 +57,9 @@
                 <MenuItem fx:id="btnReacomodo" text="Reacomodo de un área…" onAction="#onReacomodo">
                     <graphic><FontIcon iconLiteral="mdi2a-account-switch-outline"/></graphic>
                 </MenuItem>
+                <MenuItem fx:id="btnTemporales" text="Bienes temporales…" onAction="#onTemporales">
+                    <graphic><FontIcon iconLiteral="mdi2c-clock-outline"/></graphic>
+                </MenuItem>
             </items>
         </MenuButton>
         <Button fx:id="btnNuevo" text="Nuevo Resguardo" onAction="#onNuevoResguardo" styleClass="btn-primary"

@@ -144,8 +144,151 @@ public class ComodatoService {
                 "Comodato " + c.getNumero() + " rescindido" + (motivo != null && !motivo.isBlank() ? " · " + motivo : ""));
     }
 
+    /** Several bienes to the same entity, one folio each; all or nothing, as in préstamos. */
+    public List<Comodato> crearVarios(List<String> productoIds, String entidadReceptora,
+                                      String contactoNombre, String contactoCargo,
+                                      String domicilio, String motivo, String condiciones,
+                                      LocalDate fechaInicio, LocalDate fechaFin) throws Exception {
+        if (productoIds == null || productoIds.isEmpty())
+            throw new IllegalArgumentException("Debe seleccionar un bien");
+        List<Comodato> hechos = new java.util.ArrayList<>();
+        try {
+            for (String id : productoIds)
+                hechos.add(crear(id, entidadReceptora, contactoNombre, contactoCargo, domicilio, motivo, condiciones,
+                    fechaInicio, fechaFin));
+        } catch (Exception e) {
+            for (Comodato c : hechos) {
+                try { repo.eliminar(c.getId()); } catch (Exception ignorada) { /* stays; the error says what failed */ }
+            }
+            if (hechos.isEmpty()) throw e;
+            throw new IllegalArgumentException("No se registró ninguno: " + e.getMessage(), e);
+        }
+        return hechos;
+    }
+
+    /** Deshacer right after registering. */
+    public void quitarRecienRegistrados(List<Comodato> comodatos) throws SQLException {
+        soloAdministrador();
+        for (Comodato c : comodatos) {
+            repo.eliminar(c.getId());
+            auditRepo.log("comodato", c.getId(), c.getProductoNombre(), "cancelar",
+                "Comodato " + c.getNumero() + " quitado con Deshacer al registrarlo");
+        }
+    }
+
+    /** Deshacer of Concluir or Rescindir: in force again. */
+    public void deshacerCierre(Comodato c) throws SQLException {
+        soloAdministrador();
+        repo.reabrir(c.getId());
+        auditRepo.log("comodato", c.getId(), c.getProductoNombre(), "reabrir",
+            "Comodato " + c.getNumero() + " · cierre deshecho, sigue vigente");
+    }
+
+    /** Ampliar plazo; {@code nuevaFin} null = sin fecha de término. */
+    public void ampliar(Comodato c, LocalDate nuevaFin) throws SQLException {
+        soloAdministrador();
+        if (nuevaFin != null && !nuevaFin.isAfter(LocalDate.now()))
+            throw new IllegalArgumentException("La nueva fecha de fin debe ser posterior a hoy");
+        repo.cambiarFechaFin(c.getId(), nuevaFin);
+        auditRepo.log("comodato", c.getId(), c.getProductoNombre(), "ampliar",
+            "Comodato " + c.getNumero() + " · fin " + (c.getFechaFin() != null ? c.getFechaFin().format(FMT) : "sin fecha")
+                + " a " + (nuevaFin != null ? nuevaFin.format(FMT) : "sin fecha de término"));
+    }
+
+    /** Deshacer of Ampliar plazo. */
+    public void deshacerAmpliacion(Comodato c) throws SQLException {
+        soloAdministrador();
+        repo.cambiarFechaFin(c.getId(), c.getFechaFin());
+        auditRepo.log("comodato", c.getId(), c.getProductoNombre(), "ampliar",
+            "Comodato " + c.getNumero() + " · plazo ampliado deshecho");
+    }
+
+    /** It can't come back in the future, nor before it started. */
+    public static String fechaDeDevolucionInvalida(Comodato c, LocalDate fecha) {
+        if (fecha == null) return "Escribe la fecha en que lo devolvieron";
+        if (fecha.isAfter(LocalDate.now())) return "La fecha de devolución no puede ser posterior a hoy";
+        if (c.getFechaInicio() != null && fecha.isBefore(c.getFechaInicio()))
+            return "No puede ser antes del inicio (" + c.getFechaInicio().format(FMT) + ")";
+        return null;
+    }
+
     public File exportarPdf(Comodato c) throws Exception {
-        return generarPdf(c);
+        return documento(List.of(c));
+    }
+
+    /** Several at once: the ones of the same entity and dates in one document with all their
+     *  bienes; otherwise one each, in one file. */
+    public File exportarPdf(List<Comodato> comodatos) throws Exception {
+        java.util.Map<String, List<Comodato>> grupos = new java.util.LinkedHashMap<>();
+        for (Comodato c : comodatos)
+            grupos.computeIfAbsent(c.getEntidadReceptora() + "|" + c.getContactoNombre() + "|" + c.getFechaInicio() + "|" + c.getFechaFin(),
+                k -> new java.util.ArrayList<>()).add(c);
+        if (grupos.size() == 1) return documento(comodatos);
+        List<File> partes = new java.util.ArrayList<>();
+        for (List<Comodato> g : grupos.values()) partes.add(documento(g));
+        return PrestamoService.unirPdfs(partes, "sibim_comodatos_");
+    }
+
+    /** The comodato in the look of the resguardo (2-dic-2026): the entity and its contact, the
+     *  plazo, each bien with its folio and photograph, the condiciones and both firmas. */
+    private File documento(List<Comodato> cs) throws IOException {
+        File file = File.createTempFile("sibim_comodato_", ".pdf");
+        file.deleteOnExit();
+        Comodato c = cs.get(0);
+        boolean vencido = cs.stream().anyMatch(x -> x.isVencido() || Comodato.ESTADO_VENCIDO.equals(x.getEstado()));
+        String estado = c.isConcluido() ? "CONCLUIDO" : c.isRescindido() ? "RESCINDIDO" : vencido ? "VENCIDO" : "VIGENTE";
+        DeviceRgb color = c.isRescindido() ? new DeviceRgb(127, 29, 29) : vencido ? COLOR_WARN
+            : c.isConcluido() ? COLOR_MUTED : DocumentoPdf.GUINDA;
+        List<String> ids = cs.stream().map(Comodato::getProductoId).filter(java.util.Objects::nonNull).toList();
+        java.util.Map<String, Producto> bienes = new java.util.HashMap<>();
+        try {
+            java.util.Set<String> buscados = new java.util.HashSet<>(ids);
+            for (Producto b : new ProductoService().getAll()) if (buscados.contains(b.getId())) bienes.put(b.getId(), b);
+        } catch (Exception e) { /* without the inventory, no serie */ }
+        java.util.Map<String, com.itextpdf.io.image.ImageData> fotos = DocumentoPdf.fotos(ids);
+        String folios = cs.size() == 1 ? java.util.Objects.requireNonNullElse(c.getNumero(), "CDT")
+            : cs.get(0).getNumero() + " a " + cs.get(cs.size() - 1).getNumero();
+        try (DocumentoPdf d = new DocumentoPdf(file, orgName())) {
+            d.encabezado(reporteService.loadHeaderLogo(), "COMODATO DE BIENES MUNICIPALES",
+                cs.size() > 1 ? cs.size() + " BIENES" : null, vencido ? COLOR_WARN : DocumentoPdf.GUINDA);
+            d.folio(folios, c.getFechaInicio(), estado, color);
+            d.datos(new String[]{"Entidad que recibe:", c.getEntidadReceptora()},
+                new String[]{"Representante:", c.getContactoNombre()},
+                new String[]{"Cargo:", c.getContactoCargo()},
+                new String[]{"Domicilio:", c.getDomicilio()},
+                new String[]{"Del:", c.getFechaInicio() != null ? c.getFechaInicio().format(FMT) : null},
+                new String[]{"Al:", c.getFechaFin() != null ? c.getFechaFin().format(FMT) : "Sin fecha de término"},
+                new String[]{"Devuelto el:", c.getFechaDevolucionReal() != null ? c.getFechaDevolucionReal().format(FMT) : null},
+                new String[]{"Para qué:", c.getMotivo()});
+            d.titulo(cs.size() == 1 ? "BIEN EN COMODATO" : "BIENES EN COMODATO");
+            Table t = d.tabla(new String[]{"#", "Folio", "Código", "Descripción", "Serie", "Fotografía"},
+                new float[]{0.35f, 1.65f, 0.95f, 2.5f, 1.05f, 2.3f});
+            int i = 0;
+            for (Comodato x : cs) {
+                boolean alt = i % 2 == 1;
+                Producto b = x.getProductoId() != null ? bienes.get(x.getProductoId()) : null;
+                t.addCell(d.celda(String.valueOf(++i), alt));
+                t.addCell(d.celda(x.getNumero(), alt));
+                t.addCell(d.celda(orDash(x.getProductoCodigo()), alt));
+                t.addCell(d.celda(x.getProductoNombre(), alt));
+                t.addCell(d.celda(b != null ? orDash(b.getNumeroSerie()) : "—", alt));
+                t.addCell(d.foto(x.getProductoId() != null ? fotos.get(x.getProductoId()) : null, alt));
+            }
+            d.doc.add(t);
+            if (vencido)
+                d.aviso("Este comodato está vencido: terminaba el " + (c.getFechaFin() != null ? c.getFechaFin().format(FMT) : "—") + ".");
+            boolean uno = cs.size() == 1;
+            d.titulo("CONDICIONES");
+            d.nota((c.getCondiciones() != null && !c.getCondiciones().isBlank() ? c.getCondiciones().trim() + " " : "")
+                + (uno ? "El bien sigue siendo" : "Los bienes siguen siendo") + " patrimonio del municipio. La entidad " + (uno ? "lo" : "los")
+                + " usa para lo aquí dicho, " + (uno ? "lo" : "los") + " cuida, responde por su pérdida o daño y " + (uno ? "lo" : "los")
+                + " devuelve al terminar el plazo o cuando el municipio " + (uno ? "lo" : "los") + " requiera.");
+            d.firmas(new String[]{"POR EL MUNICIPIO", reporteService.firmaElabora(), "Recursos Materiales y Patrimonio"},
+                new String[]{"POR LA ENTIDAD", c.getContactoNombre(),
+                    (c.getContactoCargo() != null && !c.getContactoCargo().isBlank() ? c.getContactoCargo().trim() + " · " : "") + c.getEntidadReceptora()});
+            d.pie();
+        }
+        return file;
     }
 
     // ── PDF generation ────────────────────────────────────────────────────────
@@ -155,185 +298,6 @@ public class ComodatoService {
         String mun = cfgRepo.get("municipio", "");
         if (org.isBlank()) return "H. Ayuntamiento Municipal";
         return mun.isBlank() ? org : org + " · " + mun;
-    }
-
-    private File generarPdf(Comodato c) throws IOException {
-        File file = File.createTempFile("sibim_comodato_", ".pdf");
-        file.deleteOnExit();
-
-        PdfFont bold    = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
-        PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
-        boolean vencido = c.isVencido() || Comodato.ESTADO_VENCIDO.equals(c.getEstado());
-
-        // Timestamp-based folio fallback
-        String folio = c.getNumero() != null ? c.getNumero()
-            : "CDT-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
-
-        try (PdfWriter writer = new PdfWriter(file.getAbsolutePath());
-             PdfDocument pdfDoc = new PdfDocument(writer);
-             Document doc = new Document(pdfDoc, PageSize.A4)) {
-
-            doc.setMargins(36, 36, 36, 36);
-
-            // ── Header ──
-            DeviceRgb hColor = vencido ? new DeviceRgb(146, 64, 14) : COLOR_HEADER;
-            Image headerLogo = reporteService.loadHeaderLogo();
-            Table headerTable;
-            if (headerLogo != null) {
-                headerTable = new Table(new float[]{1f, 4f}).useAllAvailableWidth();
-                com.itextpdf.layout.element.Cell logoCell = new com.itextpdf.layout.element.Cell()
-                    .add(headerLogo)
-                    .setBackgroundColor(ColorConstants.WHITE)
-                    .setPadding(6).setBorder(null)
-                    .setVerticalAlignment(VerticalAlignment.MIDDLE);
-                headerTable.addCell(logoCell);
-            } else {
-                headerTable = new Table(1).useAllAvailableWidth();
-            }
-            com.itextpdf.layout.element.Cell hCell = new com.itextpdf.layout.element.Cell()
-                .add(new Paragraph("COMODATO EN PRÉSTAMO")
-                    .setFont(bold).setFontSize(14).setFontColor(ColorConstants.WHITE)
-                    .setTextAlignment(TextAlignment.CENTER))
-                .add(new Paragraph(orgName())
-                    .setFont(regular).setFontSize(9)
-                    .setFontColor(new DeviceRgb(240, 195, 195))
-                    .setTextAlignment(TextAlignment.CENTER))
-                .setBackgroundColor(hColor).setPadding(14).setBorder(null);
-            headerTable.addCell(hCell);
-            doc.add(headerTable);
-
-            // Folio + estado badge
-            String estadoTxt = c.isConcluido()  ? "CONCLUIDO"
-                : c.isRescindido() ? "RESCINDIDO"
-                : vencido          ? "VENCIDO"
-                :                    "VIGENTE";
-            DeviceRgb estadoColor = c.isConcluido()  ? new DeviceRgb(71, 85, 105)
-                : c.isRescindido() ? new DeviceRgb(127, 29, 29)
-                : vencido          ? COLOR_WARN
-                :                    COLOR_HEADER;
-            doc.add(new Paragraph()
-                .add(new com.itextpdf.layout.element.Text("No. " + folio + "   ").setFont(bold))
-                .add(new com.itextpdf.layout.element.Text("Estado: ").setFont(regular))
-                .add(new com.itextpdf.layout.element.Text(estadoTxt).setFont(bold)
-                    .setFontColor(estadoColor))
-                .setFontSize(9).setFontColor(COLOR_MUTED).setMarginTop(8).setMarginBottom(6));
-
-            // ── Bien ──
-            sectionTitle(doc, bold, "BIEN MUNICIPAL");
-            Table bienTable = new Table(UnitValue.createPercentArray(new float[]{1, 2}))
-                .useAllAvailableWidth().setMarginTop(4);
-            addInfoRow(bienTable, "Nombre:", c.getProductoNombre(), bold, regular);
-            addInfoRow(bienTable, "Código:", orDash(c.getProductoCodigo()), bold, regular);
-            doc.add(bienTable);
-
-            // ── Entidad receptora ──
-            sectionTitle(doc, bold, "ENTIDAD RECEPTORA");
-            Table entTable = new Table(UnitValue.createPercentArray(new float[]{1, 2}))
-                .useAllAvailableWidth().setMarginTop(4);
-            addInfoRow(entTable, "Entidad:", c.getEntidadReceptora(), bold, regular);
-            addInfoRow(entTable, "Contacto:", c.getContactoNombre(), bold, regular);
-            if (c.getContactoCargo() != null && !c.getContactoCargo().isBlank())
-                addInfoRow(entTable, "Cargo:", c.getContactoCargo(), bold, regular);
-            if (c.getDomicilio() != null && !c.getDomicilio().isBlank())
-                addInfoRow(entTable, "Domicilio:", c.getDomicilio(), bold, regular);
-            doc.add(entTable);
-
-            // ── Datos del comodato ──
-            sectionTitle(doc, bold, "DATOS DEL COMODATO");
-            Table datTable = new Table(UnitValue.createPercentArray(new float[]{1, 2}))
-                .useAllAvailableWidth().setMarginTop(4);
-            addInfoRow(datTable, "Fecha inicio:",
-                c.getFechaInicio() != null ? c.getFechaInicio().format(FMT) : "—", bold, regular);
-            addInfoRow(datTable, "Fecha fin:",
-                c.getFechaFin() != null ? c.getFechaFin().format(FMT) : "Indefinida", bold, regular);
-            if (c.getFechaDevolucionReal() != null)
-                addInfoRow(datTable, "Devolución efectiva:",
-                    c.getFechaDevolucionReal().format(FMT), bold, regular);
-            addInfoRow(datTable, "Estado:", estadoTxt, bold, regular);
-            doc.add(datTable);
-
-            if (vencido) {
-                doc.add(new Paragraph(
-                    "⚠ Este comodato está vencido — la fecha de término fue "
-                    + (c.getFechaFin() != null ? c.getFechaFin().format(FMT) : "—"))
-                    .setFont(bold).setFontSize(8).setFontColor(COLOR_WARN)
-                    .setBackgroundColor(new DeviceRgb(254, 243, 199))
-                    .setPadding(8).setMarginTop(10));
-            }
-
-            // ── Condiciones ──
-            if (c.getCondiciones() != null && !c.getCondiciones().isBlank()) {
-                sectionTitle(doc, bold, "CONDICIONES DEL COMODATO");
-                doc.add(new Paragraph(c.getCondiciones())
-                    .setFont(regular).setFontSize(9).setFontColor(new DeviceRgb(15, 23, 42))
-                    .setMarginTop(4).setMarginBottom(6));
-            }
-
-            // ── Motivo ──
-            if (c.getMotivo() != null && !c.getMotivo().isBlank()) {
-                sectionTitle(doc, bold, "MOTIVO / USO");
-                doc.add(new Paragraph(c.getMotivo())
-                    .setFont(regular).setFontSize(9).setFontColor(new DeviceRgb(15, 23, 42))
-                    .setMarginTop(4).setMarginBottom(6));
-            }
-
-            // ── Firmas ──
-            doc.add(new Paragraph("\n\n"));
-            Table firmas = new Table(UnitValue.createPercentArray(new float[]{1, 0.4f, 1}))
-                .useAllAvailableWidth().setMarginTop(20);
-            addFirmaCol(firmas, bold, regular, "ENTREGA POR EL MUNICIPIO", null, orgName());
-            firmas.addCell(new com.itextpdf.layout.element.Cell().setBorder(null));
-            addFirmaCol(firmas, bold, regular,
-                "RECIBE POR " + c.getEntidadReceptora().toUpperCase(),
-                c.getContactoNombre(), c.getContactoCargo());
-            doc.add(firmas);
-
-            // Footer
-            doc.add(new Paragraph(
-                "Generado por SIBIM · " + orgName() + " · " + LocalDate.now().format(FMT))
-                .setFont(regular).setFontSize(7).setFontColor(COLOR_MUTED)
-                .setTextAlignment(TextAlignment.CENTER).setMarginTop(16));
-        }
-        return file;
-    }
-
-    private void sectionTitle(Document doc, PdfFont bold, String title) {
-        doc.add(new Paragraph(title)
-            .setFont(bold).setFontSize(8.5f)
-            .setFontColor(new DeviceRgb(15, 23, 42))
-            .setMarginTop(14).setMarginBottom(2));
-    }
-
-    private void addInfoRow(Table t, String label, String value, PdfFont bold, PdfFont regular) {
-        t.addCell(new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(label).setFont(bold).setFontSize(9))
-            .setBackgroundColor(COLOR_SUBHEAD).setPadding(5)
-            .setBorderBottom(new SolidBorder(new DeviceRgb(230, 180, 183), 0.5f))
-            .setBorderTop(null).setBorderLeft(null).setBorderRight(null));
-        t.addCell(new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(value != null ? value : "—").setFont(regular).setFontSize(9))
-            .setPadding(5)
-            .setBorderBottom(new SolidBorder(new DeviceRgb(226, 232, 240), 0.5f))
-            .setBorderTop(null).setBorderLeft(null).setBorderRight(null));
-    }
-
-    /** One signature: the rol over the space to sign, the line, the name and the cargo
-     *  under it — always the name first and the cargo below (6-nov-2026). Without a
-     *  name it says "Nombre y firma", to write it by hand. */
-    private void addFirmaCol(Table t, PdfFont bold, PdfFont regular, String rol, String nombre, String cargo) {
-        boolean conNombre = nombre != null && !nombre.isBlank();
-        com.itextpdf.layout.element.Cell c = new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(rol).setFont(bold).setFontSize(8)
-                .setTextAlignment(TextAlignment.CENTER).setMargin(0))
-            .add(new Paragraph("\n\n")
-                .setBorderBottom(new SolidBorder(new DeviceRgb(15, 23, 42), 1)))
-            .add(new Paragraph(conNombre ? nombre.trim() : "Nombre y firma").setFont(conNombre ? bold : regular)
-                .setFontSize(conNombre ? 8 : 7).setFontColor(conNombre ? new DeviceRgb(15, 23, 42) : COLOR_MUTED)
-                .setTextAlignment(TextAlignment.CENTER).setMarginTop(4).setMarginBottom(0))
-            .add(new Paragraph(cargo != null ? cargo : "").setFont(regular).setFontSize(7)
-                .setFontColor(COLOR_MUTED).setTextAlignment(TextAlignment.CENTER).setMargin(0))
-            .setBorder(null);
-        t.addCell(c);
     }
 
     private String orDash(String v) { return (v != null && !v.isBlank()) ? v : "—"; }

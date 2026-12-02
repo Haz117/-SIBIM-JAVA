@@ -63,7 +63,7 @@ class ProductosTableManager {
     private final java.util.function.Consumer<Producto> showMovimientoTimeline;
     private final java.util.function.Consumer<List<Producto>> exportarEtiquetasQr;
     private final java.util.function.Consumer<List<Producto>> exportarEtiquetaFisica;
-    private final Supplier<String> pendingHighlightIdSupplier;
+    private final java.util.function.Predicate<String> pendingHighlightIdSupplier;
     private final ProductosBulkBar bulkBarManager;
     private final Runnable pageSizeChanged; // called when page size box changes
     private final ReporteService reporteService;
@@ -102,7 +102,7 @@ class ProductosTableManager {
             java.util.function.Consumer<Producto> showMovimientoTimeline,
             java.util.function.Consumer<List<Producto>> exportarEtiquetasQr,
             java.util.function.Consumer<List<Producto>> exportarEtiquetaFisica,
-            Supplier<String> pendingHighlightIdSupplier,
+            java.util.function.Predicate<String> pendingHighlightIdSupplier,
             ProductosBulkBar bulkBarManager,
             Runnable pageSizeChanged,
             ReporteService reporteService,
@@ -168,8 +168,9 @@ class ProductosTableManager {
         // 18-nov-2026: 1 of 2,961 bienes has a garantía and 47 more than one piece; at
         // 1366 px «Garantía» (all «—») and «Cantidad» (all «1») took ~200 px while the
         // categoría read «Cámaras …». Garantía starts hidden and comes back from this menu.
+        // «Cant.» too since 1-dic-2026 (1 in almost all): the pieces of a lot are said under its name.
         DialogUtil.setupColumnVisibilityMenu("bienes.cols", table,
-            List.of(colFoto, colNombre, colStock));
+            List.of(colFoto, colNombre));
     }
 
     private void setupTableListeners() {
@@ -271,7 +272,7 @@ class ProductosTableManager {
     /** Shows the pulsing skeleton in the table; skeletonPulse is stopped by the
      *  controller once real data arrives. */
     void showSkeletonPlaceholder() {
-        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table, 7);
+        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table);
     }
 
     private void setupPagination() {

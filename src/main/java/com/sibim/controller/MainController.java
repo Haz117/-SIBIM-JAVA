@@ -240,7 +240,11 @@ public class MainController {
                         try { alertProductoService.getAll(); }
                         catch (Exception ex) { log.debug("Precarga de bienes omitida: {}", ex.getMessage()); }
                     });
-                    javafx.application.Platform.runLater(() -> TutorialOverlay.showIfFirstTime(outerStack));
+                    // After the parts have come in: over them it covered the entrance.
+                    javafx.animation.PauseTransition yaEntro = new javafx.animation.PauseTransition(
+                        Duration.millis(com.sibim.util.Entrada.enCurso() ? 2100 : 1));
+                    yaEntro.setOnFinished(ev -> TutorialOverlay.showIfFirstTime(outerStack));
+                    yaEntro.play();
 
                     if (DatabaseConfig.isDemoMode())
                         NotificacionUtil.advertencia(scene,
@@ -508,6 +512,7 @@ public class MainController {
             com.sibim.util.TablaRedondeada.instalarTodas(node);
             com.sibim.util.ColumnasLegibles.instalarTodas(node);
             com.sibim.util.SeparadoresDeFiltros.instalarTodas(node);
+            if (node instanceof javafx.scene.Parent pantalla) com.sibim.util.Esqueleto.cifras(pantalla);
             // What a screen is for, in two lines when it doesn't fit in one (with «Texto:
             // Grande» Movimientos, Resguardos and Comodatos cut it, 18-nov-2026).
             for (Node sub : node.lookupAll(".page-subtitle"))
@@ -801,6 +806,7 @@ public class MainController {
             javafx.animation.PauseTransition espera = new javafx.animation.PauseTransition(Duration.millis(700));
             espera.setOnFinished(e -> {
                 if (contentArea.lookup("#spInactividadTimeout") instanceof javafx.scene.control.Spinner<?> sp) {
+                    com.sibim.util.Desplazamiento.mostrar(sp);
                     sp.requestFocus();
                     for (javafx.scene.Parent p = sp.getParent(); p != null; p = p.getParent()) {
                         if (!(p instanceof javafx.scene.control.ScrollPane scroll) || scroll.getContent() == null) continue;

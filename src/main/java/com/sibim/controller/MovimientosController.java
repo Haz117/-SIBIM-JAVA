@@ -392,7 +392,7 @@ public class MovimientosController {
             refreshing = true;
             return;
         }
-        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table, 7);
+        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table);
         if (spinner != null) { spinner.setVisible(true); spinner.setManaged(true); }
 
         LocalDate desde   = desdeFilter    != null ? desdeFilter.getValue()    : null;

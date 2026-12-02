@@ -4,43 +4,19 @@
 .login-root { -fx-background-color: white; }
 
 /* ── Brand panel (left) ── */
+/* The same dark as the splash, which shrinks into this panel */
 .login-brand {
-    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, #3A0C10, #521628, #41111F);
+    -fx-background-color: radial-gradient(center 50% 42%, radius 72%, #41111F 0%, #2E0A0E 52%, #170507 100%);
 }
-.login-deco-circle-1 { -fx-fill: #FFFFFF09; }
-.login-deco-circle-2 { -fx-fill: #FFFFFF06; }
-.login-deco-circle-3 { -fx-fill: #FFFFFF0B; }
-.login-deco-circle-4 { -fx-fill: #FFFFFF0E; }
-/* Same brand mark as the splash: flat indigo rounded square with the package icon */
-.brand-logo-badge {
-    -fx-background-color: sibim-indigo-dark;
-    -fx-background-radius: 13;
-    -fx-border-color: rgba(229,143,150,0.35);
-    -fx-border-radius: 13;
-    -fx-border-width: 1;
-    -fx-min-width: 52; -fx-min-height: 52;
-    -fx-max-width: 52; -fx-max-height: 52;
+.login-frase { -fx-font-size: 19px; -fx-fill: #F7DDE4; -fx-font-family: 'Segoe UI Light', 'Segoe UI'; }
+.login-frase-fuerte { -fx-fill: white; -fx-font-family: 'Segoe UI Semibold', 'Segoe UI'; }
+.login-rayita {
+    -fx-background-color: #D4526E;
+    -fx-background-radius: 99;
+    -fx-min-height: 3; -fx-max-height: 3;
+    -fx-min-width: 64; -fx-max-width: 64;
 }
-.brand-logo-icon {
-    -fx-icon-color: white;
-    -fx-icon-size: 24px;
-}
-.brand-title {
-    -fx-font-size: 44px;
-    -fx-font-weight: bold;
-    -fx-text-fill: white;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.28), 6, 0, 0, 2);
-}
-.brand-system-name {
-    -fx-font-size: 13px;
-    -fx-text-fill: #F0BCCB;
-    -fx-font-weight: 600;
-}
-.brand-feature {
-    -fx-font-size: 13px;
-    -fx-text-fill: #F9DEE0;
-}
-.feature-check-icon { -fx-icon-size: 14; -fx-icon-color: #D0606A; }
+.login-pie { -fx-text-fill: #E28FA6; -fx-font-size: 11px; -fx-padding: 0 0 24 44; }
 .brand-divider .line { -fx-border-color: rgba(255,255,255,0.15); }
 .brand-hint {
     -fx-text-fill: #F0BCCB;
@@ -117,6 +93,18 @@
     -fx-effect: none;
 }
 .login-btn:disabled { -fx-background-color: #E28FA6; -fx-effect: none; }
+/* Checking the password, and in: the button says so (it stays as it is, only it can't be pressed) */
+.login-btn-ocupado:disabled {
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 0%, #9F2241, #691C32);
+    -fx-opacity: 1;
+}
+.login-btn-ocupado .progress-indicator { -fx-progress-color: white; }
+.login-btn-listo, .login-btn-listo:disabled {
+    -fx-background-color: #047857;
+    -fx-opacity: 1;
+    -fx-effect: dropshadow(gaussian, rgba(4,120,87,0.40), 12, 0, 0, 4);
+}
+.login-btn .ikonli-font-icon { -fx-icon-color: white; -fx-icon-size: 18px; }
 .error-label {
     -fx-text-fill: sibim-red-dark;
     -fx-font-size: 12px;

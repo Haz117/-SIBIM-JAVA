@@ -24,7 +24,7 @@ public class JuntarBienesRepository {
     public static final Set<String> COLUMNAS = Set.of("numero_serie", "marca", "modelo", "fecha_adquisicion",
         "numero_factura", "estado_fisico", "clave_armonizada", "vida_util_anios", "ubicacion", "proveedor", "color",
         "valor_residual", "folio_fiscal", "precio_compra", "precio_venta", "foto_url", "factura_url", "descripcion",
-        "tipo_bien", "no_motor", "no_tarjeta_circulacion", "no_poliza_seguro", "resguardante");
+        "tipo_bien", "no_motor", "cilindraje", "no_tarjeta_circulacion", "no_poliza_seguro", "resguardante");
 
     /** What a merge changed, to undo it. */
     public static final class Huella {

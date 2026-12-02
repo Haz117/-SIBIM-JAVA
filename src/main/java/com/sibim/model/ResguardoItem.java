@@ -14,6 +14,10 @@ public class ResguardoItem {
     private String descripcion;
     private String numeroSerie;
     private BigDecimal valorUnitario;
+    /** Held only until whoever takes the post arrives: whose it was and what post it waits
+     *  for («NOMBRE · CARGO»); null when it isn't temporal (V36, 2-dic-2026). */
+    private String temporalDe;
+    private java.time.LocalDate temporalDesde;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -35,6 +39,12 @@ public class ResguardoItem {
     public void setNumeroSerie(String v) { this.numeroSerie = v; }
     public BigDecimal getValorUnitario() { return valorUnitario; }
     public void setValorUnitario(BigDecimal v) { this.valorUnitario = v; }
+    public String getTemporalDe() { return temporalDe; }
+    public void setTemporalDe(String v) { this.temporalDe = v; }
+    public java.time.LocalDate getTemporalDesde() { return temporalDesde; }
+    public void setTemporalDesde(java.time.LocalDate v) { this.temporalDesde = v; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isTemporal() { return temporalDe != null && !temporalDe.isBlank(); }
 
     @Override
     public boolean equals(Object o) {

@@ -41,7 +41,7 @@ public final class CambiarPersonaDialog {
 
     /** What does it on accepting: the service, or a stand-in in the tests. */
     @FunctionalInterface
-    interface Aplicar { void con(List<Pedido> pedidos, String motivo, AplicarCambio.Imprimir que); }
+    interface Aplicar { void con(List<Pedido> pedidos, String motivo, AplicarCambio.Imprimir que, boolean temporal); }
 
     private final List<Producto> bienes;
     private final List<Producto> inventario;
@@ -57,6 +57,8 @@ public final class CambiarPersonaDialog {
     private final Button nueva = new Button();
     private final ComboBox<String> motivo = AplicarCambio.comboMotivo("Reacomodo del área");
     private final ComboBox<AplicarCambio.Imprimir> imprimir = AplicarCambio.comboImprimir();
+    /** Held only until whoever takes the post of who had it arrives (2-dic-2026). */
+    private final CheckBox temporal = new CheckBox("Temporal: lo tiene en lo que llega quien ocupe el puesto de quien lo tenía");
     private final Label resumen = new Label(), aviso = new Label();
     private Button ok;
     /** The name typed as somebody new, when that was the choice. */
@@ -100,7 +102,7 @@ public final class CambiarPersonaDialog {
             d -> {
                 List<Producto> ahora = d.getKey().stream().filter(p -> ids.contains(p.getId())).toList();
                 if (ahora.isEmpty()) NotificacionUtil.advertencia(scene, "Ese bien ya no está en el inventario");
-                else show(ahora, d.getKey(), d.getValue(), (pedidos, por, que) -> AplicarCambio.aplicar(scene, pedidos, por, que, alCambiar));
+                else show(ahora, d.getKey(), d.getValue(), (pedidos, por, que, temp) -> AplicarCambio.aplicar(scene, pedidos, por, que, temp, alCambiar));
             },
             e -> NotificacionUtil.error(scene, "No se pudo cargar a las personas"));
     }
@@ -192,6 +194,12 @@ public final class CambiarPersonaDialog {
         abajo.add(DialogUtil.fieldLabel("Para firma se imprime"), 1, 0);
         abajo.add(motivo, 0, 1);
         abajo.add(imprimir, 1, 1);
+        temporal.setId("temporal");
+        temporal.setWrapText(true);
+        temporal.setTooltip(new Tooltip("Va en un resguardo aparte como ENCARGADO (lo suyo no se toca), marcado «Temporal»; Inicio › Por hacer te recuerda pasarlo a quien llegue"));
+        // An exchange is for good: each one keeps the other's.
+        temporal.disableProperty().bind(modoIntercambio.selectedProperty());
+        abajo.add(temporal, 0, 2, 2, 1);
         motivo.getEditor().textProperty().addListener((o, a, b) -> actualizar());
 
         resumen.getStyleClass().add("table-count-label");
@@ -213,7 +221,8 @@ public final class CambiarPersonaDialog {
         filtrarOtros();
         Platform.runLater(buscar::requestFocus);
         if (dialog.showAndWait().filter(b -> b == cambiar).isEmpty()) return;
-        aplicar.con(pedidos(), AplicarCambio.escrito(motivo), imprimir.getValue());
+        aplicar.con(pedidos(), AplicarCambio.escrito(motivo), imprimir.getValue(),
+            temporal.isSelected() && !modoIntercambio.isSelected());
     }
 
     /** Who has it now: the number and the name, its person and its folio. */

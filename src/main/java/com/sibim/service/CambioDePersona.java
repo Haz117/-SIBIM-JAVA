@@ -112,6 +112,12 @@ public class CambioDePersona {
     }
 
     public Resultado cambiar(List<Pedido> pedidos, String motivo) throws SQLException {
+        return cambiar(pedidos, motivo, false);
+    }
+
+    /** @param temporal the new person holds them only until whoever takes the post of the one who
+     *                  had them arrives (2-dic-2026): their renglones go marked «Temporal» */
+    public Resultado cambiar(List<Pedido> pedidos, String motivo, boolean temporal) throws SQLException {
         com.sibim.session.Permisos.exigirGestionDeDocumentos(SOLO_ADMIN);
         if (motivo == null || motivo.isBlank()) throw new IllegalArgumentException("Escribe el motivo del cambio");
         String por = motivo.trim().replaceAll("[.\\s]+$", "");
@@ -127,6 +133,18 @@ public class CambioDePersona {
         }
         List<Resguardo> resguardos = repo.findAll();
         List<Paso> pasos = planear(ahora, resguardos, todos);
+        if (temporal) {
+            // As encargado: apart from what is theirs, in the one they already keep for that same
+            // person, or a new one (2-dic-2026).
+            List<Paso> comoEncargado = new ArrayList<>();
+            for (Paso p : pasos) {
+                String espera = p.sale() != null ? ResguardoService.temporalDe(p.sale()) : Objects.requireNonNullElse(p.de(), "");
+                Resguardo ahi = espera.isBlank() ? null
+                    : ResguardoService.deEncargado(resguardos, p.aQuien(), p.bien().getArea(), espera).orElse(null);
+                comoEncargado.add(new Paso(p.bien(), p.de(), p.sale(), ahi, p.aQuien()));
+            }
+            pasos = comoEncargado;
+        }
         for (Paso p : pasos) {
             Optional<String> no = impedimento.de(p.bien().getId());
             if (no.isPresent()) throw new IllegalArgumentException(p.bien().getCodigo() + " " + no.get());
@@ -143,12 +161,14 @@ public class CambioDePersona {
             boolean nuevo = entra == null;
             if (nuevo) {
                 // One new resguardo per person and área; the vehicles, in one of their own.
-                String clave = CalidadDatosService.clavePalabras(p.aQuien()) + "|" + b.getArea() + "|" + ReporteParqueVehicularService.esVehiculo(b);
+                String clave = CalidadDatosService.clavePalabras(p.aQuien()) + "|" + b.getArea() + "|" + ReporteParqueVehicularService.esVehiculo(b)
+                    + (temporal && p.sale() != null ? "|" + p.sale().getId() : "");
                 entra = nuevos.computeIfAbsent(clave, k -> {
                     Resguardo r = new Resguardo();
                     r.setId(UUID.randomUUID().toString());
                     r.setResguardanteNombre(p.aQuien());
-                    r.setResguardanteCargo(cargoDe(p.aQuien(), resguardos));
+                    r.setResguardanteCargo(temporal && p.sale() != null ? ResguardoService.cargoDeEncargado(p.sale())
+                        : cargoDe(p.aQuien(), resguardos));
                     r.setResguardanteArea(b.getArea());
                     r.setItems(new ArrayList<>());
                     return r;
@@ -157,6 +177,10 @@ public class CambioDePersona {
             ResguardoItem suyo = p.sale() == null ? null : p.sale().getItems().stream()
                 .filter(it -> b.getId().equals(it.getProductoId())).findFirst().orElse(null);
             ResguardoItem renglon = ResguardoService.renglon(b);
+            if (temporal) {
+                renglon.setTemporalDe(p.sale() != null ? ResguardoService.temporalDe(p.sale()) : p.de());
+                renglon.setTemporalDesde(LocalDate.now());
+            }
             if (nuevo) entra.getItems().add(renglon);
             cambios.add(new CambioDeManos(b.getId(), b.getCodigo(), b.getArea(), p.sale() == null ? null : p.sale().getId(),
                 entra.getId(), renglon, p.aQuien()));
@@ -173,7 +197,8 @@ public class CambioDePersona {
             List<String> partes = new ArrayList<>();
             if (quitados.containsKey(id)) partes.add("se quitó " + String.join("; ", quitados.get(id)));
             if (agregados.containsKey(id)) partes.add("se agregó " + String.join("; ", agregados.get(id)));
-            notas.put(id, hoy + ": " + String.join(", y ", partes) + ". Motivo: " + por + ".");
+            notas.put(id, hoy + ": " + String.join(", y ", partes) + ". Motivo: " + por
+                + (temporal ? ", temporal: en lo que llega quien ocupe el puesto" : "") + ".");
         }
         Set<String> vacios = repo.cambiarDeManos(cambios, List.copyOf(nuevos.values()), notas, Set.of());
         ProductosEnMemoria.invalidar();   // products.resguardante follows the resguardo

@@ -60,10 +60,10 @@
 /* Wrap instead of ellipsizing — five cards share ~990px at the default window size. */
 .qa-card-title, .qa-card-hint { -fx-wrap-text: true; }
 .qa-card-icon-indigo { -fx-icon-color: sibim-indigo-darker; -fx-icon-size: 22; }
-.qa-card-icon-green  { -fx-icon-color: #059669; -fx-icon-size: 22; }
-.qa-card-icon-amber  { -fx-icon-color: sibim-amber; -fx-icon-size: 22; }
-.qa-card-icon-blue   { -fx-icon-color: #9F2241; -fx-icon-size: 22; }
-.qa-card-icon-violet { -fx-icon-color: sibim-violet; -fx-icon-size: 22; }
+.qa-card-icon-green  { -fx-icon-color: sibim-indigo-darker; -fx-icon-size: 22; }
+.qa-card-icon-amber  { -fx-icon-color: sibim-indigo-darker; -fx-icon-size: 22; }
+.qa-card-icon-blue   { -fx-icon-color: sibim-indigo-darker; -fx-icon-size: 22; }
+.qa-card-icon-violet { -fx-icon-color: sibim-indigo-darker; -fx-icon-size: 22; }
 
 /* Section divider labels ("RESUMEN DEL INVENTARIO", etc.) */
 .dash-section-label {
@@ -330,6 +330,8 @@
    in Java) can never visually drift apart again. */
 .empty-icon-lg { -fx-icon-size: 52; -fx-icon-color: #CBD5E1; }
 .empty-state-icon { -fx-icon-size: 34; -fx-icon-color: sibim-indigo; }
+.empty-state-icon-chico { -fx-padding: 11; }
+.empty-state-icon-chico .empty-state-icon { -fx-icon-size: 24; }
 
 /* Pie chart empty state overlay */
 .pie-empty-state { -fx-min-height: 140; }

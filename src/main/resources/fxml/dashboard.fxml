@@ -152,8 +152,9 @@
         </Button>
     </HBox>
 
-    <!-- Stats grid — 1×4 -->
-    <GridPane fx:id="statsGrid" hgap="14" vgap="14">
+    <!-- The figures and, for Patrimonio, how the inventory is going (AvanceInventario) -->
+    <HBox spacing="14">
+    <GridPane fx:id="statsGrid" hgap="14" vgap="14" HBox.hgrow="ALWAYS">
         <columnConstraints>
             <ColumnConstraints hgrow="ALWAYS" percentWidth="25"/>
             <ColumnConstraints hgrow="ALWAYS" percentWidth="25"/>
@@ -253,6 +254,16 @@
             </VBox>
         </VBox>
     </GridPane>
+    <VBox fx:id="anillosCard" styleClass="card, anillos-card" spacing="8" visible="false" managed="false">
+        <HBox alignment="CENTER_LEFT" spacing="6">
+            <Label text="CÓMO VA EL INVENTARIO" styleClass="rich-stat-label"/>
+            <Label fx:id="helpAnillos" text="?" styleClass="help-badge">
+                <tooltip><Tooltip text="De todos los bienes, cuántos ya tienen cada dato. Un clic en un anillo abre dónde se completa lo que falta." wrapText="true" maxWidth="260"/></tooltip>
+            </Label>
+        </HBox>
+        <HBox fx:id="anillosBox" spacing="4" alignment="CENTER" VBox.vgrow="ALWAYS"/>
+    </VBox>
+    </HBox>
 
     <!-- ══════════════════════════════════════════════════════════
          SECCIÓN: ACTIVIDAD RECIENTE

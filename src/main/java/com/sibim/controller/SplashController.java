@@ -18,11 +18,23 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.Group;
 import javafx.scene.Node;
-import javafx.scene.control.ProgressBar;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.Arc;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Polyline;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.SVGPath;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
@@ -43,12 +55,12 @@ public class SplashController {
     @FXML private Region logoPulse2;
     @FXML private Region splashSep;
     @FXML private StackPane logoBadge;
-    @FXML private Label lblTitle;
+    @FXML private HBox titulo;
     @FXML private Label lblSubtitle;
     @FXML private Label lblOrg;
     @FXML private Label lblVersion;
     @FXML private VBox progressBox;
-    @FXML private ProgressBar progressBar;
+    @FXML private HBox pasos;
     @FXML private Label lblStatus;
 
     private static final double LOGO_SIZE = 68;
@@ -68,64 +80,175 @@ public class SplashController {
     private static volatile boolean dbInitFinished = false;
     static boolean isDbInitFinished() { return dbInitFinished; }
 
+    // ── Los pasos: lo que de verdad va pasando ────────────────────────────────
+
+    /** One of the three steps of the start: a circle that turns while it happens and is ticked when it did. */
+    private static final class Paso {
+        final HBox caja = new HBox(8);
+        final Label texto;
+        private final Circle aro = new Circle(8.5), lleno = new Circle(8.5);
+        private final Arc gira = new Arc(0, 0, 8.5, 8.5, 90, 100);
+        private final Group marca;
+        private final Polyline palomita = new Polyline(-3.6, 0.4, -1, 3, 4, -2.6);
+        private RotateTransition vuelta;
+
+        Paso(String nombre) {
+            texto = new Label(nombre);
+            texto.getStyleClass().add("splash-paso");
+            aro.setFill(Color.TRANSPARENT);
+            aro.setStroke(Color.web("#E28FA6", 0.35));
+            aro.setStrokeWidth(1.5);
+            gira.setFill(Color.TRANSPARENT);
+            gira.setStroke(Color.web("#E28FA6"));
+            gira.setStrokeWidth(1.8);
+            gira.setStrokeLineCap(StrokeLineCap.ROUND);
+            gira.setVisible(false);
+            lleno.setFill(Color.web("#B5304F"));
+            palomita.setStroke(Color.WHITE);
+            palomita.setStrokeWidth(1.8);
+            palomita.setStrokeLineCap(StrokeLineCap.ROUND);
+            palomita.setStrokeLineJoin(StrokeLineJoin.ROUND);
+            palomita.setFill(Color.TRANSPARENT);
+            marca = new Group(lleno, palomita);
+            marca.setScaleX(0);
+            marca.setScaleY(0);
+            StackPane bola = new StackPane(aro, new Group(gira), marca);
+            bola.setMinSize(19, 19);
+            caja.getChildren().addAll(bola, texto);
+            caja.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        }
+
+        void empieza() {
+            texto.getStyleClass().add("splash-paso-vivo");
+            gira.setVisible(true);
+            if (!AnimationUtils.isEnabled()) return;
+            vuelta = new RotateTransition(Duration.millis(800), gira);
+            vuelta.setByAngle(360);
+            vuelta.setInterpolator(Interpolator.LINEAR);
+            vuelta.setCycleCount(Animation.INDEFINITE);
+            vuelta.play();
+        }
+
+        /** @param aviso it went on without it (no connection): amber, and it says so */
+        void listo(String como, boolean aviso) {
+            parar();
+            gira.setVisible(false);
+            if (como != null) texto.setText(como);
+            if (!texto.getStyleClass().contains("splash-paso-vivo")) texto.getStyleClass().add("splash-paso-vivo");
+            if (aviso) {
+                lleno.setFill(Color.web("#B45309"));
+                palomita.getPoints().setAll(0.0, -3.6, 0.0, 0.8, 0.0, 3.4, 0.0, 3.5);
+            }
+            ScaleTransition pop = new ScaleTransition(Duration.millis(260), marca);
+            pop.setToX(1);
+            pop.setToY(1);
+            pop.setInterpolator(Interpolator.SPLINE(0.3, 0.9, 0.4, 1));
+            AnimationUtils.reproducir(pop);
+        }
+
+        void parar() { if (vuelta != null) { vuelta.stop(); vuelta = null; } }
+    }
+
+    private final Paso conexion = new Paso("Conexión"), datos = new Paso("Datos"), listo = new Paso("Listo");
+    private long inicio;
+
+    /** Not before {@code ms} since it opened, so each thing is seen when its turn comes. */
+    private void desde(int ms, Runnable que) {
+        long falta = AnimationUtils.isEnabled() ? ms - (System.nanoTime() - inicio) / 1_000_000 : 0;
+        if (falta <= 0) { que.run(); return; }
+        PauseTransition p = new PauseTransition(Duration.millis(falta));
+        p.setOnFinished(e -> que.run());
+        p.play();
+    }
+
     /**
-     * Entrance: window fades in, badge springs in (0.78→1.06→1.0 overshoot), then wordmark,
-     * subtitle, separator and progress box rise in staggered. Two sonar rings breathe out from
-     * the badge. Bar fills non-linearly and status text crossfades through startup phases.
+     * Entrance (1-dic-2026: «el que se dibuja me encantó»): the box is drawn with a white line, it fills, a
+     * light goes across it and «SIBIM» comes out letter by letter. Under it, the steps of the start, ticked
+     * when each one really happened (they used to be four texts by the clock). It lasts what the drawing
+     * does, 2 seconds, and goes on as soon as the database answers (it was 3.4 whatever happened).
      * With animations disabled everything simply shows at once.
      */
     @FXML
     public void initialize() {
-        progressBar.setProgress(0);
+        inicio = System.nanoTime();
         lblVersion.setText("v" + UpdateChecker.currentVersion());
         dbInitFinished = false;
+        pasos.getChildren().setAll(conexion.caja, datos.caja, listo.caja);
+        conexion.empieza();
         Thread.ofVirtual().name("db-init").start(this::initDatabase);
 
-        FadeTransition rootFade = new FadeTransition(Duration.millis(300), splashRoot);
+        FadeTransition rootFade = new FadeTransition(AnimationUtils.duracion(300), splashRoot);
         rootFade.setFromValue(0); rootFade.setToValue(1);
         rootFade.setInterpolator(Interpolator.EASE_OUT);
+        rootFade.play();
 
-        revealSpring(markWrap,   80);
-        reveal(lblTitle,        280, 8, 1);
-        reveal(lblSubtitle,     370, 8, 1);
-        reveal(splashSep,       460, 0, 1);
-        reveal(progressBox,     500, 8, 1);
+        revealSpring(markWrap, 60);
+        dibujarMarca();
+        escribirTitulo();
+        reveal(lblSubtitle,    1250, 8, 1);
+        reveal(splashSep,      1150, 0, 1);
+        reveal(progressBox,     350, 8, 1);
         reveal(lblOrg,          640, 0, 1);
         reveal(lblVersion,      640, 0, 1);
 
-        // Non-linear fill; stops at 88 % so the bar never falsely reaches 100 % before the DB is ready
-        Timeline progressAnim = new Timeline(
-            new KeyFrame(Duration.ZERO,           new KeyValue(progressBar.progressProperty(), 0.0)),
-            new KeyFrame(Duration.millis(400),    new KeyValue(progressBar.progressProperty(), 0.18, Interpolator.EASE_IN)),
-            new KeyFrame(Duration.millis(1000),   new KeyValue(progressBar.progressProperty(), 0.52, Interpolator.EASE_BOTH)),
-            new KeyFrame(Duration.millis(1650),   new KeyValue(progressBar.progressProperty(), 0.82, Interpolator.EASE_BOTH)),
-            new KeyFrame(Duration.millis(2200),   new KeyValue(progressBar.progressProperty(), 0.88, Interpolator.EASE_OUT))
-        );
-        progressAnim.setDelay(Duration.millis(500));
-
-        Timeline statusAnim = new Timeline(
-            new KeyFrame(Duration.millis(0),    e -> setStatus("Iniciando sistema…")),
-            new KeyFrame(Duration.millis(700),  e -> setStatus("Conectando base de datos…")),
-            new KeyFrame(Duration.millis(1400), e -> setStatus("Cargando módulos…")),
-            new KeyFrame(Duration.millis(2100), e -> setStatus("Preparando interfaz…"))
-        );
-        statusAnim.setDelay(Duration.millis(500));
-
-        startPulse();
-
-        PauseTransition hold = new PauseTransition(Duration.millis(300));
-        hold.setOnFinished(e -> {
+        desde(1500, this::startPulse);
+        desde(2000, () -> {
             animReady = true;
-            if (!dbReady) {
-                progressBar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
-                startDotAnimation();
-            }
             maybeTransition();
         });
+        // Still waiting: the network is slow, and it says what for.
+        desde(3500, () -> { if (!dbReady && !finishing) startDotAnimation(); });
+    }
 
-        ParallelTransition entrance = new ParallelTransition(rootFade, progressAnim, statusAnim);
-        entrance.setOnFinished(e -> hold.play());
-        entrance.play();
+    /** 30 px, as the icon was. */
+    private static final double ESCALA = 30 / 24.0;
+
+    private void dibujarMarca() {
+        SVGPath llena = com.sibim.util.MarcaSibim.llena(Color.WHITE);
+        Group dibujo = new Group(llena);
+        dibujo.setScaleX(ESCALA);
+        dibujo.setScaleY(ESCALA);
+        logoBadge.getChildren().setAll(dibujo);
+        if (!AnimationUtils.isEnabled()) return;
+
+        llena.setOpacity(0);
+        Timeline linea = new Timeline();
+        Group trazos = com.sibim.util.MarcaSibim.trazos(Color.WHITE, 0.75);
+        com.sibim.util.MarcaSibim.dibuja(linea, trazos, 280, 800);
+        dibujo.getChildren().add(trazos);
+        linea.getKeyFrames().addAll(
+            new KeyFrame(Duration.millis(1380), new KeyValue(llena.opacityProperty(), 0), new KeyValue(trazos.opacityProperty(), 1)),
+            new KeyFrame(Duration.millis(1640), new KeyValue(llena.opacityProperty(), 1, Interpolator.EASE_OUT), new KeyValue(trazos.opacityProperty(), 0, Interpolator.EASE_IN)));
+
+        // The light that goes across it when it is done.
+        Rectangle brillo = new Rectangle(26, 110, new LinearGradient(0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
+            new Stop(0, Color.TRANSPARENT), new Stop(0.5, Color.rgb(255, 255, 255, 0.38)), new Stop(1, Color.TRANSPARENT)));
+        brillo.setRotate(18);
+        brillo.setTranslateX(-70);
+        StackPane capa = new StackPane(brillo);
+        capa.setMouseTransparent(true);
+        capa.setMinSize(LOGO_SIZE, LOGO_SIZE);
+        capa.setMaxSize(LOGO_SIZE, LOGO_SIZE);
+        Rectangle recorte = new Rectangle(LOGO_SIZE, LOGO_SIZE);
+        recorte.setArcWidth(36);
+        recorte.setArcHeight(36);
+        capa.setClip(recorte);
+        logoBadge.getChildren().add(capa);
+        linea.getKeyFrames().addAll(
+            new KeyFrame(Duration.millis(1500), new KeyValue(brillo.translateXProperty(), -70)),
+            new KeyFrame(Duration.millis(2150), new KeyValue(brillo.translateXProperty(), 70, Interpolator.EASE_BOTH)));
+        linea.play();
+    }
+
+    /** «SIBIM», letter by letter. */
+    private void escribirTitulo() {
+        String s = "SIBIM";
+        for (int i = 0; i < s.length(); i++) {
+            Label l = new Label(s.substring(i, i + 1));
+            l.getStyleClass().add("splash-title");
+            titulo.getChildren().add(l);
+            reveal(l, 850 + i * 85, 8, 1);
+        }
     }
 
     /** Fade a node in with an optional rise after {@code delayMs}. */
@@ -195,20 +318,6 @@ public class SplashController {
         return anim;
     }
 
-    /** Swap the status line with a quick crossfade instead of a hard text change. */
-    private void setStatus(String text) {
-        if (!AnimationUtils.isEnabled()) { lblStatus.setText(text); return; }
-        FadeTransition out = new FadeTransition(Duration.millis(90), lblStatus);
-        out.setToValue(0);
-        out.setOnFinished(e -> {
-            lblStatus.setText(text);
-            FadeTransition in = new FadeTransition(Duration.millis(170), lblStatus);
-            in.setToValue(1);
-            in.play();
-        });
-        out.play();
-    }
-
     private void startDotAnimation() {
         String base = "Conectando";
         String[] frames = { base, base + ".", base + "..", base + "..." };
@@ -224,27 +333,24 @@ public class SplashController {
 
     private void stopLoops() {
         if (dotAnim != null) { dotAnim.stop(); dotAnim = null; }
+        lblStatus.setText("");
+        conexion.parar();
+        datos.parar();
         for (Animation a : pulseAnims) a.stop();
         pulseAnims.clear();
         if (logoPulse  != null) logoPulse.setOpacity(0);
         if (logoPulse2 != null) logoPulse2.setOpacity(0);
     }
 
-    /** Once both the intro and the database are done: close the bar to 100 %, say "Listo", beat, continue. */
+    /** Once both the drawing and the database are done: «Listo» is ticked, a beat, and on. */
     private void maybeTransition() {
         if (!(animReady && dbReady) || finishing) return;
         finishing = true;
         stopLoops();
-        setStatus("Listo");
-        if (progressBar.getProgress() < 0) progressBar.setProgress(0.9);   // was the indeterminate sweep
-        Timeline close = new Timeline(new KeyFrame(Duration.millis(260),
-            new KeyValue(progressBar.progressProperty(), 1.0, Interpolator.EASE_BOTH)));
-        close.setOnFinished(e -> {
-            PauseTransition beat = new PauseTransition(Duration.millis(160));
-            beat.setOnFinished(x -> Platform.runLater(this::afterEntrance));
-            beat.play();
-        });
-        close.play();
+        listo.listo(null, false);
+        PauseTransition beat = new PauseTransition(Duration.millis(AnimationUtils.isEnabled() ? 420 : 120));
+        beat.setOnFinished(x -> Platform.runLater(this::afterEntrance));
+        beat.play();
     }
 
     private void initDatabase() {
@@ -254,8 +360,10 @@ public class SplashController {
             if (demoRequested) {
                 log.info("DEMO_MODE=true — iniciando en modo demo (datos ficticios en memoria).");
                 DatabaseConfig.setDemoMode(true);
+                Platform.runLater(() -> pasoConexion("Demostración", false));
             } else {
                 DatabaseConfig.init();
+                Platform.runLater(() -> pasoConexion(null, false));
                 MigrationRunner.asegurarEsquema();
                 firstRunAdmin = seedAdminIfEmpty();
                 try {
@@ -286,6 +394,8 @@ public class SplashController {
             log.info("Iniciando en modo offline.");
             DatabaseConfig.setOfflineMode(true);
             demoRequested = false;
+            boolean esquema = motivoOffline != null;
+            Platform.runLater(() -> pasoConexion(esquema ? "Por actualizar" : "Sin conexión", true));
         } finally {
             // The organigrama/prefixes from the areas table (or this PC's last copy when offline).
             new com.sibim.service.AreaService().cargarCatalogo();
@@ -295,11 +405,20 @@ public class SplashController {
                 }
             }
             dbInitFinished = true;
-            Platform.runLater(() -> {
+            Platform.runLater(() -> desde(1500, () -> {
+                datos.listo(DatabaseConfig.isOfflineMode() ? "Datos de esta PC" : null, false);
+                listo.empieza();
                 dbReady = true;
                 maybeTransition();
-            });
+            }));
         }
+    }
+
+    private void pasoConexion(String como, boolean aviso) {
+        desde(950, () -> {
+            conexion.listo(como, aviso);
+            datos.empieza();
+        });
     }
 
     private void afterEntrance() {

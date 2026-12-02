@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  *
  * <p>Placas, estatus and tarjeta de circulación came in the descripción of the
  * vehicle list; submarca and año come together in modelo ("NP300 2023"). What
- * the inventory has no field for (color, cilindraje) is left to fill by hand.
+ * the inventory has no field for is left to fill by hand (the cilindraje has one since V37, 2-dic-2026).
  * RFC, domicilio and who signs come from Configuración.
  */
 public class ReporteResguardoVehicularService extends ReporteService {
@@ -158,7 +158,7 @@ public class ReporteResguardoVehicularService extends ReporteService {
         fila(t5, "TIPO", mayus(p.getTipoBien()), "NO. DE SERIE", mayus(p.getNumeroSerie()), bold);
         fila(t5, "MARCA", mayus(p.getMarca()), "NO. DE MOTOR", mayus(p.getNoMotor()), bold);
         fila(t5, "SUBMARCA", v.submarca(), "COLOR", mayus(p.getColor()), bold);
-        fila(t5, "MODELO", v.anio(), "CILINDRAJE", "", bold);
+        fila(t5, "MODELO", v.anio(), "CILINDRAJE", mayus(p.getCilindraje()), bold);
         fila(t5, "FACTURA No.", mayus(p.getNumeroFactura()), "No. DE PLACAS", v.placas(), bold);
         fila(t5, "ORIGINAL Y/O", hay(p.getNumeroFactura()) || hay(p.getFolioFiscal()) ? "FACTURA" : "", "DOCUMENTOS", v.documentos(), bold);
         fila(t5, "A NOMBRE DE:", "MUNICIPIO DE " + d.municipio().toUpperCase(ES), "VALOR EN LIBROS",

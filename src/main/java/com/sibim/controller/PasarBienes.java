@@ -50,11 +50,12 @@ final class PasarBienes {
             .toList();
         PasarResguardoDialog.pedir(suyos, aQuien, delQueRecibe).ifPresent(d ->
             DialogUtil.runAsyncWithProgress(scene, "Pasando los bienes…",
-                () -> new ResguardoService().pasarAOtraPersona(suyos, aQuien, d.cargo(), d.motivo()),
+                () -> new ResguardoService().pasarAOtraPersona(suyos, aQuien, d.cargo(), d.motivo(), d.temporal()),
                 nuevo -> {
                     int n = nuevo.getItems() == null ? bienes : nuevo.getItems().size();
                     NotificacionUtil.exito(scene, FormatUtils.plural(n, "bien pasó", "bienes pasaron") + " a "
-                        + nuevo.getResguardanteNombre() + " en el resguardo " + nuevo.getNumero());
+                        + nuevo.getResguardanteNombre() + " en el resguardo " + nuevo.getNumero()
+                        + (d.temporal() ? ", como temporales" : ""));
                     if (ConfirmacionUtil.elegir("Resguardo " + nuevo.getNumero(),
                             "¿Abrir el PDF para que " + nuevo.getResguardanteNombre() + " lo firme?", "Abrir el PDF", "Ahora no"))
                         FichaPersona.generarUno(nuevo, scene);

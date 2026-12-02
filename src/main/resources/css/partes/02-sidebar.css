@@ -43,7 +43,7 @@
     -fx-text-fill: white;
     -fx-font-size: 15px;
     -fx-font-weight: bold;
-    -fx-padding: 5 10;
+    -fx-padding: 0;
     -fx-min-width: 36;
     -fx-min-height: 36;
     -fx-max-width: 36;
@@ -51,6 +51,7 @@
     -fx-alignment: CENTER;
     -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.35), 8, 0, 0, 2);
 }
+.sidebar-logo-badge .ikonli-font-icon { -fx-icon-color: white; -fx-icon-size: 20px; }
 .sidebar-logo {
     -fx-font-size: 17px;
     -fx-font-weight: bold;
@@ -253,69 +254,7 @@
    are visually scannable at a glance.
    ═══════════════════════════════════════════════════════════════════ */
 
-/* OPERACIONES — teal */
-.nav-btn.nav-ops:hover {
-    -fx-background-color: #EEF5F2;
-    -fx-text-fill: #1B4A3F;
-    -fx-border-color: transparent transparent transparent rgba(35,91,78,0.55);
-}
-.nav-btn.nav-ops:hover .nav-icon { -fx-icon-color: #235B4E; }
-.nav-btn.nav-ops:pressed { -fx-background-color: #D3E6E0; }
-.nav-btn.nav-ops.nav-active,
-.nav-btn.nav-ops.nav-active:hover,
-.nav-btn.nav-ops.nav-active:armed {
-    -fx-background-color: #EEF5F2;
-    -fx-text-fill: #1B4A3F;
-    -fx-border-color: transparent transparent transparent #235B4E;
-}
-.nav-btn.nav-ops.nav-active .nav-icon { -fx-icon-color: #235B4E; }
-.nav-btn.nav-ops:focus-visible,
-.nav-btn.nav-ops.nav-active:focus-visible {
-    -fx-background-color: #235B4E, #EEF5F2;
-    -fx-background-insets: 0, 2;
-    -fx-background-radius: 12, 10;
-}
-
-/* CONTROL PATRIMONIAL — dorado, the institutional companion of the guinda
-   (violet sat badly next to it). Dark gold text keeps AA contrast on the tint. */
-.nav-btn.nav-ctrl:hover {
-    -fx-background-color: #FBF6EC;
-    -fx-text-fill: #6E5118;
-    -fx-border-color: transparent transparent transparent rgba(179,142,93,0.65);
-}
-.nav-btn.nav-ctrl:hover .nav-icon { -fx-icon-color: #9C7A3C; }
-.nav-btn.nav-ctrl:pressed { -fx-background-color: #F3E7CF; }
-.nav-btn.nav-ctrl.nav-active,
-.nav-btn.nav-ctrl.nav-active:hover,
-.nav-btn.nav-ctrl.nav-active:armed {
-    -fx-background-color: #FBF6EC;
-    -fx-text-fill: #6E5118;
-    -fx-border-color: transparent transparent transparent #B38E5D;
-}
-.nav-btn.nav-ctrl.nav-active .nav-icon { -fx-icon-color: #9C7A3C; }
-.nav-btn.nav-ctrl:focus-visible,
-.nav-btn.nav-ctrl.nav-active:focus-visible {
-    -fx-background-color: #B38E5D, #FBF6EC;
-    -fx-background-insets: 0, 2;
-    -fx-background-radius: 12, 10;
-}
-
-/* SISTEMA — slate */
-.nav-btn.nav-sys:hover { -fx-border-color: transparent transparent transparent rgba(100,116,139,0.55); }
-.nav-btn.nav-sys.nav-active,
-.nav-btn.nav-sys.nav-active:hover,
-.nav-btn.nav-sys.nav-active:armed {
-    -fx-background-color: sibim-surface;
-    -fx-text-fill: sibim-slate-700;
-    -fx-border-color: transparent transparent transparent sibim-slate-500;
-}
-.nav-btn.nav-sys.nav-active .nav-icon { -fx-icon-color: sibim-slate-600; }
-.nav-btn.nav-sys:focus-visible,
-.nav-btn.nav-sys.nav-active:focus-visible {
-    -fx-background-color: sibim-slate-600, sibim-surface;
-    -fx-background-insets: 0, 2;
-    -fx-background-radius: 12, 10;
-}
+/* One color for the page one is on, whatever its section (1-dic-2026: green, gold and gray said nothing). */
 
 /* Badge offset correction when sidebar is collapsed — the fixed -10px
    translate is tuned for the wide sidebar; reduce it for icon-only mode. */

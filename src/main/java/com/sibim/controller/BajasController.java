@@ -171,6 +171,7 @@ public class BajasController {
         // Como Préstamos, Comodatos y Entrega-recepción: aquí era un renglón suelto.
         table.setPlaceholder(com.sibim.util.EmptyStateUtil.build("mdi2a-archive-arrow-down-outline",
             "No hay bienes dados de baja", "Saldrán aquí, con su acta"));
+        com.sibim.util.Esqueleto.conCirculo(table, spinner);
         colFecha.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.of(colFecha));
 
@@ -291,7 +292,9 @@ public class BajasController {
 
     private void actualizarBotones() {
         List<Producto> sel = table.getSelectionModel().getSelectedItems();
-        Producto uno = table.getSelectionModel().getSelectedItem();
+        // From the list itself: inside this listener the table has not set its selected item
+        // yet, so with one baja picked «Reactivar» stayed off (2-dic-2026).
+        Producto uno = sel.size() == 1 ? sel.get(0) : null;
         btnReactivar.setDisable(uno == null || sel.size() > 1 || uno.isBajaDefinitiva());
         long pendientes = sel.stream().filter(p -> p != null && !p.isBajaDefinitiva()).count();
         btnDefinitiva.setDisable(pendientes == 0);
@@ -323,15 +326,20 @@ public class BajasController {
             if (area != null && !area.equals(p.getArea())) return false;
             if (anio != null && (p.getFechaBaja() == null || p.getFechaBaja().getYear() != anio)) return false;
             if (q.isEmpty()) return true;
-            return contiene(p.getNombre(), q) || contiene(p.getCodigo(), q) || contiene(p.getMotivoBaja(), q)
-                || contiene(p.getBajaDefinitivaDocumento(), q)
-                || contiene(p.getDictamenBaja(), q) || contiene(p.getNumeroActaBaja(), q) || contiene(p.getArea(), q);
+            // Every word, without accents (2-dic-2026: «tesoreria» found nothing), and also
+            // by número anterior, serie and resguardante, as in Bienes.
+            return DialogUtil.coincide(textoDeBusqueda(p), q);
         });
         lblResultados.setText(FormatUtils.plural(filtradas.size(), "resultado", "resultados"));
     }
 
-    private static boolean contiene(String s, String q) {
-        return s != null && s.toLowerCase().contains(q);
+    static String textoDeBusqueda(Producto p) {
+        StringBuilder sb = new StringBuilder();
+        for (String t : new String[]{p.getCodigo(), p.getNombre(), p.getMotivoBaja(), p.getBajaDefinitivaDocumento(),
+                p.getDictamenBaja(), p.getNumeroActaBaja(), p.getArea(), p.getNumeroSerie(), p.getResguardante(),
+                com.sibim.util.ProductoUtils.inventarioAnterior(p)})
+            if (t != null) sb.append(t).append(' ');
+        return sb.toString();
     }
 
     @FXML private void onRefresh() { cargar(); cargarSolicitudes(); }

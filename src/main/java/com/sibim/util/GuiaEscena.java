@@ -618,11 +618,26 @@ final class GuiaEscena {
     /** @param sola whether it starts by itself (animations on) */
     Vista vista(boolean sola) { return new Vista(sola); }
 
+    /** As it starts. */
+    private void alPrincipio() { inicial.forEach(DoubleProperty::set); }
+
+    /** @param espera how long its end stays */
+    private Timeline linea(int vueltas, double espera) {
+        Timeline l = new Timeline();
+        List<KeyValue> al = new ArrayList<>();
+        inicial.forEach((p, v) -> al.add(new KeyValue(p, v)));
+        l.getKeyFrames().add(new KeyFrame(Duration.ZERO, al.toArray(KeyValue[]::new)));
+        l.getKeyFrames().addAll(cuadros);
+        l.getKeyFrames().add(new KeyFrame(Duration.millis(t + espera)));
+        l.setCycleCount(vueltas);
+        return l;
+    }
+
     /** For the tests: how long it lasts. */
     double dura() { return t; }
 
     final class Vista extends javafx.scene.layout.HBox {
-        private final Timeline linea = new Timeline();
+        private final Timeline linea = linea(VUELTAS, 1900);
         private final Button ver = new Button();
         private final FontIcon dibujo = icono("mdi2p-pause", 14, TINTA);
 
@@ -639,12 +654,6 @@ final class GuiaEscena {
             tablero.setAccessibleRole(javafx.scene.AccessibleRole.IMAGE_VIEW);
             tablero.setAccessibleText("Animación: " + que);
 
-            List<KeyValue> al = new ArrayList<>();
-            inicial.forEach((p, v) -> al.add(new KeyValue(p, v)));
-            linea.getKeyFrames().add(new KeyFrame(Duration.ZERO, al.toArray(KeyValue[]::new)));
-            linea.getKeyFrames().addAll(cuadros);
-            linea.getKeyFrames().add(new KeyFrame(Duration.millis(t + 1900)));
-            linea.setCycleCount(VUELTAS);
             linea.setRate(0.85);
             linea.statusProperty().addListener((o, a, b) -> pintar());
 
@@ -665,7 +674,7 @@ final class GuiaEscena {
         }
 
         void ver() {
-            inicial.forEach(DoubleProperty::set);
+            alPrincipio();
             linea.playFromStart();
         }
 

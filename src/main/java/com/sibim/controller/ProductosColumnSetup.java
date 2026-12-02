@@ -5,6 +5,7 @@ import com.sibim.util.DialogUtil;
 import com.sibim.util.FormatUtils;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import java.util.List;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -94,12 +95,32 @@ class ProductosColumnSetup {
         col.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("nombre"));
         col.setCellFactory(column -> new TableCell<>() {
             private final Tooltip tip = new Tooltip();
-            { tip.setWrapText(true); tip.setMaxWidth(300); }
+            private final Label nombre = new Label(), detalle = new Label();
+            private final javafx.scene.layout.VBox dos = new javafx.scene.layout.VBox(1, nombre, detalle);
+            {
+                tip.setWrapText(true); tip.setMaxWidth(300);
+                nombre.getStyleClass().add("bien-nombre");
+                detalle.getStyleClass().add("bien-detalle");
+                for (Label l : List.of(nombre, detalle)) { l.setMinWidth(0); l.setMaxWidth(Double.MAX_VALUE); }
+                dos.setAlignment(Pos.CENTER_LEFT);
+                setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            }
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null) { setText(null); setTooltip(null); return; }
-                setText(item);
+                if (empty || item == null) { setText(null); setGraphic(null); setTooltip(null); return; }
                 Producto p = getTableRow() != null ? getTableRow().getItem() : null;
+                // Under the name, what tells one chair from another: its marca, modelo and serie.
+                String d = detalle(p);
+                boolean cabe = !d.isEmpty() && !filasCompactas();
+                nombre.setText(item);
+                detalle.setText(d);
+                detalle.setVisible(cabe);
+                detalle.setManaged(cabe);
+                // With nothing to say under it, the name takes both lines.
+                nombre.setWrapText(!cabe && !filasCompactas());
+                nombre.setMaxHeight(36);
+                setText(item);
+                setGraphic(dos);
                 if (p != null && p.getCreadoEn() != null) {
                     String fecha = p.getCreadoEn().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
                     tip.setText(item + "\n\nRegistrado el " + fecha
@@ -110,6 +131,27 @@ class ProductosColumnSetup {
                 setTooltip(tip);
             }
         });
+    }
+
+    /** What goes under a bien's name; the pieces first, when it is a lot. */
+    static String detalle(Producto p) {
+        if (p == null) return "";
+        List<String> partes = new java.util.ArrayList<>();
+        if (p.getStockActual() > 1) partes.add(com.sibim.util.FormatUtils.plural(p.getStockActual(), "pieza", "piezas"));
+        for (String s : new String[]{p.getMarca(), p.getModelo()}) if (dice(s)) partes.add(s.trim());
+        if (dice(p.getNumeroSerie())) partes.add("serie " + p.getNumeroSerie().trim());
+        return String.join(" · ", partes);
+    }
+
+    /** «S/M», «SIN MARCA», «NA»… don't say anything. */
+    private static boolean dice(String s) {
+        if (s == null || s.isBlank()) return false;
+        String u = s.trim().toUpperCase();
+        return !u.startsWith("SIN ") && !u.matches("(S/?[A-Z]{1,2}|N/?A|NO APLICA|NINGUN[AO]|-+|\\.)");
+    }
+
+    private static boolean filasCompactas() {
+        return java.util.prefs.Preferences.userRoot().node("sibim/ui/density").getInt("index", 1) == 0;
     }
 
     static void configureCodigo(TableColumn<Producto, String> col) {
@@ -266,7 +308,7 @@ class ProductosColumnSetup {
     }
 
     static void configureRowFactory(TableView<Producto> table,
-                                    Supplier<String> highlightIdSupplier) {
+                                    java.util.function.Predicate<String> iluminado) {
         table.setRowFactory(tv -> new TableRow<>() {
             @Override
             protected void updateItem(Producto p, boolean empty) {
@@ -277,7 +319,7 @@ class ProductosColumnSetup {
                         case VENCIDO    -> getStyleClass().add("row-vencido");
                         default -> {}
                     }
-                    if (p.getId() != null && p.getId().equals(highlightIdSupplier.get()))
+                    if (p.getId() != null && iluminado.test(p.getId()))
                         getStyleClass().add("row-new");
                 }
             }

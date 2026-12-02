@@ -198,6 +198,8 @@ public class OrganigramaController {
 
     private void loadData(boolean showSuccessToast) {
         spinner.setVisible(true); spinner.setManaged(true);
+        com.sibim.util.Esqueleto esqueleto = orgTree.getChildren().isEmpty() ? com.sibim.util.Esqueleto.renglones() : null;
+        if (esqueleto != null) orgTree.getChildren().add(esqueleto);
         dataLoader.load(
             data -> {
                 productosPorArea  = data.productosPorArea();
@@ -220,6 +222,7 @@ public class OrganigramaController {
             e -> {
                 log.error("No se pudo cargar el organigrama", e);
                 spinner.setVisible(false); spinner.setManaged(false);
+                orgTree.getChildren().remove(esqueleto);
                 NotificacionUtil.errorConAccion(searchField.getScene(), "No se pudo cargar el organigrama", "Reintentar", () -> loadData(false));
             }
         );

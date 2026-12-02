@@ -119,16 +119,30 @@ public class ProductoRepository {
         return conds.isEmpty() ? "" : " WHERE " + String.join(" AND ", conds);
     }
 
+    /** A search comes out by name; without it, what was touched last goes first: by name, the screen of
+     *  Bienes always opened on seven identical cameras whose name starts with «[» (1-dic-2026). */
+    private static boolean porNombre(ProductoFiltro f) { return f.busqueda() != null && !f.busqueda().isBlank(); }
+
+    static java.util.Comparator<Producto> ordenDeLista(ProductoFiltro f) {
+        java.util.Comparator<Producto> nombre = java.util.Comparator.comparing(Producto::getNombre, java.util.Comparator.nullsLast(String::compareTo));
+        if (porNombre(f)) return nombre;
+        return java.util.Comparator.comparing(Producto::getActualizadoEn, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))
+            .thenComparing(Producto::getArea, java.util.Comparator.nullsLast(String::compareTo))
+            .thenComparing(p -> p.getCodigo() == null ? 0 : p.getCodigo().length())
+            .thenComparing(Producto::getCodigo, java.util.Comparator.nullsLast(String::compareTo));
+    }
+
     /** Returns one page of products matching the given filters (LIMIT/OFFSET). */
     public List<Producto> findPaginated(ProductoFiltro f, int limit, int offset) throws SQLException {
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) {
             List<Producto> all = findAll(f.incluirBaja());
-            return applyClientFilters(all, f).stream().skip(offset).limit(limit).toList();
+            return applyClientFilters(all, f).stream().sorted(ordenDeLista(f)).skip(offset).limit(limit).toList();
         }
         List<Object> params = new ArrayList<>();
         String where = buildFiltroWhere(f, params);
-        String sql = BASE_SELECT + where + " ORDER BY p.nombre LIMIT ? OFFSET ?";
+        String sql = BASE_SELECT + where + (porNombre(f) ? " ORDER BY p.nombre"
+            : " ORDER BY p.updated_at DESC NULLS LAST, p.area, LENGTH(p.codigo), p.codigo") + " LIMIT ? OFFSET ?";
         params.add(limit); params.add(offset);
         return queryDynamic(sql, params);
     }
@@ -521,8 +535,8 @@ public class ProductoRepository {
                 fecha_adquisicion, vida_util_anios, valor_residual, etiquetado,
                 proxima_revision, notas_mantenimiento, estado_fisico, numero_factura,
                 clave_armonizada, color, no_motor, tipo_bien, no_tarjeta_circulacion, no_poliza_seguro,
-                folio_fiscal, created_at, updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, NOW()),NOW())
+                folio_fiscal, cilindraje, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, NOW()),NOW())
             ON CONFLICT (id) DO UPDATE SET
                 nombre = EXCLUDED.nombre,
                 codigo = EXCLUDED.codigo,
@@ -557,6 +571,7 @@ public class ProductoRepository {
                 no_tarjeta_circulacion = EXCLUDED.no_tarjeta_circulacion,
                 no_poliza_seguro = EXCLUDED.no_poliza_seguro,
                 folio_fiscal = EXCLUDED.folio_fiscal,
+                cilindraje = EXCLUDED.cilindraje,
                 updated_at = NOW()
             RETURNING stock_actual, area, created_at, updated_at
             """;
@@ -598,12 +613,13 @@ public class ProductoRepository {
             ps.setString(34, p.getNoTarjetaCirculacion());
             ps.setString(35, p.getNoPolizaSeguro());
             ps.setString(36, p.getFolioFiscal());
+            ps.setString(37, p.getCilindraje());
             // Dates come from the server's clock, not this PC's: the "someone else
             // changed it" check compares updated_at values, and a PC with the
             // wrong time would make an edit look older or newer than it is. A
             // bien that already has its created_at (made offline, restored) keeps it.
-            if (p.getCreadoEn() != null) ps.setTimestamp(37, Timestamp.valueOf(p.getCreadoEn()));
-            else ps.setNull(37, Types.TIMESTAMP);
+            if (p.getCreadoEn() != null) ps.setTimestamp(38, Timestamp.valueOf(p.getCreadoEn()));
+            else ps.setNull(38, Types.TIMESTAMP);
             // Reflect what the row actually holds now (stock/área may differ
             // from the object's on an update), and the new updated_at so a
             // second edit of this same object isn't rejected as stale.
@@ -1334,6 +1350,11 @@ public class ProductoRepository {
             p.setNoPolizaSeguro(rs.getString("no_poliza_seguro"));
         } catch (SQLException ignored) {
             // Columns added in V19 — ignore gracefully on older schemas
+        }
+        try {
+            p.setCilindraje(rs.getString("cilindraje"));
+        } catch (SQLException ignored) {
+            // Column added in V37 — ignore gracefully on older schemas
         }
         try {
             p.setFolioFiscal(rs.getString("folio_fiscal"));

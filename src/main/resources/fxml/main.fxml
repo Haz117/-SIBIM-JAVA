@@ -54,7 +54,10 @@
                  bottom of the sidebar and search is an icon (Ctrl+K works from anywhere). Padding is in CSS
                  (.sidebar-logo-area): a stylesheet value beats one set in FXML. -->
             <HBox spacing="8" alignment="CENTER_LEFT" styleClass="sidebar-logo-area">
-                <Label text="S" styleClass="sidebar-logo-badge"/>
+                <Label styleClass="sidebar-logo-badge" contentDisplay="GRAPHIC_ONLY" accessibleText="SIBIM">
+                    <!-- The box, as in the splash and the sign-in (it was an «S») -->
+                    <graphic><FontIcon iconLiteral="mdi2p-package-variant"/></graphic>
+                </Label>
                 <VBox fx:id="logoTextBox" spacing="0" HBox.hgrow="ALWAYS">
                     <Label text="SIBIM" styleClass="sidebar-logo"/>
                     <Label text="Bienes Municipales" styleClass="sidebar-app-sub" minWidth="-Infinity"/>
@@ -245,8 +248,8 @@
                 <tooltip><Tooltip fx:id="statusDbTooltip" text="Base de datos conectada (Supabase). Los cambios se guardan en tiempo real." wrapText="true" maxWidth="230"/></tooltip>
             </Label>
         </HBox>
-        <Separator orientation="VERTICAL" styleClass="status-separator"/>
-        <Label fx:id="statusUserLabel" text="—" styleClass="status-text"/>
+        <!-- Only who uses a shared account: whose account it is, the menu says -->
+        <Label fx:id="statusUserLabel" styleClass="status-text" visible="false" managed="false"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Label fx:id="statusVersionLabel" text="SIBIM" styleClass="sidebar-version"/>
         <Separator orientation="VERTICAL" styleClass="status-separator"/>

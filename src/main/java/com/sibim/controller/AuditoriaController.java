@@ -177,6 +177,7 @@ public class AuditoriaController {
 
         table.setPlaceholder(EmptyStateUtil.build("mdi2s-shield-lock-outline", "Sin registros con estos filtros",
             "Quita algún filtro, o cambia el periodo"));
+        com.sibim.util.Esqueleto.conCirculo(table, loadSpinner);
         table.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2) {
                 AuditLog sel = table.getSelectionModel().getSelectedItem();

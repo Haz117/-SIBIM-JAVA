@@ -726,6 +726,7 @@ public final class TutorialOverlay {
         if (s.foco() != null) {
             if (s.foco().startsWith("nav:")) n = mc.getNavButton(s.foco().substring(4));
             else if (outerStack.getScene() != null) n = outerStack.getScene().getRoot().lookup(s.foco());
+            if (n != null) Desplazamiento.mostrar(n);
         }
         if (!seVe(n) && s.navigateId() != null) n = mc.getNavButton(s.navigateId());
         return seVe(n) ? n : null;

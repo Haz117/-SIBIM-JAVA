@@ -57,7 +57,7 @@ class SplashControllerSmokeTest extends ControllerSmokeTestBase {
     @Test
     void nodosClavePresentes() {
         assertNotNull(lookup("#logoBadge").query(),    "logoBadge debe existir");
-        assertNotNull(lookup("#progressBar").query(),  "progressBar debe existir");
+        assertNotNull(lookup("#pasos").query(),        "pasos debe existir");
         assertNotNull(lookup("#lblStatus").query(),    "lblStatus debe existir");
         assertNotNull(lookup("#splashRoot").query(),   "splashRoot debe existir");
     }

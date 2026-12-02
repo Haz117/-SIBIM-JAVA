@@ -960,6 +960,16 @@ public final class DialogUtil {
         return empiezan;
     }
 
+    /** One text against what was typed, as {@link #coincidencias} does: every word, without
+     *  accents or case. For lists filtered with a predicate (Bajas, Actas). */
+    public static boolean coincide(String texto, String consulta) {
+        String q = sinAcentos(consulta);
+        if (q.isBlank()) return true;
+        String t = sinAcentos(texto);
+        for (String palabra : q.trim().split("\\s+")) if (!t.contains(palabra)) return false;
+        return true;
+    }
+
     private static String sinAcentos(String s) {
         if (s == null) return "";
         return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)

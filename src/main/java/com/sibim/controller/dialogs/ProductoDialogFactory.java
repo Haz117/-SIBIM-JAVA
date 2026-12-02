@@ -549,7 +549,7 @@ public final class ProductoDialogFactory {
                     patrimonioTab.fResguardante, patrimonioTab.fNumeroFactura, patrimonioTab.fFolioFiscal, patrimonioTab.fEtiquetado,
                     patrimonioTab.fFechaAdq, patrimonioTab.fProximaRevision, patrimonioTab.fVidaUtil,
                     patrimonioTab.fValorResidual, patrimonioTab.fNotasMant, patrimonioTab.fClaveArm,
-                    patrimonioTab.fColor, patrimonioTab.fTipoBien, patrimonioTab.fNoMotor, patrimonioTab.fNoTarjeta,
+                    patrimonioTab.fColor, patrimonioTab.fTipoBien, patrimonioTab.fNoMotor, patrimonioTab.fCilindraje, patrimonioTab.fNoTarjeta,
                     patrimonioTab.fNoPoliza, patrimonioTab.lnkXml));
             for (javafx.scene.control.Control c : dePatrimonio) {
                 if (c == null) continue;
@@ -654,6 +654,7 @@ public final class ProductoDialogFactory {
             p.setColor(patrimonioTab.fColor.getText().trim().isEmpty() ? null : patrimonioTab.fColor.getText().trim());
             p.setTipoBien(patrimonioTab.fTipoBien.getText().trim().isEmpty() ? null : patrimonioTab.fTipoBien.getText().trim());
             p.setNoMotor(patrimonioTab.fNoMotor.getText().trim().isEmpty() ? null : patrimonioTab.fNoMotor.getText().trim());
+            p.setCilindraje(patrimonioTab.fCilindraje.getText().trim().isEmpty() ? null : patrimonioTab.fCilindraje.getText().trim().toUpperCase());
             p.setNoTarjetaCirculacion(patrimonioTab.fNoTarjeta.getText().trim().isEmpty() ? null : patrimonioTab.fNoTarjeta.getText().trim());
             p.setNoPolizaSeguro(patrimonioTab.fNoPoliza.getText().trim().isEmpty() ? null : patrimonioTab.fNoPoliza.getText().trim());
             dirty[0] = false;

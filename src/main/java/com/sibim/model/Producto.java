@@ -349,6 +349,10 @@ public class Producto implements Cloneable {
     public void setClaveArmonizada(String claveArmonizada) { this.claveArmonizada = claveArmonizada; }
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
+    /** «4 CIL.», «2.5 L», «1600 CC» (V37, 2-dic-2026). */
+    private String cilindraje;
+    public String getCilindraje() { return cilindraje; }
+    public void setCilindraje(String cilindraje) { this.cilindraje = cilindraje; }
     public String getNoMotor() { return noMotor; }
     public void setNoMotor(String noMotor) { this.noMotor = noMotor; }
     public String getTipoBien() { return tipoBien; }

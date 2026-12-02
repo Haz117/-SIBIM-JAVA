@@ -129,6 +129,10 @@ public abstract class BaseDocumentController<T> {
             return EmptyStateUtil.build("mdi2c-cloud-off-outline", "Sin documentos guardados en esta PC",
                 "Sin conexión se muestran los que esta PC consultó conectada. Lo que registres ahora "
                 + "se guarda aquí y se sube solo al volver la conexión.");
+        // The button of the header, offered where one is looking.
+        if (rootPane != null && rootPane.lookup("#btnNuevo") instanceof javafx.scene.control.Button nuevo
+                && nuevo.isVisible() && nuevo.isManaged() && nuevo.getOnAction() != null)
+            return EmptyStateUtil.build(emptyStateIcon(), emptyStateTitle(), emptyStateSubtitle(), nuevo.getText(), nuevo::fire);
         return EmptyStateUtil.build(emptyStateIcon(), emptyStateTitle(), emptyStateSubtitle());
     }
 
@@ -136,6 +140,7 @@ public abstract class BaseDocumentController<T> {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setItems(data);
         table.setPlaceholder(emptyState());
+        com.sibim.util.Esqueleto.conCirculo(table, spinner);
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         table.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2 && table.getSelectionModel().getSelectedItem() != null)

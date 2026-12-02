@@ -32,6 +32,7 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
     @FXML private VBox    statCardTotal;
     @FXML private VBox    statCardValor;
     @FXML private TableColumn<ActaEntregaRecepcion, String> colNumero;
+    @FXML private TableColumn<ActaEntregaRecepcion, String> colDe;
     @FXML private TableColumn<ActaEntregaRecepcion, String> colSaliente;
     @FXML private TableColumn<ActaEntregaRecepcion, String> colEntrante;
     @FXML private TableColumn<ActaEntregaRecepcion, String> colFecha;
@@ -47,6 +48,7 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
     @Override
     protected void setupColumns() {
         colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
+        if (colDe != null) colDe.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().deQue()));
         colSaliente.setCellValueFactory(c -> {
             String s = c.getValue().getAdminSaliente();
             String cargo = c.getValue().getCargoSaliente();
@@ -164,13 +166,12 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
         LocalDate desde = dpDesde != null ? dpDesde.getValue() : null;
         LocalDate hasta = dpHasta != null ? dpHasta.getValue() : null;
         List<ActaEntregaRecepcion> filtered = allData.stream()
-            .filter(a -> {
-                if (q == null || q.isBlank()) return true;
-                String lq = q.toLowerCase();
-                return (a.getNumero()       != null && a.getNumero().toLowerCase().contains(lq))
-                    || (a.getAdminSaliente() != null && a.getAdminSaliente().toLowerCase().contains(lq))
-                    || (a.getAdminEntrante() != null && a.getAdminEntrante().toLowerCase().contains(lq));
-            })
+            // Every word, without accents, also by cargo and observaciones (2-dic-2026).
+            .filter(a -> DialogUtil.coincide(String.join(" ", java.util.Objects.requireNonNullElse(a.getNumero(), ""),
+                java.util.Objects.requireNonNullElse(a.getAdminSaliente(), ""), java.util.Objects.requireNonNullElse(a.getCargoSaliente(), ""),
+                java.util.Objects.requireNonNullElse(a.getAdminEntrante(), ""), java.util.Objects.requireNonNullElse(a.getCargoEntrante(), ""),
+                java.util.Objects.requireNonNullElse(a.getObservaciones(), ""), a.deQue(),
+                java.util.Objects.requireNonNullElse(a.getMotivo(), "")), q))
             .filter(a -> {
                 LocalDate f = a.getFechaEntrega();
                 if (desde != null && (f == null || f.isBefore(desde))) return false;
@@ -200,6 +201,8 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
 
         GridPane g = DialogUtil.formGrid(160);
         String[][] rows = {
+            {"De:",                   a.deQue()},
+            {"Motivo:",               a.getMotivo() != null && !a.getMotivo().isBlank() ? a.getMotivo() : "—"},
             {"Funcionario saliente:", a.getAdminSaliente()},
             {"Cargo saliente:",       a.getCargoSaliente()  != null && !a.getCargoSaliente().isBlank()  ? a.getCargoSaliente()  : "—"},
             {"Funcionario entrante:", a.getAdminEntrante()},
@@ -234,117 +237,12 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
             return;
         }
         Scene scene = rootPane.getScene();
-
-        Dialog<ButtonType> dialog = new Dialog<>();
-        DialogUtil.applyOwner(dialog);
-        dialog.setTitle("Nueva Acta de Entrega-Recepción");
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setPrefWidth(580);
-        DialogUtil.applyStylesheet(dialog.getDialogPane());
-
-        HBox header = DialogUtil.gradientHeader("mdi2s-swap-horizontal-bold",
-            "Acta de Entrega-Recepción",
-            "Documento oficial para el cambio de administración",
-            AppColors.INFO, AppColors.INFO_D);
-
-        GridPane form = DialogUtil.formGrid(160);
-        int row = 0;
-
-        Label secSal = new Label("FUNCIONARIO SALIENTE");
-        secSal.getStyleClass().add("dialog-field-label");
-        form.add(secSal, 0, row++, 2, 1);
-        form.add(new Separator(), 0, row++, 2, 1);
-
-        TextField fNombreSal = new TextField(); fNombreSal.setPromptText("Nombre completo");
-        fNombreSal.getStyleClass().add("form-input");
-        TextField fCargoSal  = new TextField(); fCargoSal.setPromptText("Cargo o puesto");
-        fCargoSal.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Nombre *"), 0, row); form.add(fNombreSal, 1, row++);
-        form.add(DialogUtil.fieldLabel("Cargo"),   0, row); form.add(fCargoSal,  1, row++);
-
-        Label secEnt = new Label("FUNCIONARIO ENTRANTE");
-        secEnt.getStyleClass().add("dialog-field-label");
-        form.add(new Region(), 0, row++);
-        form.add(secEnt, 0, row++, 2, 1);
-        form.add(new Separator(), 0, row++, 2, 1);
-
-        TextField fNombreEnt = new TextField(); fNombreEnt.setPromptText("Nombre completo");
-        fNombreEnt.getStyleClass().add("form-input");
-        TextField fCargoEnt  = new TextField(); fCargoEnt.setPromptText("Cargo o puesto");
-        fCargoEnt.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Nombre *"), 0, row); form.add(fNombreEnt, 1, row++);
-        form.add(DialogUtil.fieldLabel("Cargo"),   0, row); form.add(fCargoEnt,  1, row++);
-
-        Label secGen = new Label("DATOS DEL ACTA");
-        secGen.getStyleClass().add("dialog-field-label");
-        form.add(new Region(), 0, row++);
-        form.add(secGen, 0, row++);
-        form.add(new Separator(), 0, row++, 2, 1);
-
-        DatePicker fFecha = new DatePicker(LocalDate.now());
-        fFecha.setMaxWidth(Double.MAX_VALUE);
-        fFecha.getStyleClass().add("form-input");
-        fFecha.setConverter(FormatUtils.datePickerConverter());
-
-        TextArea fObs = new TextArea(); fObs.setPromptText("Observaciones generales (opcional)");
-        fObs.setMaxHeight(70); fObs.setWrapText(true);
-        fObs.getStyleClass().add("form-input");
-
-        form.add(DialogUtil.fieldLabel("Fecha de entrega *"), 0, row); form.add(fFecha, 1, row++);
-        form.add(DialogUtil.fieldLabel("Observaciones"),      0, row); form.add(fObs,   1, row++);
-
-        Label infoLbl = new Label("El acta captura todo el inventario en su estado actual al generarla.");
-        infoLbl.setGraphic(new FontIcon("mdi2i-information-outline"));
-        infoLbl.getStyleClass().add("muted-sm");
-        infoLbl.setWrapText(true);
-
-        Label lblError = new Label();
-        lblError.getStyleClass().add("field-error-label");
-        lblError.setVisible(false);
-
-        VBox content = new VBox(10, header, form, infoLbl, lblError);
-        VBox.setMargin(infoLbl, new Insets(0, 22, 0, 22));
-        VBox.setMargin(lblError, new Insets(0, 22, 12, 22));
-        DialogUtil.setScrollableContent(dialog.getDialogPane(), content);
-
-        Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-        okBtn.setText("Generar Acta");
-        okBtn.getStyleClass().add("dialog-ok-btn");
-
-        AnimationUtils.staggeredFadeInUp(List.of(header, form), 280, 70);
-        Platform.runLater(fNombreSal::requestFocus);
-
-        okBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
-            lblError.setVisible(false);
-            if (fNombreSal.getText().isBlank()) {
-                lblError.setText("El nombre del funcionario saliente es obligatorio");
-                lblError.setVisible(true); AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fNombreEnt.getText().isBlank()) {
-                lblError.setText("El nombre del funcionario entrante es obligatorio");
-                lblError.setVisible(true); AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fFecha.getValue() == null) {
-                lblError.setText("La fecha de entrega es obligatoria");
-                lblError.setVisible(true); AnimationUtils.shake(lblError); ev.consume(); return;
-            }
+        // De una persona, de un área o de todo el municipio (2-dic-2026).
+        com.sibim.controller.dialogs.NuevaActaDialog.abrir(scene, null, acta -> {
+            NotificacionUtil.exito(scene, "Acta " + acta.getNumero() + " generada — " + acta.deQue() + " · "
+                + FormatUtils.plural(acta.getTotalBienes(), "bien", "bienes"));
+            loadData();
+            exportarPdfAsync(acta, scene);
         });
-
-        dialog.showAndWait().filter(bt -> bt == ButtonType.OK).ifPresent(bt ->
-            DialogUtil.runAsyncWithProgress(scene, "Generando acta y capturando inventario…",
-                () -> service.generar(
-                    fNombreSal.getText().trim(), fCargoSal.getText().trim(),
-                    fNombreEnt.getText().trim(), fCargoEnt.getText().trim(),
-                    fFecha.getValue(), fObs.getText().trim()),
-                acta -> {
-                    NotificacionUtil.exito(scene, "Acta " + acta.getNumero() + " generada — "
-                        + FormatUtils.plural(acta.getTotalBienes(), "bien registrado", "bienes registrados"));
-                    loadData();
-                    exportarPdfAsync(acta, scene);
-                },
-                e -> NotificacionUtil.error(scene, "No se pudo generar el acta: "
-                    + (e.getMessage() != null ? e.getMessage() : "Error"))
-            )
-        );
     }
 }

@@ -116,6 +116,29 @@ public class NotificacionUtil {
         Platform.runLater(() -> showRestauracion(scene.getWindow(), archivoNombre));
     }
 
+    /** The tick of what was done, drawn: the green comes and the tick goes over it (1-dic-2026). */
+    private static javafx.scene.Node palomita() {
+        javafx.scene.shape.Circle lleno = new javafx.scene.shape.Circle(9, javafx.scene.paint.Color.web("#047857"));
+        javafx.scene.shape.Polyline raya = new javafx.scene.shape.Polyline(-4, 0.4, -1.2, 3.2, 4.2, -2.8);
+        raya.setStroke(javafx.scene.paint.Color.WHITE);
+        raya.setStrokeWidth(2);
+        raya.setFill(javafx.scene.paint.Color.TRANSPARENT);
+        raya.setStrokeLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        raya.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        javafx.scene.Group g = new javafx.scene.Group(lleno, raya);
+        if (!AnimationUtils.isEnabled()) return g;
+        raya.getStrokeDashArray().setAll(14.0, 14.0);
+        raya.setStrokeDashOffset(14);
+        lleno.setScaleX(0.3);
+        lleno.setScaleY(0.3);
+        Timeline t = new Timeline(
+            new KeyFrame(Duration.millis(240), new KeyValue(lleno.scaleXProperty(), 1, Interpolator.EASE_OUT), new KeyValue(lleno.scaleYProperty(), 1, Interpolator.EASE_OUT),
+                new KeyValue(raya.strokeDashOffsetProperty(), 14)),
+            new KeyFrame(Duration.millis(620), new KeyValue(raya.strokeDashOffsetProperty(), 0, Interpolator.EASE_BOTH)));
+        t.play();
+        return g;
+    }
+
     private static void show(Window owner, String mensaje, Tipo tipo) {
         if (owner == null) return;
         if (activeToasts >= MAX_TOASTS) { pendingQueue.add(() -> show(owner, mensaje, tipo)); return; }
@@ -132,7 +155,7 @@ public class NotificacionUtil {
         iconNode.setIconSize(16);
         iconNode.getStyleClass().add(iconClass);
 
-        StackPane iconBadge = new StackPane(iconNode);
+        StackPane iconBadge = new StackPane(tipo == Tipo.EXITO ? palomita() : iconNode);
         iconBadge.getStyleClass().addAll("toast-icon-badge", iconClass);
 
         Label lbl = new Label(mensaje);
@@ -464,7 +487,7 @@ public class NotificacionUtil {
         FontIcon iconLbl = new FontIcon("mdi2c-check-circle");
         iconLbl.setIconSize(16);
         iconLbl.getStyleClass().add("toast-icon-success");
-        StackPane iconBadge = new StackPane(iconLbl);
+        StackPane iconBadge = new StackPane(palomita());
         iconBadge.getStyleClass().addAll("toast-icon-badge", "toast-icon-success");
 
         Label lbl = new Label(mensaje);
@@ -571,7 +594,7 @@ public class NotificacionUtil {
         FontIcon iconLbl = new FontIcon(iconLiteral);
         iconLbl.setIconSize(16);
         iconLbl.getStyleClass().add(iconClass);
-        StackPane iconBadge = new StackPane(iconLbl);
+        StackPane iconBadge = new StackPane(tipo == Tipo.ERROR || tipo == Tipo.ADVERTENCIA ? iconLbl : palomita());
         iconBadge.getStyleClass().addAll("toast-icon-badge", iconClass);
 
         Label lbl = new Label(mensaje);

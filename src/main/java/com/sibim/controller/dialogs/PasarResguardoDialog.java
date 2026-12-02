@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
  *  of whoever receives, with what is going to happen said before it happens. */
 public final class PasarResguardoDialog {
 
-    public record Datos(String motivo, String cargo) {}
+    /** @param temporal held only until whoever takes the post of who hands them over arrives */
+    public record Datos(String motivo, String cargo, boolean temporal) {}
 
     static final List<String> MOTIVOS = List.of("Se dio de baja", "Renuncia", "Cambio de adscripción",
         "Jubilación", "Licencia");
@@ -69,6 +70,19 @@ public final class PasarResguardoDialog {
         cargo.setPromptText("Cargo de " + aQuien + " (opcional)");
         cargo.setAccessibleText("Cargo de quien recibe");
 
+        // 1-dic-2026: an asesor técnico resigned and his bienes went to two people of the área
+        // «en lo que llega la nueva persona»; there was no way to say so.
+        CheckBox temporal = new CheckBox("Temporal: los tiene en lo que llega quien ocupe el puesto de "
+            + uno.getResguardanteNombre());
+        temporal.setId("temporal");
+        temporal.setWrapText(true);
+        Label notaTemporal = new Label("Van en un resguardo aparte a nombre de " + aQuien + " como ENCARGADO (lo suyo no se"
+            + " toca), marcados «Temporal»; en Inicio › Por hacer sale el aviso para pasarlos a quien llegue.");
+        notaTemporal.getStyleClass().add("muted-sm");
+        notaTemporal.setWrapText(true);
+        notaTemporal.visibleProperty().bind(temporal.selectedProperty());
+        notaTemporal.managedProperty().bind(temporal.selectedProperty());
+
         Label lMotivo = new Label("Motivo *");
         lMotivo.setLabelFor(motivo);
         Label lCargo = new Label("Cargo de quien recibe");
@@ -81,12 +95,22 @@ public final class PasarResguardoDialog {
         motivo.valueProperty().addListener((o, a, b) -> validar.run());
         validar.run();
 
-        VBox form = new VBox(8, queSucede, lMotivo, motivo, lCargo, cargo);
+        VBox form = new VBox(8, queSucede, lMotivo, motivo, lCargo, cargo, temporal, notaTemporal);
         form.setPadding(new Insets(16, 24, 8, 24));
         dlg.getDialogPane().setContent(new VBox(header, form));
         dlg.getDialogPane().setPrefWidth(460);
         javafx.application.Platform.runLater(motivo::requestFocus);
-        dlg.setResultConverter(bt -> bt != pasar ? null : new Datos(texto(motivo).trim(), cargo.getText().trim()));
+        // As encargado: its cargo says so, and nothing is joined.
+        String cargoPropio = cargo.getText();
+        String textoJunta = queSucede.getText();
+        temporal.selectedProperty().addListener((o, a, si) -> {
+            cargo.setText(si ? com.sibim.service.ResguardoService.cargoDeEncargado(uno) : cargoPropio);
+            queSucede.setText(si ? "Se cancela" + (suyos.size() == 1 ? " el resguardo " : "n los resguardos ") + folios
+                + " (quedan como se firmaron, con una nota de a quién pasaron) y se hace uno aparte a nombre de " + aQuien
+                + " como encargado, para que lo firme." : textoJunta);
+        });
+        dlg.setResultConverter(bt -> bt != pasar ? null
+            : new Datos(texto(motivo).trim(), cargo.getText().trim(), temporal.isSelected()));
         return dlg.showAndWait();
     }
 

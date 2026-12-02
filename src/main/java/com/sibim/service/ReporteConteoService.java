@@ -41,16 +41,14 @@ public class ReporteConteoService extends ReporteService {
             String folio = generateFolio("CON");
             PdfFont bold    = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
             PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
-            DeviceRgb accent = new DeviceRgb(8, 145, 178);
+            // The guinda of every document (it was cyan, the only one), 2-dic-2026.
+            DeviceRgb accent = DocumentoPdf.GUINDA;
 
-            // Header
-            doc.add(new Paragraph("REPORTE DE CONTEO FÍSICO DE INVENTARIO")
-                .setFont(bold).setFontSize(15)
-                .setTextAlignment(com.itextpdf.layout.properties.TextAlignment.CENTER));
-            doc.add(new Paragraph(orgName())
-                .setFont(regular).setFontSize(11)
-                .setTextAlignment(com.itextpdf.layout.properties.TextAlignment.CENTER)
-                .setMarginBottom(3));
+            // Header: the look of the resguardo (logo, guinda band, folio with its QR).
+            DocumentoPdf.encabezado(doc, bold, regular, loadHeaderLogo(), "CONTEO FÍSICO DE INVENTARIO", null,
+                DocumentoPdf.GUINDA, orgName());
+            DocumentoPdf.folio(doc, bold, regular, folio,
+                c.getCreadoEn() != null ? c.getCreadoEn().toLocalDate() : LocalDate.now(), null, null);
 
             String fechaStr = c.getCreadoEn() != null
                 ? com.sibim.util.FormatUtils.formatDateTime(c.getCreadoEn()) : "—";
@@ -136,19 +134,15 @@ public class ReporteConteoService extends ReporteService {
              Document doc = new Document(pdfDoc, PageSize.A4.rotate())) {
 
             PdfFont regularFont = PdfFontFactory.createFont(StandardFonts.HELVETICA);
+            PdfFont boldFont = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
             String folio = generateFolio("CON");
 
-            Table headerTable = new Table(1).useAllAvailableWidth();
-            com.itextpdf.layout.element.Cell headerCell = new com.itextpdf.layout.element.Cell()
-                .add(new Paragraph("Conteo Físico — " + (titulo != null ? titulo : ""))
-                    .setFont(PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD))
-                    .setFontSize(15).setFontColor(ColorConstants.WHITE))
-                .add(new Paragraph(LocalDate.now().format(FMT) + " · " + (usuario != null ? usuario : ""))
-                    .setFont(regularFont).setFontSize(9)
-                    .setFontColor(new DeviceRgb(200, 210, 240)));
-            headerCell.setBackgroundColor(COLOR_HEADER).setPadding(12);
-            headerTable.addCell(headerCell);
-            doc.add(headerTable);
+            // The look of the resguardo (2-dic-2026): logo, guinda band, folio with its QR.
+            DocumentoPdf.encabezado(doc, boldFont, regularFont, loadHeaderLogo(), "CONTEO FÍSICO",
+                titulo != null && !titulo.isBlank() ? titulo.toUpperCase() : null, DocumentoPdf.GUINDA, orgName());
+            DocumentoPdf.folio(doc, boldFont, regularFont, folio, LocalDate.now(), null, null);
+            doc.add(new Paragraph("Realizado por: " + (usuario != null ? usuario : "—") + "    ·    Bienes: " + items.size())
+                .setFont(regularFont).setFontSize(9).setFontColor(DocumentoPdf.TENUE).setMarginBottom(8));
 
             String[] headers = {"Código", "Nombre", "Área", "Sistema", "Contado", "Diferencia", "Estado", "Nota"};
             float[] widths = {1.5f, 3f, 2f, 1f, 1f, 1f, 1.5f, 2f};
@@ -166,9 +160,9 @@ public class ReporteConteoService extends ReporteService {
                 table.addCell(cell(String.valueOf(item.getStockSistema())));
                 table.addCell(cell(String.valueOf(item.getStockContado())));
 
-                com.itextpdf.layout.element.Cell diffCell = new com.itextpdf.layout.element.Cell()
-                    .add(new Paragraph((diff > 0 ? "+" : "") + diff).setFont(regularFont).setFontSize(9));
-                if (hasDiff) diffCell.setFontColor(redCell);
+                // Like the cells beside it (it had a box of its own, out of line).
+                com.itextpdf.layout.element.Cell diffCell = cell(diff == 0 ? "—" : (diff > 0 ? "+" : "") + diff);
+                if (hasDiff) diffCell.setFontColor(redCell).setBold();
                 table.addCell(diffCell);
 
                 table.addCell(cell(estadoDeCaptura(item)));

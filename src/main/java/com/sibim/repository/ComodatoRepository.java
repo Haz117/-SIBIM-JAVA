@@ -213,12 +213,13 @@ public class ComodatoRepository {
             ps.setString(1, c.getId());
             ps.setString(2, numero);
             ps.setString(3, c.getProductoId());
-            ps.setString(4, c.getProductoNombre());
-            ps.setString(5, c.getProductoCodigo());
-            ps.setString(6, c.getEntidadReceptora());
-            ps.setString(7, c.getContactoNombre());
-            ps.setString(8, c.getContactoCargo());
-            ps.setString(9, c.getDomicilio());
+            // The table keeps 200 characters of the name (one bien has 462): cut, never refuse.
+            ps.setString(4, cabe(c.getProductoNombre(), 200));
+            ps.setString(5, cabe(c.getProductoCodigo(), 50));
+            ps.setString(6, cabe(c.getEntidadReceptora(), 300));
+            ps.setString(7, cabe(c.getContactoNombre(), 200));
+            ps.setString(8, cabe(c.getContactoCargo(), 200));
+            ps.setString(9, cabe(c.getDomicilio(), 500));
             ps.setString(10, c.getMotivo());
             ps.setString(11, c.getCondiciones());
             ps.setDate(12, Date.valueOf(c.getFechaInicio() != null ? c.getFechaInicio() : LocalDate.now()));
@@ -292,6 +293,69 @@ public class ComodatoRepository {
             bindParams(ps, conn, scopeParams, 2);
             if (ps.executeUpdate() == 0)
                 throw new SQLException("El comodato no existe, ya fue concluido/rescindido, o no tienes acceso a su área (id=" + id + ")");
+        }
+    }
+
+    /** {@code texto} in at most {@code max} characters, ending in "…" when it was longer. */
+    static String cabe(String texto, int max) {
+        if (texto == null || texto.length() <= max) return texto;
+        return texto.substring(0, max - 1).stripTrailing() + "…";
+    }
+
+    private static void exigirEnLinea() {
+        if (DatabaseConfig.isDemoMode()) throw new IllegalStateException("Comodatos no disponibles en modo demo");
+        if (OfflineDocs.activo()) throw new IllegalStateException(PrestamoRepository.SIN_CONEXION);
+    }
+
+    /** Deshacer of a conclusión or rescisión: in force again, VENCIDO when its end went by. */
+    public void reabrir(String id) throws SQLException {
+        exigirEnLinea();
+        List<Object> scopeParams = new ArrayList<>();
+        String scope = scopeCondicion(scopeParams);
+        String sql = "UPDATE comodatos AS c SET fecha_devolucion_real = NULL, updated_at = NOW(), estado = CASE WHEN "
+            + "c.fecha_fin IS NOT NULL AND c.fecha_fin < CURRENT_DATE THEN 'VENCIDO' ELSE 'VIGENTE' END "
+            + "WHERE c.id = ? AND c.estado IN ('CONCLUIDO','RESCINDIDO')" + (scope != null ? " AND " + scope : "");
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            bindParams(ps, conn, scopeParams, 2);
+            if (ps.executeUpdate() == 0)
+                throw new SQLException("El comodato ya no está cerrado, o no tienes acceso a su área (id=" + id + ")");
+        }
+    }
+
+    /** Ampliar plazo (or its Deshacer); {@code fin} null = sin fecha de término. */
+    public void cambiarFechaFin(String id, LocalDate fin) throws SQLException {
+        exigirEnLinea();
+        List<Object> scopeParams = new ArrayList<>();
+        String scope = scopeCondicion(scopeParams);
+        String sql = "UPDATE comodatos AS c SET fecha_fin = ?, updated_at = NOW(), estado = CASE WHEN "
+            + "?::date IS NOT NULL AND ?::date < CURRENT_DATE THEN 'VENCIDO' ELSE 'VIGENTE' END "
+            + "WHERE c.id = ? AND c.estado IN ('VIGENTE','VENCIDO')" + (scope != null ? " AND " + scope : "");
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            Date d = fin != null ? Date.valueOf(fin) : null;
+            for (int i = 1; i <= 3; i++) { if (d != null) ps.setDate(i, d); else ps.setNull(i, Types.DATE); }
+            ps.setString(4, id);
+            bindParams(ps, conn, scopeParams, 5);
+            if (ps.executeUpdate() == 0)
+                throw new SQLException("El comodato ya está cerrado, o no tienes acceso a su área (id=" + id + ")");
+        }
+    }
+
+    /** Deshacer right after registering: the comodato goes away while it is still in force. */
+    public void eliminar(String id) throws SQLException {
+        exigirEnLinea();
+        List<Object> scopeParams = new ArrayList<>();
+        String scope = scopeCondicion(scopeParams);
+        String sql = "DELETE FROM comodatos AS c WHERE c.id = ? AND c.estado IN ('VIGENTE','VENCIDO')"
+            + (scope != null ? " AND " + scope : "");
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            bindParams(ps, conn, scopeParams, 2);
+            if (ps.executeUpdate() == 0)
+                throw new SQLException("El comodato ya está cerrado, o no tienes acceso a su área (id=" + id + ")");
         }
     }
 

@@ -54,7 +54,7 @@ public class BackupService {
         "codigos_usados", "products", "product_fotos", "price_history", "producto_mantenimiento",
         "movements", "audit_log", "conteos_fisicos", "conteo_items",
         "resguardos", "resguardo_items", "prestamos", "comodatos",
-        "actas_entrega_recepcion", "area_resguardos", "solicitudes");
+        "actas_entrega_recepcion", "acta_items", "area_resguardos", "solicitudes");
 
     /** Tables deliberately left out: migration bookkeeping, transient login
      *  counters, the published installers (~110 MB each, regenerable), the

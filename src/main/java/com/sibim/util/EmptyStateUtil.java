@@ -9,13 +9,48 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 public class EmptyStateUtil {
 
-    public static VBox build(String iconCode, String title, String subtitle) {
+    /** With the button of what comes next («Nuevo Préstamo»). */
+    public static VBox build(String iconCode, String title, String subtitle, String boton, Runnable accion) {
+        VBox box = build(iconCode, title, subtitle);
+        javafx.scene.control.Button b = new javafx.scene.control.Button(boton);
+        b.getStyleClass().add("btn-secondary");
+        b.setGraphic(new FontIcon("mdi2p-plus"));
+        b.setOnAction(e -> accion.run());
+        box.getChildren().add(b);
+        return box;
+    }
+
+    /** The box of SIBIM in one line, drawn when it comes into sight, with what the screen is about (1-dic-2026:
+     *  «Préstamos» or «Bajas» without any were a blank page with an icon). */
+    private static StackPane dibujo(String iconCode) {
+        javafx.scene.Group trazos = MarcaSibim.trazos(javafx.scene.paint.Color.web("#9F2241", 0.55), 0.55);
+        double lado = 104, k = lado / 24;
+        trazos.getTransforms().add(new javafx.scene.transform.Scale(k, k, 0, 0));
+        javafx.scene.layout.Pane caja = new javafx.scene.layout.Pane(trazos);
+        caja.setMinSize(lado, lado);
+        caja.setMaxSize(lado, lado);
         FontIcon icon = new FontIcon(iconCode);
         icon.getStyleClass().add("empty-state-icon");
-        StackPane iconWrap = new StackPane(icon);
-        iconWrap.getStyleClass().add("empty-state-icon-circle");
-        // Stay a circle — the parent VBox would otherwise stretch it into a full-width pill.
-        iconWrap.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane circulo = new StackPane(icon);
+        circulo.getStyleClass().add("empty-state-icon-circle");
+        circulo.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        circulo.getStyleClass().add("empty-state-icon-chico");
+        StackPane todo = new StackPane(caja, circulo);
+        StackPane.setAlignment(circulo, Pos.BOTTOM_RIGHT);
+        StackPane.setAlignment(caja, Pos.TOP_LEFT);
+        todo.setMinSize(124, 112);
+        todo.setPrefSize(124, 112);
+        todo.setMaxSize(124, 112);
+        if (AnimationUtils.isEnabled()) {
+            javafx.animation.Timeline t = new javafx.animation.Timeline();
+            MarcaSibim.dibuja(t, trazos, 120, 900);
+            todo.sceneProperty().addListener((o, a, b) -> { if (b != null && t.getStatus() != javafx.animation.Animation.Status.RUNNING) t.playFromStart(); });
+        }
+        return todo;
+    }
+
+    public static VBox build(String iconCode, String title, String subtitle) {
+        StackPane iconWrap = dibujo(iconCode);
         Label lTitle = new Label(title);
         lTitle.getStyleClass().add("empty-state-title");
         Label lSub = new Label(subtitle);

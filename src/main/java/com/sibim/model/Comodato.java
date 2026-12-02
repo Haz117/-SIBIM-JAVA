@@ -35,7 +35,9 @@ public class Comodato {
 
     /** True when the comodato is past its end date and has not been returned. */
     public boolean isVencido() {
-        return fechaFin != null
+        // A rescinded one has no fecha de devolución, and it is closed: not overdue (2-dic-2026).
+        return !ESTADO_CONCLUIDO.equals(estado) && !ESTADO_RESCINDIDO.equals(estado)
+            && fechaFin != null
             && LocalDate.now().isAfter(fechaFin)
             && fechaDevolucionReal == null;
     }

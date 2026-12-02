@@ -8,12 +8,10 @@ import com.sibim.session.SessionManager;
 import com.sibim.util.AnimationUtils;
 import com.sibim.controller.dialogs.CambiarPasswordDialog;
 import org.kordamp.ikonli.javafx.FontIcon;
-import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
-import javafx.animation.ParallelTransition;
+import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
-import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
@@ -32,12 +30,15 @@ public class LoginController {
     @FXML private FontIcon iconTogglePassword;
     @FXML private Button loginButton;
     @FXML private Label errorLabel;
-    @FXML private ProgressIndicator spinner;
     @FXML private StackPane brandPanel;
     @FXML private VBox formPanel;
     @FXML private VBox testAccountsBox;
     @FXML private StackPane brandLogoBadge;
-    @FXML private VBox featureList;
+    @FXML private VBox brandGrupo;
+    @FXML private javafx.scene.layout.Pane cajaGrande;
+    @FXML private javafx.scene.text.TextFlow frase;
+    @FXML private javafx.scene.layout.Region rayita;
+    @FXML private Label lblPie, lblSaludo;
     @FXML private VBox formHeader;
     @FXML private VBox usernameBox;
     @FXML private VBox passwordBox;
@@ -51,7 +52,6 @@ public class LoginController {
     @FXML
     public void initialize() {
         errorLabel.setVisible(false);
-        spinner.setVisible(false);
 
         // The form no wider than a form: maximized at 1366 px its fields were 840 px wide.
         // The panel keeps its background; the margins grow and the fields stay centered.
@@ -140,6 +140,14 @@ public class LoginController {
             javafx.application.Platform.runLater(passwordField::requestFocus);
         }
 
+        String saludo = DashboardController.getBienvenida();
+        lblSaludo.setText(saludo.endsWith(",") ? saludo.substring(0, saludo.length() - 1) : saludo);
+        lblPie.setText("H. Ayuntamiento de Ixmiquilpan  ·  v" + com.sibim.util.UpdateChecker.currentVersion());
+        javafx.scene.Group marca = new javafx.scene.Group(com.sibim.util.MarcaSibim.llena(javafx.scene.paint.Color.WHITE));
+        marca.setScaleX(30 / 24.0);
+        marca.setScaleY(30 / 24.0);
+        brandLogoBadge.getChildren().setAll(marca);
+
         playEntrance();
     }
 
@@ -164,41 +172,53 @@ public class LoginController {
         }
     }
 
-    /** The panels slide/fade in as a whole first (primary arrival motion);
-     *  once each is fully visible, a second layer of staggered per-element
-     *  flourishes plays on top — a logo "pop", the feature checklist
-     *  cascading in, and the form fields arriving one after another. Timed
-     *  so the two layers never overlap (no compounding opacity fades). */
+    /** From the splash, its dark becomes the panel and the form comes in beside it (MainApp moves both and
+     *  the mark): here, what comes after. From inside the system (signing out), the panels come in by the sides. */
     private void playEntrance() {
-        if (brandPanel != null) AnimationUtils.fadeInLeft(brandPanel, 480, 0);
-        if (formPanel  != null) AnimationUtils.fadeInRight(formPanel, 480, 140);
-
-        if (brandLogoBadge != null) {
-            brandLogoBadge.setOpacity(0);
-            brandLogoBadge.setScaleX(0.6); brandLogoBadge.setScaleY(0.6);
-            FadeTransition fade = new FadeTransition(com.sibim.util.AnimationUtils.duracion(320), brandLogoBadge);
-            fade.setFromValue(0); fade.setToValue(1);
-            ScaleTransition pop = new ScaleTransition(com.sibim.util.AnimationUtils.duracion(320), brandLogoBadge);
-            pop.setFromX(0.6); pop.setFromY(0.6); pop.setToX(1); pop.setToY(1);
-            pop.setInterpolator(Interpolator.EASE_OUT);
-            ParallelTransition logoIn = new ParallelTransition(fade, pop);
-            logoIn.setDelay(Duration.millis(520));
-            logoIn.play();
+        boolean delInicio = com.sibim.util.Entrada.delInicio();
+        int despues = delInicio ? 900 : 420;
+        if (!delInicio) {
+            AnimationUtils.fadeInLeft(brandPanel, 480, 0);
+            AnimationUtils.fadeInRight(formPanel, 480, 140);
         }
-        if (featureList != null) staggerFadeInUp(featureList.getChildren(), 680, 70);
-
-        if (formHeader   != null) AnimationUtils.fadeInUp(formHeader,   300, 640);
-        if (usernameBox  != null) AnimationUtils.fadeInUp(usernameBox,  300, 700);
-        if (passwordBox  != null) AnimationUtils.fadeInUp(passwordBox,  300, 760);
-        if (loginButton  != null) AnimationUtils.fadeInUp(loginButton,  300, 820);
+        AnimationUtils.fadeInUp(frase, 420, despues);
+        AnimationUtils.fadeInUp(lblPie, 420, despues + 260);
+        AnimationUtils.fadeInUp(formHeader,  320, despues - 420);
+        AnimationUtils.fadeInUp(usernameBox, 320, despues - 330);
+        AnimationUtils.fadeInUp(passwordBox, 320, despues - 240);
+        AnimationUtils.fadeInUp(loginButton, 320, despues - 150);
+        dibujarCajaGrande(despues - 100);
+        if (AnimationUtils.isEnabled()) {
+            javafx.scene.transform.Scale crece = new javafx.scene.transform.Scale(0, 1, 0, 0);
+            rayita.getTransforms().add(crece);
+            Timeline t = new Timeline(
+                new KeyFrame(Duration.millis(despues + 200), new KeyValue(crece.xProperty(), 0)),
+                new KeyFrame(Duration.millis(despues + 800), new KeyValue(crece.xProperty(), 1, Interpolator.EASE_OUT)));
+            t.play();
+        }
     }
 
-    private void staggerFadeInUp(Iterable<Node> nodes, int baseDelayMs, int staggerMs) {
-        int i = 0;
-        for (Node n : nodes) {
-            AnimationUtils.fadeInUp(n, 280, baseDelayMs + i * staggerMs);
-            i++;
-        }
+    /** The box behind the panel, very big and faint, drawn line by line. */
+    private void dibujarCajaGrande(int desde) {
+        double lado = 430;
+        javafx.scene.Group trazos = com.sibim.util.MarcaSibim.trazos(javafx.scene.paint.Color.web("#F0BCCB", 0.15), 0.26);
+        trazos.getTransforms().add(new javafx.scene.transform.Scale(lado / 24, lado / 24, 0, 0));
+        cajaGrande.getChildren().setAll(trazos);
+        // Part of it out of the panel, below and at the right.
+        javafx.beans.value.ChangeListener<Number> alMedir = (o, a, b) -> {
+            trazos.setLayoutX(cajaGrande.getWidth() - lado * 0.68);
+            trazos.setLayoutY(cajaGrande.getHeight() - lado * 0.74);
+        };
+        cajaGrande.widthProperty().addListener(alMedir);
+        cajaGrande.heightProperty().addListener(alMedir);
+        javafx.scene.shape.Rectangle recorte = new javafx.scene.shape.Rectangle();
+        recorte.widthProperty().bind(cajaGrande.widthProperty());
+        recorte.heightProperty().bind(cajaGrande.heightProperty());
+        cajaGrande.setClip(recorte);
+        if (!AnimationUtils.isEnabled()) return;
+        Timeline t = new Timeline();
+        com.sibim.util.MarcaSibim.dibuja(t, trazos, desde, 2200);
+        t.play();
     }
 
     @FXML
@@ -233,7 +253,6 @@ public class LoginController {
                 return authService.login(username, password);
             }
             @Override protected void succeeded() {
-                setLoading(false);
                 com.sibim.service.AuthService.LoginResult result = getValue();
                 Usuario user = SessionManager.getCurrentUser();
                 UltimoUsuario.guardar(username);
@@ -245,30 +264,21 @@ public class LoginController {
                 // in again with a real connection.
                 boolean canChangePassword = !com.sibim.db.DatabaseConfig.isOfflineMode();
                 if (user != null && user.isDebeCambiarPassword() && canChangePassword) {
+                    setLoading(false);
                     CambiarPasswordDialog.mostrarObligatorio(user,
-                        () -> {
-                            try { MainApp.showMain(); }
-                            catch (Exception e) { showError("No se pudo cargar la pantalla principal"); }
-                        },
+                        () -> entrar(null),
                         () -> {
                             SessionManager.logout();
                             passwordField.clear();
                         });
                 } else {
                     if (!pedirOperador(user)) {
+                        setLoading(false);
                         SessionManager.logout();
                         passwordField.clear();
                         return;
                     }
-                    try {
-                        MainApp.showMain();
-                        if (result != null && result.hasWarning()) {
-                            javafx.application.Platform.runLater(() ->
-                                com.sibim.util.NotificacionUtil.advertencia(
-                                    com.sibim.MainApp.getPrimaryStage().getScene(),
-                                    result.offlineWarning()));
-                        }
-                    } catch (Exception e) { showError("No se pudo cargar la pantalla principal"); }
+                    entrar(result);
                 }
             }
             @Override protected void failed() {
@@ -284,6 +294,31 @@ public class LoginController {
             }
         };
         com.sibim.util.AppExecutor.submit(task);
+    }
+
+    /** The button turns green, «Bienvenido», and then the system. */
+    private void entrar(com.sibim.service.AuthService.LoginResult result) {
+        loginButton.setDisable(true);
+        loginButton.getStyleClass().remove("login-btn-ocupado");
+        if (!loginButton.getStyleClass().contains("login-btn-listo")) loginButton.getStyleClass().add("login-btn-listo");
+        loginButton.setText("Bienvenido");
+        loginButton.setGraphic(new FontIcon("mdi2c-check"));
+        loginButton.setGraphicTextGap(8);
+        PauseTransition verlo = new PauseTransition(Duration.millis(AnimationUtils.isEnabled() ? 520 : 1));
+        verlo.setOnFinished(e -> {
+            try {
+                MainApp.showMain();
+                if (result != null && result.hasWarning())
+                    javafx.application.Platform.runLater(() ->
+                        com.sibim.util.NotificacionUtil.advertencia(
+                            com.sibim.MainApp.getPrimaryStage().getScene(),
+                            result.offlineWarning()));
+            } catch (Exception ex) {
+                setLoading(false);
+                showError("No se pudo cargar la pantalla principal");
+            }
+        });
+        verlo.play();
     }
 
     /** A shared área account is used by several people: who it is goes into
@@ -375,9 +410,16 @@ public class LoginController {
 
     private void setLoading(boolean loading) {
         loginButton.setDisable(loading);
-        spinner.setVisible(loading);
-        spinner.setManaged(loading);
+        loginButton.getStyleClass().removeAll("login-btn-ocupado", "login-btn-listo");
+        loginButton.setText(loading ? "Preparando tu inventario…" : "Ingresar al sistema");
+        loginButton.setGraphic(null);
         if (loading) {
+            loginButton.getStyleClass().add("login-btn-ocupado");
+            ProgressIndicator gira = new ProgressIndicator();
+            gira.setPrefSize(17, 17);
+            gira.setMaxSize(17, 17);
+            loginButton.setGraphic(gira);
+            loginButton.setGraphicTextGap(10);
             errorLabel.setVisible(false);
             errorLabel.setManaged(false);
         }

@@ -402,6 +402,9 @@
 /* ═══════════════════════════════════════════════════════════════════
    CODIGO CELL — monospace badge, signals click-to-copy
    ═══════════════════════════════════════════════════════════════════ */
+/* A bien's name and, under it, its marca, modelo and serie */
+.bien-nombre  { -fx-text-fill: sibim-slate-700; }
+.bien-detalle { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
 .codigo-cell {
     -fx-font-family: "Consolas", "Courier New", monospace;
     -fx-font-size: 12px;

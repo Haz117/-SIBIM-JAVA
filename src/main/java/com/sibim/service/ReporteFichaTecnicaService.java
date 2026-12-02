@@ -287,6 +287,7 @@ public class ReporteFichaTecnicaService extends ReporteService {
                 par("Clave armonizada", p.getClaveArmonizada()), par("Tipo de bien", p.getTipoBien())));
             if (hay(p.getNoMotor()) || hay(p.getNoTarjetaCirculacion()) || hay(p.getNoPolizaSeguro())) {
                 datos.add(par("No. de motor", p.getNoMotor()));
+                if (hay(p.getCilindraje())) datos.add(par("Cilindraje", p.getCilindraje()));
                 datos.add(par("Tarjeta de circulación", p.getNoTarjetaCirculacion()));
                 datos.add(par("Póliza de seguro", p.getNoPolizaSeguro()));
             }

@@ -60,9 +60,15 @@ class MainStatusBarManager {
     void update() {
         if (connecting) return; // don't override while connecting animation is active
 
-        if (statusUserLabel != null && SessionManager.getCurrentUser() != null)
-            statusUserLabel.setText(SessionManager.getCurrentUser().getNombre() +
-                "  ·  " + SessionManager.getCurrentUser().getRol().getEtiqueta());
+        // The account's name is in the menu and, in Inicio, in the band: here it was a third time
+        // (1-dic-2026). Of a shared account, who is using it.
+        if (statusUserLabel != null && SessionManager.getCurrentUser() != null) {
+            String quien = SessionManager.getOperador();
+            boolean hay = quien != null && !quien.isBlank();
+            statusUserLabel.setText(hay ? "La usa " + quien : "");
+            statusUserLabel.setVisible(hay);
+            statusUserLabel.setManaged(hay);
+        }
 
         boolean offline = DatabaseConfig.isOfflineMode();
         boolean demo    = DatabaseConfig.isDemoMode();

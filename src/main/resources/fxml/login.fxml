@@ -2,8 +2,8 @@
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.shape.Circle?>
-<?import javafx.scene.shape.Rectangle?>
+<?import javafx.scene.text.Text?>
+<?import javafx.scene.text.TextFlow?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <HBox xmlns:fx="http://javafx.com/fxml/1"
@@ -13,53 +13,27 @@
     <!-- ── Left: Brand panel ── -->
     <StackPane fx:id="brandPanel" styleClass="login-brand" prefWidth="400" minWidth="400">
 
-        <!-- Decorative blobs -->
-        <Circle radius="220" styleClass="login-deco-circle-1" StackPane.alignment="BOTTOM_RIGHT"
-                translateX="100" translateY="100"/>
-        <Circle radius="140" styleClass="login-deco-circle-2" StackPane.alignment="TOP_LEFT"
-                translateX="-55" translateY="-55"/>
-        <Circle radius="90"  styleClass="login-deco-circle-3" StackPane.alignment="CENTER"
-                translateX="60" translateY="-80"/>
-        <Circle radius="50"  styleClass="login-deco-circle-4" StackPane.alignment="BOTTOM_LEFT"
-                translateX="30" translateY="-30"/>
+        <!-- The box, very big and faint, drawn behind (LoginController) -->
+        <Pane fx:id="cajaGrande" mouseTransparent="true"/>
 
         <!-- Content -->
         <VBox alignment="CENTER_LEFT" spacing="0" StackPane.alignment="CENTER">
-            <padding><Insets top="52" right="44" bottom="52" left="44"/></padding>
+            <padding><Insets top="40" right="44" bottom="64" left="44"/></padding>
 
-            <!-- Logo badge -->
-            <HBox spacing="12" alignment="CENTER_LEFT">
-                <StackPane fx:id="brandLogoBadge" styleClass="brand-logo-badge" alignment="CENTER">
-                    <FontIcon iconLiteral="mdi2p-package-variant" styleClass="brand-logo-icon"/>
-                </StackPane>
-                <VBox spacing="1">
-                    <Label text="SIBIM" styleClass="brand-title"/>
-                    <Label text="Sistema Integral de Bienes Municipales"
-                           styleClass="brand-system-name"/>
-                </VBox>
-            </HBox>
-
-            <Region prefHeight="28"/>
-
-            <!-- Feature list -->
-            <VBox fx:id="featureList" spacing="10">
-                <Label text="Inventario patrimonial centralizado" styleClass="brand-feature"
-                       contentDisplay="LEFT" graphicTextGap="8">
-                    <graphic><FontIcon iconLiteral="mdi2c-check-circle" styleClass="feature-check-icon"/></graphic>
-                </Label>
-                <Label text="Control por roles y áreas municipales" styleClass="brand-feature"
-                       contentDisplay="LEFT" graphicTextGap="8">
-                    <graphic><FontIcon iconLiteral="mdi2c-check-circle" styleClass="feature-check-icon"/></graphic>
-                </Label>
-                <Label text="Alertas de garantías y pendientes" styleClass="brand-feature"
-                       contentDisplay="LEFT" graphicTextGap="8">
-                    <graphic><FontIcon iconLiteral="mdi2c-check-circle" styleClass="feature-check-icon"/></graphic>
-                </Label>
-                <Label text="Reportes en PDF y Excel" styleClass="brand-feature"
-                       contentDisplay="LEFT" graphicTextGap="8">
-                    <graphic><FontIcon iconLiteral="mdi2c-check-circle" styleClass="feature-check-icon"/></graphic>
-                </Label>
+            <!-- The mark and the name, as in the splash: they come from there (MainApp) -->
+            <VBox fx:id="brandGrupo" alignment="CENTER" maxWidth="-Infinity">
+                <StackPane fx:id="brandLogoBadge" styleClass="splash-logo-badge" alignment="CENTER"/>
+                <Label text="SIBIM" styleClass="splash-title"/>
             </VBox>
+
+            <TextFlow fx:id="frase" maxWidth="300">
+                <VBox.margin><Insets top="24"/></VBox.margin>
+                <Text text="Cada bien del municipio, " styleClass="login-frase"/>
+                <Text text="con su lugar y su responsable." styleClass="login-frase, login-frase-fuerte"/>
+            </TextFlow>
+            <Region fx:id="rayita" styleClass="login-rayita">
+                <VBox.margin><Insets top="20"/></VBox.margin>
+            </Region>
 
             <!-- Quick-access accounts — only shown in demo mode (see
                  LoginController#initialize); a real deployment against
@@ -83,6 +57,7 @@
                 </HBox>
             </VBox>
         </VBox>
+        <Label fx:id="lblPie" styleClass="login-pie" StackPane.alignment="BOTTOM_LEFT"/>
     </StackPane>
 
     <!-- ── Right: Form panel ── -->
@@ -91,7 +66,7 @@
 
         <!-- Header -->
         <VBox fx:id="formHeader" spacing="6">
-            <Label text="Bienvenido de nuevo" styleClass="login-subtitle"/>
+            <Label fx:id="lblSaludo" text="Bienvenido de nuevo" styleClass="login-subtitle"/>
             <Label text="Iniciar sesión" styleClass="login-title"/>
         </VBox>
         <Region prefHeight="32"/>
@@ -149,10 +124,6 @@
                 styleClass="login-btn" maxWidth="Infinity"/>
 
         <Region prefHeight="16"/>
-
-        <!-- Spinner -->
-        <ProgressIndicator fx:id="spinner" prefWidth="32" prefHeight="32"
-                           visible="false" managed="false"/>
 
         <Region prefHeight="10"/>
 

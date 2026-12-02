@@ -266,6 +266,9 @@ public class ResguardoService {
                 copia.setDescripcion(it.getDescripcion());
                 copia.setNumeroSerie(it.getNumeroSerie());
                 copia.setValorUnitario(it.getValorUnitario());
+                // A bien held only until somebody arrives stays so in the new paper.
+                copia.setTemporalDe(it.getTemporalDe());
+                copia.setTemporalDesde(it.getTemporalDesde());
                 items.add(copia);
             }
         }
@@ -287,6 +290,21 @@ public class ResguardoService {
      */
     public Resguardo pasarAOtraPersona(List<Resguardo> suyos, String nuevoNombre, String cargo, String motivo)
             throws SQLException {
+        return pasarAOtraPersona(suyos, nuevoNombre, cargo, motivo, false);
+    }
+
+    /** «Whose it was · cargo»: what a temporal renglón says it waits for. */
+    public static String temporalDe(Resguardo deQuien) {
+        String nombre = deQuien.getResguardanteNombre() == null ? "" : deQuien.getResguardanteNombre().trim();
+        String cargo = deQuien.getResguardanteCargo();
+        return cargo != null && !cargo.isBlank() ? nombre + " · " + cargo.trim() : nombre;
+    }
+
+    /** @param temporal the bienes are held only until whoever takes the post of the one who
+     *                  leaves arrives (2-dic-2026): they go marked «Temporal» in the new resguardo,
+     *                  and Por hacer reminds to pass them on */
+    public Resguardo pasarAOtraPersona(List<Resguardo> suyos, String nuevoNombre, String cargo, String motivo,
+                                       boolean temporal) throws SQLException {
         soloAdministrador();
         if (suyos == null || suyos.isEmpty())
             throw new IllegalArgumentException("Elige el resguardo de la persona que entrega los bienes");
@@ -309,9 +327,11 @@ public class ResguardoService {
 
         java.util.Set<String> ids = new java.util.HashSet<>();
         suyos.forEach(r -> ids.add(r.getId()));
-        List<Resguardo> delQueRecibe = repo.findAll().stream()
+        // As encargado (temporal) it goes apart: what is theirs is not touched (2-dic-2026: «que no se
+        // fusionen, que sigan quedando como encargado»).
+        List<Resguardo> delQueRecibe = temporal ? List.of() : repo.findAll().stream()
             .filter(r -> r.isActivo() && !ids.contains(r.getId()) && java.util.Objects.equals(r.getResguardanteArea(), area)
-                && mismaPersona(r.getResguardanteNombre(), nombre))
+                && mismaPersona(r.getResguardanteNombre(), nombre) && !esDeEncargado(r))
             .sorted(java.util.Comparator.comparing(Resguardo::getCreadoEn,
                 java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
             .toList();
@@ -322,11 +342,19 @@ public class ResguardoService {
         todos.addAll(delQueRecibe);
         List<ResguardoItem> items = renglonesDe(todos);
         if (items.isEmpty()) throw new IllegalArgumentException("Ese resguardo no tiene bienes que pasar");
+        String esperaA = temporalDe(deEl.get(deEl.size() - 1));
+        if (temporal) {
+            java.util.Set<String> deQuienSeVa = new java.util.HashSet<>();
+            for (ResguardoItem it : renglonesDe(deEl)) deQuienSeVa.add(it.getProductoId());
+            for (ResguardoItem it : items)
+                if (deQuienSeVa.contains(it.getProductoId())) { it.setTemporalDe(esperaA); it.setTemporalDesde(LocalDate.now()); }
+        }
 
         String hoy = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         String quienEntrega = deEl.get(deEl.size() - 1).getResguardanteNombre().trim();
         String folios = deEl.stream().map(Resguardo::getNumero).collect(java.util.stream.Collectors.joining(", "));
         String suCargo = cargo != null && !cargo.isBlank() ? cargo.trim()
+            : temporal ? cargoDeEncargado(deEl.get(deEl.size() - 1))
             : delQueRecibe.stream().map(Resguardo::getResguardanteCargo).filter(c -> c != null && !c.isBlank())
                 .reduce((a, b) -> b).map(String::trim).orElse(null);
         Resguardo nuevo = new Resguardo();
@@ -337,21 +365,207 @@ public class ResguardoService {
             + motivo.trim() + "."
             + (delQueRecibe.isEmpty() ? "" : " Junta también "
                 + delQueRecibe.stream().map(Resguardo::getNumero).collect(java.util.stream.Collectors.joining(", "))
-                + ", que ya tenía en esta área."));
+                + ", que ya tenía en esta área.")
+            + (temporal ? " Encargado temporal: los tiene en lo que llega quien ocupe el puesto de " + esperaA + "." : ""));
         nuevo.setItems(items);
-        Resguardo saved = repo.juntar(nuevo, todos.stream().map(Resguardo::getId).toList(),
-            hoy + ": sus bienes pasaron a " + nombre + " en el resguardo {folio}. Motivo: " + motivo.trim() + ".");
+        // The note goes on every cancelled one, also the receiver's own: said so that it doesn't
+        // read as if the one who receives had left (1-dic-2026: «Motivo: Renuncia» on his own paper).
+        String nota = delQueRecibe.isEmpty()
+            ? hoy + ": sus bienes pasaron a " + nombre + " en el resguardo {folio}. Motivo: " + motivo.trim() + "."
+            : hoy + ": se juntó en el resguardo {folio} de " + nombre + ", que recibe los bienes de " + quienEntrega
+                + " (" + folios + "). Motivo: " + motivo.trim() + (temporal ? ", temporal" : "") + ".";
+        Resguardo saved = repo.juntar(nuevo, todos.stream().map(Resguardo::getId).toList(), nota);
         ProductosEnMemoria.invalidar();
         actualizarFichas(items);
         for (Resguardo r : todos)
             auditRepo.log("resguardo", r.getId(), r.getResguardanteNombre(), "cancelar",
-                "Resguardo " + r.getNumero() + " cancelado: sus bienes pasaron a " + nombre + " en " + saved.getNumero()
-                    + " · " + motivo.trim());
+                delQueRecibe.contains(r)
+                    ? "Resguardo " + r.getNumero() + " cancelado: se juntó en " + saved.getNumero() + " al recibir los bienes de "
+                        + quienEntrega + " · " + motivo.trim()
+                    : "Resguardo " + r.getNumero() + " cancelado: sus bienes pasaron a " + nombre + " en " + saved.getNumero()
+                        + " · " + motivo.trim() + (temporal ? " · temporal" : ""));
         auditRepo.log("resguardo", saved.getId(), saved.getResguardanteNombre(), "crear",
             "Resguardo " + saved.getNumero() + " · " + items.size() + (items.size() == 1 ? " bien" : " bienes")
                 + (area != null ? " · Área: " + area : "") + " · recibe de " + quienEntrega + " (" + folios + ")"
                 + " · " + motivo.trim());
         return saved;
+    }
+
+    /** «ENCARGADO (ASESOR TECNICO)»: the cargo of whoever keeps the bienes of {@code deQuien}. */
+    public static String cargoDeEncargado(Resguardo deQuien) {
+        String cargo = deQuien.getResguardanteCargo();
+        return cargo != null && !cargo.isBlank() ? "ENCARGADO (" + cargo.trim() + ")" : "ENCARGADO";
+    }
+
+    /** A resguardo in force whose bienes are all temporal: somebody keeps them as encargado. */
+    public static boolean esDeEncargado(Resguardo r) {
+        return r.getItems() != null && !r.getItems().isEmpty() && r.getItems().stream().allMatch(ResguardoItem::isTemporal);
+    }
+
+    /** The resguardo in force where {@code nombre} keeps, as encargado in {@code area}, the bienes of
+     *  whoever {@code esperaA} names («NOMBRE · CARGO»): to put more of them there, not a second one. */
+    public static java.util.Optional<Resguardo> deEncargado(List<Resguardo> resguardos, String nombre, String area, String esperaA) {
+        String de = clavePersona(esperaA.split(" · ")[0]);
+        return resguardos.stream()
+            .filter(r -> r.isActivo() && java.util.Objects.equals(r.getResguardanteArea(), area)
+                && mismaPersona(r.getResguardanteNombre(), nombre) && esDeEncargado(r)
+                && clavePersona(r.getItems().get(0).getTemporalDe().split(" · ")[0]).equals(de))
+            .findFirst();
+    }
+
+    /** «Temporal…» on bienes of a resguardo that also has what is the person's own: they leave it and
+     *  go, marked, into the person's resguardo as encargado (the one already there, or a new one with
+     *  cargo «ENCARGADO (…)»), in one transaction. With all of them chosen they are just marked there.
+     *  @return the resguardo they are in now */
+    public Resguardo separarComoEncargado(Resguardo r, List<ResguardoItem> sel, String esperaA) throws SQLException {
+        soloAdministrador();
+        if (sel == null || sel.isEmpty()) throw new IllegalArgumentException("Elige los bienes");
+        if (esperaA == null || esperaA.isBlank()) throw new IllegalArgumentException("Escribe de quién eran");
+        String quien = esperaA.trim().replaceAll("\\s+", " ");
+        Resguardo actual = repo.findById(r.getId());
+        if (actual == null || !actual.isActivo()) throw new IllegalArgumentException("El resguardo " + r.getNumero() + " ya no está vigente");
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        sel.forEach(it -> ids.add(it.getProductoId()));
+        boolean todos = actual.getItems().stream().allMatch(it -> ids.contains(it.getProductoId()));
+        if (todos) {
+            marcarTemporal(actual, sel, quien);
+            return repo.findById(actual.getId());
+        }
+        List<Resguardo> vigentes = repo.findAll().stream().filter(Resguardo::isActivo).toList();
+        Resguardo destino = deEncargado(vigentes, actual.getResguardanteNombre(), actual.getResguardanteArea(), quien).orElse(null);
+        List<Resguardo> nuevos = new java.util.ArrayList<>();
+        if (destino == null) {
+            destino = new Resguardo();
+            destino.setId(java.util.UUID.randomUUID().toString());
+            destino.setResguardanteNombre(actual.getResguardanteNombre());
+            String cargo = quien.contains(" · ") ? quien.substring(quien.indexOf(" · ") + 3).trim() : "";
+            destino.setResguardanteCargo(cargo.isEmpty() ? "ENCARGADO" : "ENCARGADO (" + cargo + ")");
+            destino.setResguardanteArea(actual.getResguardanteArea());
+            destino.setItems(new java.util.ArrayList<>());
+            nuevos.add(destino);
+        }
+        String hoy = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String enCual = nuevos.isEmpty() ? destino.getNumero() : "{" + destino.getId() + "}";
+        List<com.sibim.repository.ResguardoRepository.CambioDeManos> cambios = new java.util.ArrayList<>();
+        List<String> codigos = new java.util.ArrayList<>();
+        for (ResguardoItem it : actual.getItems()) {
+            if (!ids.contains(it.getProductoId())) continue;
+            ResguardoItem renglon = new ResguardoItem();
+            renglon.setProductoId(it.getProductoId());
+            renglon.setProductoNombre(it.getProductoNombre());
+            renglon.setProductoCodigo(it.getProductoCodigo());
+            renglon.setArea(it.getArea());
+            renglon.setCantidad(it.getCantidad());
+            renglon.setDescripcion(it.getDescripcion());
+            renglon.setNumeroSerie(it.getNumeroSerie());
+            renglon.setValorUnitario(it.getValorUnitario());
+            renglon.setTemporalDe(quien);
+            renglon.setTemporalDesde(LocalDate.now());
+            if (!nuevos.isEmpty()) destino.getItems().add(renglon);
+            cambios.add(new com.sibim.repository.ResguardoRepository.CambioDeManos(it.getProductoId(), it.getProductoCodigo(),
+                it.getArea(), actual.getId(), destino.getId(), renglon, actual.getResguardanteNombre()));
+            codigos.add(it.getProductoCodigo());
+        }
+        String lista = String.join(", ", codigos);
+        java.util.Map<String, String> notas = new java.util.LinkedHashMap<>();
+        notas.put(actual.getId(), hoy + ": se quitó " + lista + " (sigue con " + actual.getResguardanteNombre().trim()
+            + " como encargado, en " + enCual + ").");
+        notas.put(destino.getId(), hoy + ": " + lista + (codigos.size() == 1 ? " lo tiene" : " los tiene") + " como encargado, en lo que llega"
+            + " quien ocupe el puesto de " + quien + " (estaba" + (codigos.size() == 1 ? "" : "n") + " en " + actual.getNumero() + ").");
+        repo.cambiarDeManos(cambios, nuevos, notas, java.util.Set.of());
+        ProductosEnMemoria.invalidar();
+        Resguardo queda = repo.findById(destino.getId());
+        auditRepo.log("resguardo", actual.getId(), actual.getResguardanteNombre(), "actualizar",
+            "Resguardo " + actual.getNumero() + ": " + lista + " pasan a " + queda.getNumero() + " como encargado (temporales): "
+                + "en lo que llega quien ocupe el puesto de " + quien);
+        if (!nuevos.isEmpty())
+            auditRepo.log("resguardo", queda.getId(), queda.getResguardanteNombre(), "crear",
+                "Resguardo " + queda.getNumero() + " · " + codigos.size() + (codigos.size() == 1 ? " bien" : " bienes")
+                    + " · Área: " + queda.getResguardanteArea() + " · encargado temporal de los bienes de " + quien);
+        return queda;
+    }
+
+    /** A temporal renglón with the resguardo in force it is in. */
+    public record Temporal(Resguardo resguardo, ResguardoItem renglon) {}
+
+    /** The bienes held only until somebody arrives, in the resguardos in force, grouped by
+     *  whose they were (the post they wait for), the oldest first. */
+    public static java.util.Map<String, List<Temporal>> temporales(List<Resguardo> resguardos) {
+        List<Temporal> todos = new java.util.ArrayList<>();
+        for (Resguardo r : resguardos) {
+            if (!r.isActivo() || r.getItems() == null) continue;
+            for (ResguardoItem it : r.getItems()) if (it.isTemporal()) todos.add(new Temporal(r, it));
+        }
+        todos.sort(java.util.Comparator.comparing((Temporal t) -> t.renglon().getTemporalDesde(),
+            java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+        // By the person, not the exact text: one who left can have his cargo written two ways in his
+        // resguardos («ASESOR TECNICO», «ASESOR TECNIC0»). The group says it as its first one.
+        java.util.Map<String, String> nombreDe = new java.util.HashMap<>();
+        java.util.Map<String, List<Temporal>> porClave = new java.util.LinkedHashMap<>();
+        for (Temporal t : todos) {
+            String clave = clavePersona(t.renglon().getTemporalDe().split(" · ")[0]);
+            nombreDe.putIfAbsent(clave, t.renglon().getTemporalDe().trim());
+            porClave.computeIfAbsent(clave, k -> new java.util.ArrayList<>()).add(t);
+        }
+        java.util.Map<String, List<Temporal>> enOrden = new java.util.LinkedHashMap<>();
+        porClave.forEach((k, v) -> enOrden.put(nombreDe.get(k), v));
+        return enOrden;
+    }
+
+    /** Whose the bienes of {@code r} were before («NOMBRE · CARGO»), to propose it when marking them
+     *  temporal: the last other person's resguardo that still lists them (Pasar a otra persona keeps
+     *  them on the cancelled paper) or, when that one was emptied by «Cambiar de persona», the
+     *  «(lo tenía …)» that the note of {@code r} says, with that person's cargo from {@code todos}.
+     *  Empty when nothing says it. */
+    public String deQuienEran(Resguardo r, List<ResguardoItem> sel, List<Resguardo> todos) throws SQLException {
+        java.util.Map<String, Integer> votos = new java.util.LinkedHashMap<>();
+        for (ResguardoItem it : sel) {
+            if (it.getProductoId() == null) continue;
+            java.util.Optional<Resguardo> antes = repo.findByProductoId(it.getProductoId()).stream()
+                .filter(o -> !o.getId().equals(r.getId()) && !mismaPersona(o.getResguardanteNombre(), r.getResguardanteNombre()))
+                .max(java.util.Comparator.comparing(Resguardo::getCreadoEn,
+                    java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+            String quien = antes.map(ResguardoService::temporalDe).orElse(null);
+            if (quien == null) {
+                String nombre = nombreEnNota(r.getObservaciones(), it.getProductoCodigo());
+                if (nombre != null) {
+                    String cargo = todos.stream()
+                        .filter(o -> mismaPersona(o.getResguardanteNombre(), nombre) && o.getResguardanteCargo() != null
+                            && !o.getResguardanteCargo().isBlank())
+                        .max(java.util.Comparator.comparing(Resguardo::getCreadoEn,
+                            java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
+                        .map(o -> o.getResguardanteCargo().trim()).orElse(null);
+                    quien = cargo != null ? nombre + " · " + cargo : nombre;
+                }
+            }
+            if (quien != null) votos.merge(quien, 1, Integer::sum);
+        }
+        return votos.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse("");
+    }
+
+    /** The «(lo tenía NOMBRE)» that a resguardo's note says for {@code codigo}, or null. */
+    static String nombreEnNota(String observaciones, String codigo) {
+        if (observaciones == null || codigo == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+            java.util.regex.Pattern.quote(codigo) + "\\b[^;]*?\\(lo tenía ([^)]+)\\)").matcher(observaciones);
+        String ultimo = null;
+        while (m.find()) ultimo = m.group(1).trim();
+        return ultimo;
+    }
+
+    /** Marks bienes of a resguardo in force as held only until whoever takes the post of
+     *  {@code esperaA} («NOMBRE · CARGO») arrives; with it null, they stop being temporal. */
+    public int marcarTemporal(Resguardo r, List<ResguardoItem> renglones, String esperaA) throws SQLException {
+        soloAdministrador();
+        if (renglones == null || renglones.isEmpty()) throw new IllegalArgumentException("Elige los bienes");
+        String quien = esperaA == null || esperaA.isBlank() ? null : esperaA.trim().replaceAll("\\s+", " ");
+        int n = repo.marcarTemporal(r.getId(), renglones.stream().map(ResguardoItem::getProductoId).toList(), quien);
+        String codigos = renglones.stream().map(ResguardoItem::getProductoCodigo).collect(java.util.stream.Collectors.joining(", "));
+        auditRepo.log("resguardo", r.getId(), r.getResguardanteNombre(), "actualizar",
+            "Resguardo " + r.getNumero() + ": " + codigos + (quien != null
+                ? (renglones.size() == 1 ? " queda temporal" : " quedan temporales") + ": los tiene en lo que llega quien ocupe el puesto de " + quien
+                : (renglones.size() == 1 ? " ya no es temporal" : " ya no son temporales")));
+        return n;
     }
 
     /** The ficha a bien's QR downloads names its resguardante. */
@@ -381,6 +595,23 @@ public class ResguardoService {
         List<com.sibim.model.Producto> vehiculos = resguardo.isActivo() ? soloVehiculos(resguardo) : List.of();
         if (!vehiculos.isEmpty()) return new ReporteResguardoVehicularService().exportar(vehiculos, resguardo);
         return generarPdf(resguardo, org);
+    }
+
+    /** The resguardo with the photograph of each bien beside its renglón, and the same firmas: the
+     *  «resguardo digital con fotografías» Patrimonio asked for (2-dic-2026). Vehicles too, on the
+     *  general sheet. A bien without a photo says so in its box. */
+    public File exportarPdfConFotos(Resguardo resguardo) throws Exception {
+        if (resguardo.getItems() == null || resguardo.getItems().isEmpty()) {
+            Resguardo full = repo.findById(resguardo.getId());
+            if (full != null) resguardo = full;
+        }
+        com.sibim.repository.ResguardoRepository.ordenar(resguardo);
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (ResguardoItem it : resguardo.getItems()) if (it.getProductoId() != null) ids.add(it.getProductoId());
+        List<com.sibim.model.Producto> bienes = new ProductoService().getAll().stream()
+            .filter(p -> ids.contains(p.getId())).toList();
+        java.util.Map<String, com.itextpdf.io.image.ImageData> fotos = FotosPdf.principales(bienes, 600);
+        return generarPdf(resguardo, orgName(), fotos);
     }
 
     /** The bienes of {@code r} when every one is a vehicle (Parque Vehicular rule):
@@ -520,6 +751,8 @@ public class ResguardoService {
         List<Resguardo> otros = vigentes.stream()
             .filter(r -> r.getItems() == null || r.getItems().isEmpty()
                 || !r.getItems().stream().allMatch(it -> vehiculos.contains(it.getProductoId())))
+            // What somebody keeps as encargado is apart from what is theirs (2-dic-2026).
+            .filter(r -> !esDeEncargado(r))
             .toList();
         return suyoVigente(otros, bien.getResguardante(), bien.getArea());
     }
@@ -574,7 +807,13 @@ public class ResguardoService {
     }
 
     private File generarPdf(Resguardo r, String org) throws IOException {
-        File file = File.createTempFile("sibim_resguardo_", ".pdf");
+        return generarPdf(r, org, null);
+    }
+
+    /** @param fotos the photograph of each bien by its id, or null for the resguardo without them */
+    private File generarPdf(Resguardo r, String org, java.util.Map<String, com.itextpdf.io.image.ImageData> fotos) throws IOException {
+        boolean conFotos = fotos != null;
+        File file = File.createTempFile(conFotos ? "sibim_resguardo_fotos_" : "sibim_resguardo_", ".pdf");
         file.deleteOnExit();
 
         PdfFont bold    = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
@@ -608,6 +847,9 @@ public class ResguardoService {
                 .add(new Paragraph(org).setFont(regular).setFontSize(9)
                     .setFontColor(new DeviceRgb(240, 195, 195)).setTextAlignment(TextAlignment.CENTER))
                 .setBackgroundColor(COLOR_HEADER).setPadding(14).setBorder(null);
+            if (conFotos)
+                hCell.add(new Paragraph("CON FOTOGRAFÍAS").setFont(bold).setFontSize(9)
+                    .setFontColor(ColorConstants.WHITE).setTextAlignment(TextAlignment.CENTER).setMarginTop(2));
             headerTable.addCell(hCell);
             doc.add(headerTable);
 
@@ -657,8 +899,10 @@ public class ResguardoService {
                 .setFont(bold).setFontSize(9).setFontColor(dark)
                 .setMarginTop(14).setMarginBottom(4));
 
-            String[] headers = {"#", "Código", "Descripción / Nombre", "Área", "Serie", "Valor Unitario"};
-            float[] widths   = {0.4f, 1.2f, 3f, 1.8f, 1.4f, 1.2f};
+            String[] headers = conFotos ? new String[]{"#", "Código", "Descripción / Nombre", "Serie", "Valor Unitario", "Fotografía"}
+                : new String[]{"#", "Código", "Descripción / Nombre", "Área", "Serie", "Valor Unitario"};
+            float[] widths   = conFotos ? new float[]{0.4f, 1.1f, 2.6f, 1.2f, 1.1f, 2.4f}
+                : new float[]{0.4f, 1.2f, 3f, 1.8f, 1.4f, 1.2f};
             Table bienesTable = new Table(widths).useAllAvailableWidth();
             for (String h : headers) {
                 bienesTable.addHeaderCell(new com.itextpdf.layout.element.Cell()
@@ -678,6 +922,28 @@ public class ResguardoService {
                 // RSG-2026-000355 said «$0.00»): «—», as the official resguardo says it.
                 boolean conPrecio = item.getValorUnitario() != null && item.getValorUnitario().signum() > 0;
                 if (!conPrecio) faltaPrecio = true;
+                if (conFotos) {
+                    addTableRow(bienesTable, bold, regular, rowBg,
+                        String.valueOf(idx++),
+                        orDash(item.getProductoCodigo()),
+                        (piezas > 1 ? piezas + " piezas: " : "") + item.getProductoNombre(),
+                        orDash(item.getNumeroSerie()),
+                        conPrecio ? com.sibim.session.Permisos.pesos(item.getValorUnitario()) : "—");
+                    com.itextpdf.io.image.ImageData img = item.getProductoId() != null ? fotos.get(item.getProductoId()) : null;
+                    com.itextpdf.layout.element.Cell foto = new com.itextpdf.layout.element.Cell()
+                        .setPadding(4).setHeight(110).setKeepTogether(true)
+                        .setVerticalAlignment(com.itextpdf.layout.properties.VerticalAlignment.MIDDLE)
+                        .setBorderTop(new SolidBorder(new DeviceRgb(226, 232, 240), 0.3f))
+                        .setBorderBottom(null).setBorderLeft(null).setBorderRight(null);
+                    if (rowBg != null) foto.setBackgroundColor(rowBg);
+                    if (img != null)
+                        foto.add(new Image(img).scaleToFit(128, 100)
+                            .setHorizontalAlignment(com.itextpdf.layout.properties.HorizontalAlignment.CENTER));
+                    else
+                        foto.add(new Paragraph("Sin fotografía registrada").setFont(regular).setFontSize(7)
+                            .setFontColor(muted).setTextAlignment(TextAlignment.CENTER));
+                    bienesTable.addCell(foto);
+                } else
                 addTableRow(bienesTable, bold, regular, rowBg,
                     String.valueOf(idx++),
                     orDash(item.getProductoCodigo()),
@@ -689,7 +955,7 @@ public class ResguardoService {
                     totalValor = totalValor.add(item.getValorUnitario().multiply(BigDecimal.valueOf(piezas)));
             }
             // Total row
-            com.itextpdf.layout.element.Cell totalLbl = new com.itextpdf.layout.element.Cell(1, 5)
+            com.itextpdf.layout.element.Cell totalLbl = new com.itextpdf.layout.element.Cell(1, conFotos ? 4 : 5)
                 .add(new Paragraph("VALOR TOTAL" + (faltaPrecio && com.sibim.session.Permisos.veValores()
                         ? "  (hay bienes sin precio capturado)" : "")).setFont(bold).setFontSize(8)
                     .setTextAlignment(TextAlignment.RIGHT))
@@ -700,6 +966,7 @@ public class ResguardoService {
                 .setBackgroundColor(COLOR_SUBHEAD).setPadding(5).setBorder(null);
             bienesTable.addCell(totalLbl);
             bienesTable.addCell(totalVal);
+            if (conFotos) bienesTable.addCell(new com.itextpdf.layout.element.Cell().setBackgroundColor(COLOR_SUBHEAD).setBorder(null));
             doc.add(bienesTable);
 
             // ── Observaciones ──
@@ -708,10 +975,10 @@ public class ResguardoService {
                     .setFont(regular).setFontSize(8).setFontColor(muted).setMarginTop(8));
             }
 
-            // ── Firmas ──
+            // ── Firmas ── (never alone on a page of their own, cut from the bienes they sign for)
             doc.add(new Paragraph("\n\n"));
             Table firmasTable = new Table(UnitValue.createPercentArray(new float[]{1, 0.3f, 1}))
-                .useAllAvailableWidth().setMarginTop(20);
+                .useAllAvailableWidth().setMarginTop(20).setKeepTogether(true);
             addFirmaCol(firmasTable, bold, regular, "ENTREGA", null, "Recursos Materiales y Patrimonio");
             firmasTable.addCell(new com.itextpdf.layout.element.Cell().setBorder(null));
             addFirmaCol(firmasTable, bold, regular, "RECIBE / RESGUARDANTE",

@@ -124,6 +124,102 @@ public class PrestamoService {
         return saved;
     }
 
+    /** Several bienes to the same área and person, one folio each (an event's chairs).
+     *  All are checked before the first is saved; if one fails on the way, the ones
+     *  already saved are taken back, so it is all or nothing. */
+    public List<Prestamo> crearVarios(List<String> productoIds, String areaDestino,
+                                      String responsableNombre, String responsableCargo,
+                                      String motivo, LocalDate fechaDevolucionPrevista) throws Exception {
+        if (productoIds == null || productoIds.isEmpty())
+            throw new IllegalArgumentException("Debe seleccionar un bien");
+        List<Prestamo> hechos = new java.util.ArrayList<>();
+        try {
+            for (String id : productoIds)
+                hechos.add(crear(id, areaDestino, responsableNombre, responsableCargo, motivo, fechaDevolucionPrevista));
+        } catch (Exception e) {
+            for (Prestamo p : hechos) {
+                try { repo.eliminar(p.getId()); } catch (Exception ignorada) { /* stays; the error below says what failed */ }
+            }
+            if (hechos.isEmpty()) throw e;
+            throw new IllegalArgumentException("No se registró ninguno: " + e.getMessage(), e);
+        }
+        return hechos;
+    }
+
+    /** Why {@code p} can't be lent to {@code destino}, or null when it can: the checks of
+     *  crear() on what the window already has, so it says so before closing (2-dic-2026).
+     *  @param ocupados open préstamo or comodato in force by bien id, its folio as value */
+    public static String porQueNo(Producto p, String destino, java.util.Map<String, String> ocupados) {
+        String quien = p.getCodigo() != null ? p.getCodigo() : p.getNombre();
+        if (p.isDadoDeBaja()) return quien + " está dado de baja";
+        if (p.getStockActual() <= 0) return quien + " tiene cantidad 0";
+        String doc = ocupados.get(p.getId());
+        if (doc != null) return quien + " ya está prestado (" + doc + ")";
+        if (destino != null && destino.equals(p.getArea())) return quien + " ya es de " + destino;
+        return null;
+    }
+
+    /** What is out now, by bien id: the folio of its open préstamo or comodato in force. */
+    public static java.util.Map<String, String> ocupados(List<Prestamo> prestamos, List<com.sibim.model.Comodato> comodatos) {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (Prestamo p : prestamos)
+            if (!Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) && p.getProductoId() != null) m.put(p.getProductoId(), p.getNumero());
+        for (com.sibim.model.Comodato c : comodatos)
+            if (!c.isConcluido() && !c.isRescindido() && c.getProductoId() != null) m.put(c.getProductoId(), c.getNumero());
+        return m;
+    }
+
+    /** Deshacer right after registering: they go away, and the bitácora says so. */
+    public void quitarRecienRegistrados(List<Prestamo> prestamos) throws SQLException {
+        if (!com.sibim.session.Permisos.prestaBienes()) throw new SecurityException(SIN_PERMISO);
+        for (Prestamo p : prestamos) {
+            repo.eliminar(p.getId());
+            auditRepo.log("prestamo", p.getId(), p.getProductoNombre(), "cancelar",
+                "Préstamo " + p.getNumero() + " quitado con Deshacer al registrarlo");
+        }
+    }
+
+    /** Deshacer of a devolución: open again, as it was. */
+    public void deshacerDevolucion(Prestamo p) throws SQLException {
+        if (!com.sibim.session.Permisos.prestaBienes()) throw new SecurityException(SIN_PERMISO);
+        exigirEntreAreasPropias(p.getAreaOrigen(), p.getAreaDestino());
+        repo.reabrir(p.getId());
+        auditRepo.log("prestamo", p.getId(), p.getProductoNombre(), "reabrir",
+            "Devolución del préstamo " + p.getNumero() + " deshecha");
+    }
+
+    /** Ampliar plazo: the bien stays where it is a little longer. */
+    public void ampliar(Prestamo p, LocalDate nuevaFecha) throws SQLException {
+        if (!com.sibim.session.Permisos.prestaBienes()) throw new SecurityException(SIN_PERMISO);
+        if (nuevaFecha == null || !nuevaFecha.isAfter(LocalDate.now()))
+            throw new IllegalArgumentException("La nueva fecha de devolución debe ser posterior a hoy");
+        exigirEntreAreasPropias(p.getAreaOrigen(), p.getAreaDestino());
+        repo.cambiarFechaPrevista(p.getId(), nuevaFecha);
+        auditRepo.log("prestamo", p.getId(), p.getProductoNombre(), "ampliar",
+            "Préstamo " + p.getNumero() + " · devolución prevista "
+                + (p.getFechaDevolucionPrevista() != null ? p.getFechaDevolucionPrevista().format(FMT) : "—")
+                + " a " + nuevaFecha.format(FMT));
+    }
+
+    /** Deshacer of Ampliar plazo: back to the date it had. */
+    public void deshacerAmpliacion(Prestamo p) throws SQLException {
+        if (!com.sibim.session.Permisos.prestaBienes()) throw new SecurityException(SIN_PERMISO);
+        exigirEntreAreasPropias(p.getAreaOrigen(), p.getAreaDestino());
+        repo.cambiarFechaPrevista(p.getId(), p.getFechaDevolucionPrevista());
+        auditRepo.log("prestamo", p.getId(), p.getProductoNombre(), "ampliar",
+            "Préstamo " + p.getNumero() + " · plazo ampliado deshecho: vuelve al "
+                + p.getFechaDevolucionPrevista().format(FMT));
+    }
+
+    /** A devolución can't be dated in the future, nor before the bien was lent. */
+    public static String fechaDeDevolucionInvalida(Prestamo p, LocalDate fecha) {
+        if (fecha == null) return "Escribe la fecha en que lo devolvieron";
+        if (fecha.isAfter(LocalDate.now())) return "La fecha de devolución no puede ser posterior a hoy";
+        if (p.getFechaPrestamo() != null && fecha.isBefore(p.getFechaPrestamo()))
+            return "No puede ser antes del préstamo (" + p.getFechaPrestamo().format(FMT) + ")";
+        return null;
+    }
+
     static final String SIN_PERMISO = "Solo Patrimonio (administrador) registra préstamos y sus devoluciones.";
     static final String FUERA_DE_SECRETARIA =
         "Un secretario solo presta bienes de su secretaría, y solo a sus propias direcciones.";
@@ -149,7 +245,100 @@ public class PrestamoService {
     }
 
     public File exportarPdf(Prestamo prestamo) throws Exception {
-        return generarPdf(prestamo);
+        return comprobante(List.of(prestamo));
+    }
+
+    /** Several at once: the ones registered together (same área, person and date) in one
+     *  comprobante with all their bienes; otherwise one each, in one file to print in one go. */
+    public File exportarPdf(List<Prestamo> prestamos) throws Exception {
+        java.util.Map<String, List<Prestamo>> grupos = new java.util.LinkedHashMap<>();
+        for (Prestamo p : prestamos)
+            grupos.computeIfAbsent(p.getAreaOrigen() + "|" + p.getAreaDestino() + "|" + p.getResponsableNombre() + "|"
+                + p.getFechaPrestamo() + "|" + p.getFechaDevolucionPrevista(), k -> new java.util.ArrayList<>()).add(p);
+        if (grupos.size() == 1) return comprobante(prestamos);
+        List<File> partes = new java.util.ArrayList<>();
+        for (List<Prestamo> g : grupos.values()) partes.add(comprobante(g));
+        return unirPdfs(partes, "sibim_prestamos_");
+    }
+
+    /** The comprobante in the look of the resguardo (2-dic-2026): who lends, who receives and until
+     *  when, each bien with its folio and photograph, the firmas, and room for the devolución. */
+    private File comprobante(List<Prestamo> ps) throws IOException {
+        File file = File.createTempFile("sibim_prestamo_", ".pdf");
+        file.deleteOnExit();
+        Prestamo p = ps.get(0);
+        boolean devueltos = ps.stream().allMatch(x -> Prestamo.ESTADO_DEVUELTO.equals(x.getEstado()));
+        boolean vencido = !devueltos && ps.stream().anyMatch(x -> x.isVencidoCalc() || Prestamo.ESTADO_VENCIDO.equals(x.getEstado()));
+        String estado = devueltos ? "DEVUELTO" : vencido ? "VENCIDO" : "ACTIVO";
+        List<String> ids = ps.stream().map(Prestamo::getProductoId).filter(java.util.Objects::nonNull).toList();
+        java.util.Map<String, Producto> bienes = new java.util.HashMap<>();
+        try {
+            java.util.Set<String> buscados = new java.util.HashSet<>(ids);
+            for (Producto b : new ProductoService().getAll()) if (buscados.contains(b.getId())) bienes.put(b.getId(), b);
+        } catch (Exception e) { /* without the inventory, no serie: the comprobante still prints */ }
+        java.util.Map<String, com.itextpdf.io.image.ImageData> fotos = DocumentoPdf.fotos(ids);
+        String folios = ps.size() == 1 ? p.getNumero() : ps.get(0).getNumero() + " a " + ps.get(ps.size() - 1).getNumero();
+        ReporteService rs = ReporteService.getInstance();
+        try (DocumentoPdf d = new DocumentoPdf(file, orgName())) {
+            d.encabezado(rs.loadHeaderLogo(), "COMPROBANTE DE PRÉSTAMO", ps.size() > 1 ? ps.size() + " BIENES" : null,
+                vencido ? COLOR_WARN : DocumentoPdf.GUINDA);
+            d.folio(folios, p.getFechaPrestamo(), estado, vencido ? COLOR_WARN : devueltos ? COLOR_MUTED : DocumentoPdf.GUINDA);
+            d.datos(new String[]{"Área que presta:", p.getAreaOrigen()},
+                new String[]{"Prestado a:", p.getAreaDestino()},
+                new String[]{"Quién recibe:", p.getResponsableNombre()},
+                new String[]{"Cargo:", p.getResponsableCargo()},
+                new String[]{"Se devuelve el:", p.getFechaDevolucionPrevista() != null ? p.getFechaDevolucionPrevista().format(FMT) : null},
+                new String[]{"Motivo / uso:", p.getMotivo()});
+            d.titulo(ps.size() == 1 ? "BIEN PRESTADO" : "BIENES PRESTADOS");
+            Table t = d.tabla(new String[]{"#", "Folio", "Código", "Descripción", "Serie", "Fotografía"},
+                new float[]{0.35f, 1.65f, 0.95f, 2.5f, 1.05f, 2.3f});
+            int i = 0;
+            for (Prestamo x : ps) {
+                boolean alt = i % 2 == 1;
+                Producto b = x.getProductoId() != null ? bienes.get(x.getProductoId()) : null;
+                t.addCell(d.celda(String.valueOf(++i), alt));
+                t.addCell(d.celda(x.getNumero(), alt));
+                t.addCell(d.celda(orDash(x.getProductoCodigo()), alt));
+                t.addCell(d.celda(x.getProductoNombre(), alt));
+                t.addCell(d.celda(b != null ? orDash(b.getNumeroSerie()) : "—", alt));
+                t.addCell(d.foto(x.getProductoId() != null ? fotos.get(x.getProductoId()) : null, alt));
+            }
+            d.doc.add(t);
+            if (vencido)
+                d.aviso("Este préstamo está vencido: se debía devolver el "
+                    + (p.getFechaDevolucionPrevista() != null ? p.getFechaDevolucionPrevista().format(FMT) : "—") + ".");
+            boolean uno = ps.size() == 1;
+            d.nota("Quien recibe queda a cargo del uso, el cuidado y la conservación " + (uno ? "del bien" : "de los bienes")
+                + " y " + (uno ? "lo" : "los") + " regresa en la fecha acordada en el estado en que " + (uno ? "lo" : "los")
+                + " recibe. " + (uno ? "El bien conserva su número de inventario y sigue siendo" : "Los bienes conservan su número de inventario y siguen siendo")
+                + " del área que " + (uno ? "lo" : "los") + " presta.");
+            d.firmas(new String[]{"ENTREGA", rs.firmaElabora(), "Recursos Materiales y Patrimonio"},
+                new String[]{"RECIBE", p.getResponsableNombre(), p.getResponsableCargo()});
+            java.time.LocalDate real = ps.stream().map(Prestamo::getFechaDevolucionReal).filter(java.util.Objects::nonNull)
+                .max(java.time.LocalDate::compareTo).orElse(null);
+            d.titulo("DEVOLUCIÓN");
+            d.nota("Fecha en que se devuelve: " + (devueltos && real != null ? real.format(FMT) : "____________________")
+                + "      Estado en que regresa: ______________________________");
+            d.firmas(new String[]{"RECIBE DE REGRESO", null, "Recursos Materiales y Patrimonio"},
+                new String[]{"DEVUELVE", p.getResponsableNombre(), p.getResponsableCargo()});
+            d.pie();
+        }
+        return file;
+    }
+
+    /** The pages of {@code partes}, in order, in a single PDF. */
+    static File unirPdfs(List<File> partes, String prefijo) throws IOException {
+        File file = File.createTempFile(prefijo, ".pdf");
+        file.deleteOnExit();
+        try (PdfDocument destino = new PdfDocument(new PdfWriter(file.getAbsolutePath()))) {
+            com.itextpdf.kernel.utils.PdfMerger merger = new com.itextpdf.kernel.utils.PdfMerger(destino);
+            for (File f : partes) {
+                try (PdfDocument origen = new PdfDocument(new com.itextpdf.kernel.pdf.PdfReader(f.getAbsolutePath()))) {
+                    merger.merge(origen, 1, origen.getNumberOfPages());
+                }
+            }
+        }
+        return file;
     }
 
     public File exportarExcel(java.util.List<Prestamo> prestamos) throws Exception {
@@ -205,159 +394,6 @@ public class PrestamoService {
         String mun = cfgRepo.get("municipio", "");
         if (org.isBlank()) return "H. Ayuntamiento Municipal";
         return mun.isBlank() ? org : org + " · " + mun;
-    }
-
-    private File generarPdf(Prestamo p) throws IOException {
-        File file = File.createTempFile("sibim_prestamo_", ".pdf");
-        file.deleteOnExit();
-
-        PdfFont bold    = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
-        PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
-        boolean vencido = p.isVencidoCalc()
-            || Prestamo.ESTADO_VENCIDO.equals(p.getEstado());
-
-        try (PdfWriter writer = new PdfWriter(file.getAbsolutePath());
-             PdfDocument pdfDoc = new PdfDocument(writer);
-             Document doc = new Document(pdfDoc, PageSize.A4)) {
-
-            doc.setMargins(36, 36, 36, 36);
-
-            // ── Header ──
-            DeviceRgb hColor = vencido ? new DeviceRgb(146, 64, 14) : COLOR_HEADER;
-
-            // Try to load the municipal logo for the header.
-            Image headerLogo = ReporteService.getInstance().loadHeaderLogo();
-
-            Table headerTable;
-            if (headerLogo != null) {
-                headerTable = new Table(new float[]{1f, 4f}).useAllAvailableWidth();
-                com.itextpdf.layout.element.Cell logoCell = new com.itextpdf.layout.element.Cell()
-                    .add(headerLogo)
-                    .setBackgroundColor(ColorConstants.WHITE)
-                    .setPadding(6).setBorder(null)
-                    .setVerticalAlignment(VerticalAlignment.MIDDLE);
-                headerTable.addCell(logoCell);
-            } else {
-                headerTable = new Table(1).useAllAvailableWidth();
-            }
-            com.itextpdf.layout.element.Cell hCell = new com.itextpdf.layout.element.Cell()
-                .add(new Paragraph("COMPROBANTE DE PRÉSTAMO TEMPORAL")
-                    .setFont(bold).setFontSize(14).setFontColor(ColorConstants.WHITE)
-                    .setTextAlignment(TextAlignment.CENTER))
-                .add(new Paragraph(orgName())
-                    .setFont(regular).setFontSize(9)
-                    .setFontColor(new DeviceRgb(240, 195, 195))
-                    .setTextAlignment(TextAlignment.CENTER))
-                .setBackgroundColor(hColor).setPadding(14).setBorder(null);
-            headerTable.addCell(hCell);
-            doc.add(headerTable);
-
-            // Estado badge
-            String estadoText = Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) ? "DEVUELTO"
-                : vencido ? "VENCIDO" : "ACTIVO";
-            DeviceRgb estadoColor = Prestamo.ESTADO_DEVUELTO.equals(p.getEstado())
-                ? new DeviceRgb(71, 85, 105)
-                : vencido ? COLOR_WARN : COLOR_HEADER;
-            doc.add(new Paragraph()
-                .add(new com.itextpdf.layout.element.Text("No. " + p.getNumero() + "   ").setFont(bold))
-                .add(new com.itextpdf.layout.element.Text("Estado: ").setFont(regular))
-                .add(new com.itextpdf.layout.element.Text(estadoText).setFont(bold)
-                    .setFontColor(estadoColor))
-                .setFontSize(9).setFontColor(COLOR_MUTED).setMarginTop(8).setMarginBottom(6));
-
-            // ── Información del bien ──
-            sectionTitle(doc, bold, "BIEN PRESTADO");
-            Table bienTable = new Table(UnitValue.createPercentArray(new float[]{1, 2}))
-                .useAllAvailableWidth().setMarginTop(4);
-            addInfoRow(bienTable, "Nombre:", p.getProductoNombre(), bold, regular);
-            addInfoRow(bienTable, "Código:", orDash(p.getProductoCodigo()), bold, regular);
-            addInfoRow(bienTable, "Área de origen:", p.getAreaOrigen(), bold, regular);
-            doc.add(bienTable);
-
-            // ── Detalles del préstamo ──
-            sectionTitle(doc, bold, "DATOS DEL PRÉSTAMO");
-            Table detTable = new Table(UnitValue.createPercentArray(new float[]{1, 2}))
-                .useAllAvailableWidth().setMarginTop(4);
-            addInfoRow(detTable, "Prestado a (área):", p.getAreaDestino(), bold, regular);
-            addInfoRow(detTable, "Responsable:", p.getResponsableNombre(), bold, regular);
-            if (p.getResponsableCargo() != null && !p.getResponsableCargo().isBlank())
-                addInfoRow(detTable, "Cargo:", p.getResponsableCargo(), bold, regular);
-            addInfoRow(detTable, "Fecha de préstamo:",
-                p.getFechaPrestamo() != null ? p.getFechaPrestamo().format(FMT) : "—", bold, regular);
-            addInfoRow(detTable, "Devolución prevista:",
-                p.getFechaDevolucionPrevista().format(FMT), bold, regular);
-            if (p.getFechaDevolucionReal() != null)
-                addInfoRow(detTable, "Devolución efectiva:",
-                    p.getFechaDevolucionReal().format(FMT), bold, regular);
-            if (p.getMotivo() != null && !p.getMotivo().isBlank())
-                addInfoRow(detTable, "Motivo / Uso:", p.getMotivo(), bold, regular);
-            doc.add(detTable);
-
-            if (vencido) {
-                doc.add(new Paragraph(
-                    "⚠ Este préstamo está vencido — la fecha de devolución fue "
-                    + p.getFechaDevolucionPrevista().format(FMT))
-                    .setFont(bold).setFontSize(8).setFontColor(COLOR_WARN)
-                    .setBackgroundColor(new DeviceRgb(254, 243, 199))
-                    .setPadding(8).setMarginTop(10));
-            }
-
-            // ── Firmas ──
-            doc.add(new Paragraph("\n\n"));
-            Table firmas = new Table(UnitValue.createPercentArray(new float[]{1, 0.4f, 1}))
-                .useAllAvailableWidth().setMarginTop(20);
-            addFirmaCol(firmas, bold, regular, "ENTREGA / DESPACHO", null, orgName());
-            firmas.addCell(new com.itextpdf.layout.element.Cell().setBorder(null));
-            addFirmaCol(firmas, bold, regular, "RECIBE / RESPONSABLE",
-                p.getResponsableNombre(), p.getResponsableCargo());
-            doc.add(firmas);
-
-            // Footer
-            doc.add(new Paragraph(
-                "Generado por SIBIM · " + orgName() + " · " + LocalDate.now().format(FMT))
-                .setFont(regular).setFontSize(7).setFontColor(COLOR_MUTED)
-                .setTextAlignment(TextAlignment.CENTER).setMarginTop(16));
-        }
-        return file;
-    }
-
-    private void sectionTitle(Document doc, PdfFont bold, String title) {
-        doc.add(new Paragraph(title)
-            .setFont(bold).setFontSize(8.5f)
-            .setFontColor(new DeviceRgb(15, 23, 42))
-            .setMarginTop(14).setMarginBottom(2));
-    }
-
-    private void addInfoRow(Table t, String label, String value, PdfFont bold, PdfFont regular) {
-        t.addCell(new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(label).setFont(bold).setFontSize(9))
-            .setBackgroundColor(COLOR_SUBHEAD).setPadding(5)
-            .setBorderBottom(new SolidBorder(new DeviceRgb(226, 232, 240), 0.5f))
-            .setBorderTop(null).setBorderLeft(null).setBorderRight(null));
-        t.addCell(new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(value != null ? value : "—").setFont(regular).setFontSize(9))
-            .setPadding(5)
-            .setBorderBottom(new SolidBorder(new DeviceRgb(226, 232, 240), 0.5f))
-            .setBorderTop(null).setBorderLeft(null).setBorderRight(null));
-    }
-
-    /** One signature: the rol over the space to sign, the line, the name and the cargo
-     *  under it — always the name first and the cargo below (6-nov-2026). Without a
-     *  name it says "Nombre y firma", to write it by hand. */
-    private void addFirmaCol(Table t, PdfFont bold, PdfFont regular, String rol, String nombre, String cargo) {
-        boolean conNombre = nombre != null && !nombre.isBlank();
-        com.itextpdf.layout.element.Cell c = new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(rol).setFont(bold).setFontSize(8)
-                .setTextAlignment(TextAlignment.CENTER).setMargin(0))
-            .add(new Paragraph("\n\n")
-                .setBorderBottom(new SolidBorder(new DeviceRgb(15, 23, 42), 1)))
-            .add(new Paragraph(conNombre ? nombre.trim() : "Nombre y firma").setFont(conNombre ? bold : regular)
-                .setFontSize(conNombre ? 8 : 7).setFontColor(conNombre ? new DeviceRgb(15, 23, 42) : COLOR_MUTED)
-                .setTextAlignment(TextAlignment.CENTER).setMarginTop(4).setMarginBottom(0))
-            .add(new Paragraph(cargo != null ? cargo : "").setFont(regular).setFontSize(7)
-                .setFontColor(COLOR_MUTED).setTextAlignment(TextAlignment.CENTER).setMargin(0))
-            .setBorder(null);
-        t.addCell(c);
     }
 
     private String orDash(String v) { return (v != null && !v.isBlank()) ? v : "—"; }

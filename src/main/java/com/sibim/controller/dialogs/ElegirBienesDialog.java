@@ -117,7 +117,8 @@ public final class ElegirBienesDialog {
     }
 
     private void filtrar() {
-        visibles.setAll(DialogUtil.coincidencias(bienes, ElegirBienesDialog::textoDe, buscar.getText()));
+        visibles.setAll(SelectorDeBienes.exactosPrimero(
+            DialogUtil.coincidencias(bienes, ElegirBienesDialog::textoDe, buscar.getText()), buscar.getText()));
     }
 
     private static String textoDe(Producto p) {

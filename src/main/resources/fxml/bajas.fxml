@@ -119,17 +119,17 @@
     <!-- ══ TABLA ════════════════════════════════════════════════════ -->
     <TableView fx:id="table" styleClass="data-table" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn fx:id="colFecha" text="Fecha" prefWidth="130" minWidth="130"/>
+            <TableColumn fx:id="colFecha" text="Fecha" prefWidth="112" minWidth="104"/>
             <TableColumn fx:id="colCodigo" text="Código" prefWidth="100" minWidth="90"/>
-            <TableColumn fx:id="colNombre" text="Bien" prefWidth="220"/>
-            <TableColumn fx:id="colArea" text="Área" prefWidth="200"/>
+            <TableColumn fx:id="colNombre" text="Bien" prefWidth="220" minWidth="150"/>
+            <TableColumn fx:id="colArea" text="Área" prefWidth="190" minWidth="130"/>
             <TableColumn fx:id="colMotivo" text="Motivo" prefWidth="200"/>
-            <TableColumn fx:id="colSolicitud" text="Solicitud" prefWidth="120"/>
-            <TableColumn fx:id="colDestino" text="Destino" prefWidth="120"/>
+            <TableColumn fx:id="colSolicitud" text="Solicitud" prefWidth="100"/>
+            <TableColumn fx:id="colDestino" text="Destino" prefWidth="100"/>
             <TableColumn fx:id="colDictamen" text="Dictamen" prefWidth="140"/>
             <TableColumn fx:id="colActa" text="Acta" prefWidth="100" minWidth="95"/>
-            <TableColumn fx:id="colValor" text="Valor" prefWidth="110"/>
-            <TableColumn fx:id="colDefinitiva" text="Definitiva" prefWidth="170"/>
+            <TableColumn fx:id="colValor" text="Valor" prefWidth="110" minWidth="104"/>
+            <TableColumn fx:id="colDefinitiva" text="Definitiva" prefWidth="150" minWidth="112"/>
         </columns>
     </TableView>
 

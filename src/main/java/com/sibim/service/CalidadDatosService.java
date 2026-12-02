@@ -1470,6 +1470,9 @@ public class CalidadDatosService {
             "personas con bienes sin resguardo", "Registrar en lote", "resguardos", "lote");
         agregar(out, conVariosResguardos(resguardos), "personas con varios resguardos en la misma área",
             "Juntar resguardos", "resguardos", "juntar");
+        // 2-dic-2026: bienes held only until whoever takes the post of the one who left arrives.
+        agregar(out, ResguardoService.temporales(resguardos).values().stream().mapToLong(List::size).sum(),
+            "bienes temporales: esperan a quien ocupe el puesto", "Pasarlos", "resguardos", "temporales");
         agregar(out, bienes.stream().filter(p -> p.getFechaBaja() == null && p.isObservadoPorArea()).count(),
             "bienes que su área dice que no son suyos", "Revisar avisos", "productos", "observados");
         agregar(out, bienes.stream().filter(p -> p.getFechaBaja() == null && !p.isEtiquetado()).count(),

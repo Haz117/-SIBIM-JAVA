@@ -62,6 +62,26 @@ public final class ResguardantePdfDialog {
     private Resguardante aCorregir;
     /** "Pasar a otra persona": Patrimonio only, null for everyone else (30-nov-2026). */
     private java.util.function.Consumer<Resguardante> alPasar;
+    /** «Acta de entrega» of this person (2-dic-2026); null for whoever can't make actas. */
+    private java.util.function.Consumer<Resguardante> alActa;
+    private Resguardante aActa;
+
+    /** Adds «Acta de entrega» to the ligas of each person. */
+    public static void show(List<Resguardante> personas, String inicial, AlGenerar alGenerar,
+                            java.util.function.Consumer<Resguardante> alRegistrar,
+                            java.util.function.Consumer<Resguardante> alVerBienes,
+                            java.util.function.Consumer<Resguardante> alCorregir,
+                            java.util.function.Consumer<Resguardante> alPasar,
+                            java.util.function.Consumer<Resguardante> alActa) {
+        ResguardantePdfDialog d = new ResguardantePdfDialog(personas);
+        d.alPasar = alPasar;
+        d.alActa = alActa;
+        d.alRegistrar = alRegistrar;
+        d.alVerBienes = alVerBienes;
+        d.alCorregir = alCorregir;
+        d.inicial = inicial;
+        d.abrir(alGenerar);
+    }
     private Resguardante aPasar;
     private String inicial;
     /** Who "Ver sus bienes" was pressed for: it runs once this window closes. */
@@ -158,6 +178,7 @@ public final class ResguardantePdfDialog {
         if (aVerBienes != null) alVerBienes.accept(aVerBienes);
         if (aCorregir != null) alCorregir.accept(aCorregir);
         if (aPasar != null) alPasar.accept(aPasar);
+        if (aActa != null) alActa.accept(aActa);
     }
 
     // ── Paso 1: la persona ─────────────────────────────────────────────────────
@@ -267,6 +288,9 @@ public final class ResguardantePdfDialog {
             if (alPasar != null && CalidadDatosService.bienesDe(p) > 0) ligas.getChildren().add(liga("Pasar a otra persona",
                 "Sus bienes los tiene ahora otra persona: se cancelan sus resguardos, como se firmaron, y se hace uno nuevo a "
                     + "nombre de quien los recibe", () -> aPasar = p));
+            if (alActa != null && CalidadDatosService.bienesDe(p) > 0) ligas.getChildren().add(liga("Acta de entrega",
+                "Se va (renuncia, cambio de adscripción…): el acta de entrega-recepción de lo que tiene, y sus resguardos a "
+                    + "quien recibe en el mismo paso", () -> aActa = p));
             if (!ligas.getChildren().isEmpty()) persona.getChildren().add(ligas);
 
             // What is in force first: it is what gets signed. Newest first within each.

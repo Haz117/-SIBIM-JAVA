@@ -19,6 +19,31 @@ public class ActaEntregaRecepcion {
     private String creadoPorId;
     private String creadoPorNombre;
     private LocalDateTime creadoEn;
+    /** V38: whose bienes — one person who leaves, one área, or the whole municipio. */
+    public static final String PERSONA = "PERSONA", AREA = "AREA", MUNICIPIO = "MUNICIPIO";
+    private String alcance = MUNICIPIO;
+    private String area;
+    private String motivo;
+    /** What was handed over, as it was that day; empty for an acta made before V38. */
+    private java.util.List<ActaItem> items = new java.util.ArrayList<>();
+
+    public String getAlcance() { return alcance != null ? alcance : MUNICIPIO; }
+    public void setAlcance(String alcance) { this.alcance = alcance; }
+    public String getArea() { return area; }
+    public void setArea(String area) { this.area = area; }
+    public String getMotivo() { return motivo; }
+    public void setMotivo(String motivo) { this.motivo = motivo; }
+    public java.util.List<ActaItem> getItems() { return items; }
+    public void setItems(java.util.List<ActaItem> items) { this.items = items != null ? items : new java.util.ArrayList<>(); }
+
+    /** «De ANA EJEMPLO», «Tesorería Municipal», «Todo el municipio». */
+    public String deQue() {
+        return switch (getAlcance()) {
+            case PERSONA -> "De " + adminSaliente;
+            case AREA -> area != null ? area : "Un área";
+            default -> "Todo el municipio";
+        };
+    }
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }

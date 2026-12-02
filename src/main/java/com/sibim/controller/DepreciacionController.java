@@ -272,7 +272,7 @@ public class DepreciacionController {
         colDepBar.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.<TableColumn<Producto, ?>>of(colDepBar));
 
-        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table, 7);
+        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table);
 
         table.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2 && table.getSelectionModel().getSelectedItem() != null)

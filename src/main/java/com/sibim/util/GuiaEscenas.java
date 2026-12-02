@@ -122,7 +122,8 @@ final class GuiaEscenas {
         para(GuiaEscenas::vehiculos, "La situación de los vehículos", "Un solo vehículo o una sola área", "El resguardo de un vehículo");
         // El sistema
         para(GuiaEscenas::bienvenida, "Bienvenido a SIBIM", "Lo nuevo en esta versión");
-        para(GuiaEscenas::porHacer, "Inicio", "«Por hacer» en Inicio", "«Por hacer», en orden", "Más avisos en «Por hacer»");
+        para(GuiaEscenas::porHacer, "Inicio", "«Por hacer» en Inicio", "«Por hacer», en orden", "Más avisos en «Por hacer»",
+            "De abrir a trabajar, todo seguido");
         para(GuiaEscenas::menuMas, "Muchos bienes a la vez", "Más ordenado");
         para(GuiaEscenas::sinInternet, "Sin internet");
         para(GuiaEscenas::atajos, "Atajos que ahorran tiempo", "Con el teclado");
@@ -130,8 +131,52 @@ final class GuiaEscenas {
         para(GuiaEscenas::textoGrande, "Menos tecleo y texto más grande", "Más fácil de leer", "Se lee mejor", "Se ve mejor");
         para(GuiaEscenas::masEspacio, "Más espacio, menos bajar", "Más espacio donde hacía falta", "Las ventanas, más claras");
         para(GuiaEscenas::historial, "El detalle, más claro", "Auditoría, más clara");
+        para(GuiaEscenas::prestar, "Prestar varios a la vez");
+        para(GuiaEscenas::temporal, "En lo que llega la persona nueva");
+        para(GuiaEscenas::loQueSeFirma, "Resguardo con fotografías, cilindraje y borrar un error", "Acta de entrega de quien se va");
         para(GuiaEscenas::avisos, "Avisos que dicen lo que te toca");
         para(GuiaEscenas::ligero, "Modo ligero para computadoras lentas");
+    }
+
+    // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
+
+    private static GuiaEscena temporal() {
+        GuiaEscena e = new GuiaEscena("los bienes de quien se fue quedan con alguien marcados «Temporal»; cuando llega la persona nueva se le pasan con un clic");
+        Fila f = e.fila(0, "TES/12", "SILLA EJECUTIVA", ANA);
+        Fila g = e.fila(1, "TES/13", "ESCRITORIO EN L", ANA);
+        Pieza t1 = e.oculto(e.chip(198, 14, 72, "Temporal", AMBAR_F, AMBAR));
+        Pieza t2 = e.oculto(e.chip(198, 44, 72, "Temporal", AMBAR_F, AMBAR));
+        Pieza boton = e.oculto(e.boton(12, 86, 170, "Pasar a quien llegó…", "mdi2a-account-arrow-right-outline", true));
+        Pieza ok = e.oculto(e.chip(196, 92, 190, "Ahora los tiene " + LUIS, VERDE_F, VERDE));
+        e.junto(() -> e.ilumina(f), () -> e.ilumina(g)).junto(() -> e.aparece(t1), () -> e.aparece(t2)).espera(500);
+        e.aparece(boton).clic(boton);
+        e.junto(() -> e.cambia(f.persona, LUIS, GUINDA), () -> e.cambia(g.persona, LUIS, GUINDA),
+            () -> e.desaparece(t1), () -> e.desaparece(t2)).sube(ok);
+        return e;
+    }
+
+    // ── Préstamos (2-dic-2026) ────────────────────────────────────────────────
+
+    private static GuiaEscena prestar() {
+        GuiaEscena e = new GuiaEscena("se escribe el número anterior o el código y Enter: se marcan los bienes, se elige el área y se registran juntos, con Deshacer");
+        Campo k = e.campo(12, 2, 150, "Bienes", "Código o número anterior");
+        Pieza t = e.tecla(12, 54, 64, "Enter ↵");
+        Fila[] f = new Fila[3];
+        Pieza[] m = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            f[i] = e.fila(206, 10 + i * 32, 192, "TES/" + (58 + i), "SILLA DE VISITA", null);
+            m[i] = e.casilla(182, 15 + i * 32);
+        }
+        Campo a = e.oculto(e.campo(12, 84, 150, "Área que recibe", "Elige el área"));
+        Pieza b = e.oculto(e.boton(206, 108, 164, "Registrar 2 préstamos", "mdi2s-swap-horizontal", true));
+        Pieza ok = e.oculto(e.chip(206, 108, 192, "2 préstamos registrados · Deshacer", VERDE_F, VERDE));
+        // Enter leaves the search empty for the next one: a fresh field in the same place.
+        Campo k2 = e.oculto(e.campo(12, 2, 150, "Bienes", "Código o número anterior"));
+        e.escribe(k, "STM-02").pulsa(t).junto(() -> e.marca(m[0]), () -> e.ilumina(f[0]));
+        e.junto(() -> e.desaparece(k), () -> e.aparece(k2));
+        e.escribe(k2, "TES/60").pulsa(t).junto(() -> e.marca(m[2]), () -> e.ilumina(f[2]));
+        e.aparece(a).escribe(a, "Presidencia").aparece(b).clic(b).desaparece(b).sube(ok);
+        return e;
     }
 
     // ── Cambiar de persona ────────────────────────────────────────────────────

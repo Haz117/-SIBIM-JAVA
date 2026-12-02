@@ -91,7 +91,7 @@ class CambiarPersonaVentanaTest extends ApplicationTest {
 
     @Test
     void escribirElNombre_yAceptar_diceAntesQuePasaConCadaResguardo() throws Exception {
-        Platform.runLater(() -> CambiarPersonaDialog.show(List.of(a), inventario, resguardos, (p, por, que) -> anotar(p, por)));
+        Platform.runLater(() -> CambiarPersonaDialog.show(List.of(a), inventario, resguardos, (p, por, que, temp) -> anotar(p, por)));
         DialogPane panel = abierto();
         assertTrue(aceptar(panel).isDisabled(), "sin elegir a nadie");
         interact(() -> ((TextField) panel.lookup("#buscarPersona")).setText("ejemplo"));
@@ -109,7 +109,7 @@ class CambiarPersonaVentanaTest extends ApplicationTest {
 
     @Test
     void intercambiar_conElNumeroDelOtro_vaPrimeroElQueSeLlamaIgual() throws Exception {
-        Platform.runLater(() -> CambiarPersonaDialog.show(List.of(a), inventario, resguardos, (p, por, que) -> anotar(p, por)));
+        Platform.runLater(() -> CambiarPersonaDialog.show(List.of(a), inventario, resguardos, (p, por, que, temp) -> anotar(p, por)));
         DialogPane panel = abierto();
         ToggleButton modo = (ToggleButton) panel.lookupAll(".filter-chip").stream()
             .filter(n -> n instanceof ToggleButton t && t.getText().startsWith("Intercambiar")).findFirst().orElseThrow();
@@ -124,7 +124,7 @@ class CambiarPersonaVentanaTest extends ApplicationTest {
 
     @Test
     void personaNueva_vaAUnResguardoNuevo() throws Exception {
-        Platform.runLater(() -> CambiarPersonaDialog.show(List.of(b), inventario, resguardos, (p, por, que) -> anotar(p, por)));
+        Platform.runLater(() -> CambiarPersonaDialog.show(List.of(b), inventario, resguardos, (p, por, que, temp) -> anotar(p, por)));
         DialogPane panel = abierto();
         interact(() -> ((TextField) panel.lookup("#buscarPersona")).setText("LUIS NUEVO PRUEBA"));
         WaitForAsyncUtils.waitForFxEvents();

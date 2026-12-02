@@ -49,6 +49,9 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     @FXML private TableColumn<Comodato, String> colFechaFin;
     @FXML private TableColumn<Comodato, String> colEstado;
     @FXML private Button         btnNuevo;
+    @FXML private Button         btnConcluir;
+    @FXML private Button         btnAmpliar;
+    @FXML private Button         btnRescindir;
     @FXML private ComboBox<String> estadoFilter;
 
     private final ComodatoService  service         = new ComodatoService();
@@ -60,7 +63,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     @Override
     protected void setupColumns() {
         colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
-        colBien.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductoNombre()));
+        colBien.setCellValueFactory(c -> new SimpleStringProperty(bienConCodigo(c.getValue().getProductoCodigo(), c.getValue().getProductoNombre())));
         colEntidad.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEntidadReceptora()));
         colContacto.setCellValueFactory(c -> {
             String n    = c.getValue().getContactoNombre();
@@ -97,7 +100,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
                     default -> "cell-badge-blue";
                 };
                 Label badge = new Label(txt);
-                badge.getStyleClass().add(cls);
+                badge.getStyleClass().addAll("cell-badge", cls);
                 setGraphic(badge);
             }
         });
@@ -125,6 +128,11 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         boolean offline = DatabaseConfig.isDemoMode();
         boolean canCreate = com.sibim.session.Permisos.gestionaDocumentos() && !offline;
         if (btnNuevo != null) { btnNuevo.setVisible(canCreate); btnNuevo.setManaged(canCreate); }
+        // What is done with the selected ones, below as in Préstamos: before, concluding or
+        // rescinding was only in the right-click menu (2-dic-2026).
+        boolean gestiona = com.sibim.session.Permisos.gestionaDocumentos();
+        for (Button b : new Button[]{btnConcluir, btnAmpliar, btnRescindir})
+            if (b != null) { b.setVisible(gestiona); b.setManaged(gestiona); }
         setupDateFilterBar(
             () -> ReporteService.getInstance().exportComodatosExcel(exportTarget()),
             () -> ReporteService.getInstance().exportComodatosCsv(exportTarget())
@@ -162,19 +170,29 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     protected List<Comodato> fetchAll() throws Exception {
         service.actualizarVencidos();
         // A comodato names the bien, not its área: the área filter looks it up here.
-        areaPorBien = new com.sibim.service.ProductoService().getAll().stream()
-            .filter(p -> p.getArea() != null)
-            .collect(java.util.stream.Collectors.toMap(com.sibim.model.Producto::getId,
-                com.sibim.model.Producto::getArea, (a, b) -> a));
+        bienPorId = productoService.getAll().stream()
+            .collect(java.util.stream.Collectors.toMap(Producto::getId, p -> p, (a, b) -> a));
         return service.getAll();
     }
 
-    private volatile java.util.Map<String, String> areaPorBien = java.util.Map.of();
+    /** A comodato names the bien, not its área: the área filter and the search look it up here. */
+    private volatile java.util.Map<String, Producto> bienPorId = java.util.Map.of();
+
+    @Override
+    protected void setupButtonState() {
+        super.setupButtonState();
+        javafx.beans.binding.BooleanBinding sinAbiertos = javafx.beans.binding.Bindings.createBooleanBinding(
+            () -> abiertos(table.getSelectionModel().getSelectedItems()).isEmpty(),
+            table.getSelectionModel().getSelectedItems());
+        for (Button b : new Button[]{btnConcluir, btnAmpliar, btnRescindir})
+            if (b != null) b.disableProperty().bind(sinAbiertos);
+    }
 
     @Override protected boolean filtraPorArea() { return true; }
 
     @Override protected List<String> areasDe(Comodato c) {
-        String area = c.getProductoId() != null ? areaPorBien.get(c.getProductoId()) : null;
+        Producto bien = c.getProductoId() != null ? bienPorId.get(c.getProductoId()) : null;
+        String area = bien != null ? bien.getArea() : null;
         return area != null ? List.of(area) : List.of();
     }
 
@@ -210,16 +228,19 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     @Override
     protected ContextMenu buildContextMenu() {
         ContextMenu cm = new ContextMenu();
-        MenuItem miConcluir = new MenuItem("Dar por concluido");
+        MenuItem miConcluir = new MenuItem("Concluir (lo devolvieron)…");
         miConcluir.setGraphic(new FontIcon("mdi2c-check-circle-outline"));
         miConcluir.setOnAction(e -> onConcluir());
-        MenuItem miRescindir = new MenuItem("Rescindir");
+        MenuItem miRescindir = new MenuItem("Rescindir…");
         miRescindir.setGraphic(new FontIcon("mdi2c-cancel"));
         miRescindir.setOnAction(e -> onRescindir());
+        MenuItem miAmpliar = new MenuItem("Ampliar plazo…");
+        miAmpliar.setGraphic(new FontIcon("mdi2c-calendar-clock"));
+        miAmpliar.setOnAction(e -> onAmpliar());
         MenuItem miPdf = new MenuItem("Exportar PDF");
         miPdf.setGraphic(new FontIcon("mdi2f-file-pdf-box"));
         miPdf.setOnAction(e -> onExportarPdf());
-        if (com.sibim.session.Permisos.gestionaDocumentos()) cm.getItems().addAll(miConcluir, miRescindir, new SeparatorMenuItem());
+        if (com.sibim.session.Permisos.gestionaDocumentos()) cm.getItems().addAll(miConcluir, miAmpliar, miRescindir, new SeparatorMenuItem());
         cm.getItems().add(miPdf);
         addLoteExportItem(cm);
         return cm;
@@ -281,14 +302,6 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
                 default            -> true;
             })
             .filter(c -> {
-                if (q == null || q.isBlank()) return true;
-                String lq = q.toLowerCase();
-                return (c.getProductoNombre() != null && c.getProductoNombre().toLowerCase().contains(lq))
-                    || (c.getNumero()          != null && c.getNumero().toLowerCase().contains(lq))
-                    || (c.getEntidadReceptora() != null && c.getEntidadReceptora().toLowerCase().contains(lq))
-                    || (c.getContactoNombre()  != null && c.getContactoNombre().toLowerCase().contains(lq));
-            })
-            .filter(c -> {
                 LocalDate f = c.getFechaInicio();
                 if (desde != null && (f == null || f.isBefore(desde))) return false;
                 if (hasta != null && (f == null || f.isAfter(hasta))) return false;
@@ -296,6 +309,9 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
             })
             .filter(this::coincideArea)
             .toList();
+        // Without accents, every word, the ones that start with it first (as in Resguardos).
+        java.util.Map<String, Producto> bienes = bienPorId;
+        filtered = DialogUtil.coincidencias(filtered, c -> textoDeBusqueda(c, bienes.get(c.getProductoId())), q);
         data.setAll(filtered);
         updateCount(filtered.size(), allData.size());
         saveFilterPrefs(q, estado, desde, hasta);
@@ -306,237 +322,159 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     @FXML
     private void onNuevoComodato() {
         javafx.scene.Scene scene = rootPane.getScene();
-        DialogUtil.runAsyncWithProgress(scene, "Cargando bienes activos…",
-            () -> productoService.getAll().stream()
-                .filter(p -> p.getFechaBaja() == null)
-                .sorted((a, b) -> a.getNombre().compareTo(b.getNombre()))
-                .toList(),
-            productos -> mostrarDialogoNuevo(productos, scene),
-            e -> NotificacionUtil.error(scene, "No se pudo cargar el inventario"));
-    }
-
-    private void mostrarDialogoNuevo(List<Producto> productos, javafx.scene.Scene scene) {
-        Dialog<ButtonType> dialog = new Dialog<>();
-        DialogUtil.applyOwner(dialog);
-        dialog.setTitle("Nuevo Comodato");
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setPrefWidth(640);
-        DialogUtil.applyStylesheet(dialog.getDialogPane());
-
-        HBox header = DialogUtil.gradientHeader("mdi2c-clipboard-list-outline",
-            "Nuevo Comodato",
-            "Registra el préstamo formal de un bien a una entidad externa",
-            AppColors.DEEP_PURPLE, AppColors.PURPLE);
-
-        GridPane form = DialogUtil.formGrid(170);
-        int row = 0;
-
-        // Bien
-        ObservableList<Producto> productosObs = FXCollections.observableArrayList(productos);
-        ComboBox<Producto> productoCombo = new ComboBox<>(productosObs);
-        productoCombo.setMaxWidth(Double.MAX_VALUE);
-        productoCombo.setPromptText("Buscar bien…");
-        productoCombo.getStyleClass().add("form-input");
-        productoCombo.setConverter(new javafx.util.StringConverter<>() {
-            @Override public String toString(Producto p) {
-                return p == null ? "" : p.getNombre() + (p.getCodigo() != null ? " (" + p.getCodigo() + ")" : "");
-            }
-            @Override public Producto fromString(String s) { return null; }
-        });
-        // Type-to-filter picker shared with Movimientos: the hand-rolled filter that was
-        // here swapped the item list while typing, which never opened the list and
-        // lost what was typed, so the bien could not be searched.
-        DialogUtil.makeFilterable(productoCombo, productos, p -> productoCombo.getConverter().toString(p));
-        form.add(DialogUtil.fieldLabel("Bien *"),             0, row); form.add(productoCombo, 1, row++);
-
-        // Entidad receptora
-        TextField fEntidad = new TextField(); fEntidad.setPromptText("Nombre de la asociación, escuela, dependencia…");
-        fEntidad.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Entidad receptora *"), 0, row); form.add(fEntidad, 1, row++);
-
-        // Contacto
-        TextField fContacto = new TextField(); fContacto.setPromptText("Nombre del representante o titular");
-        fContacto.getStyleClass().add("form-input");
-        TextField fCargo = new TextField(); fCargo.setPromptText("Cargo o puesto del contacto");
-        fCargo.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Contacto *"), 0, row); form.add(fContacto, 1, row++);
-        form.add(DialogUtil.fieldLabel("Cargo"),      0, row); form.add(fCargo,    1, row++);
-
-        // Domicilio
-        TextField fDomicilio = new TextField(); fDomicilio.setPromptText("Domicilio de la entidad receptora (opcional)");
-        fDomicilio.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Domicilio"), 0, row); form.add(fDomicilio, 1, row++);
-
-        // Fechas
-        DatePicker fFechaInicio = new DatePicker(LocalDate.now());
-        fFechaInicio.setMaxWidth(Double.MAX_VALUE);
-        fFechaInicio.getStyleClass().add("form-input");
-        fFechaInicio.setConverter(FormatUtils.datePickerConverter());
-        DatePicker fFechaFin = new DatePicker();
-        fFechaFin.setMaxWidth(Double.MAX_VALUE);
-        fFechaFin.getStyleClass().add("form-input");
-        fFechaFin.setPromptText("Sin fecha de término (indefinido)");
-        fFechaFin.setConverter(FormatUtils.datePickerConverter());
-        form.add(DialogUtil.fieldLabel("Fecha inicio *"), 0, row); form.add(fFechaInicio, 1, row++);
-        form.add(DialogUtil.fieldLabel("Fecha fin"),      0, row); form.add(fFechaFin,    1, row++);
-
-        // Motivo
-        TextArea fMotivo = new TextArea(); fMotivo.setPromptText("Descripción del uso o propósito (opcional)");
-        fMotivo.getStyleClass().add("form-input"); fMotivo.setPrefRowCount(2); fMotivo.setWrapText(true);
-        form.add(DialogUtil.fieldLabel("Motivo / uso"), 0, row); form.add(fMotivo, 1, row++);
-
-        // Condiciones
-        TextArea fCondiciones = new TextArea(); fCondiciones.setPromptText("Condiciones del comodato: cuidado, restricciones, obligaciones… (opcional)");
-        fCondiciones.getStyleClass().add("form-input"); fCondiciones.setPrefRowCount(3); fCondiciones.setWrapText(true);
-        form.add(DialogUtil.fieldLabel("Condiciones"), 0, row); form.add(fCondiciones, 1, row++);
-
-        Label lblError = new Label();
-        lblError.getStyleClass().add("field-error-label");
-        lblError.setVisible(false);
-
-        VBox content = new VBox(10, header, form, lblError);
-        VBox.setMargin(lblError, new Insets(0, 22, 12, 22));
-        DialogUtil.setScrollableContent(dialog.getDialogPane(), content);
-
-        Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-        okBtn.setText("Registrar comodato");
-        okBtn.getStyleClass().add("dialog-ok-btn");
-
-        AnimationUtils.staggeredFadeInUp(List.of(header, form), 280, 70);
-        Platform.runLater(productoCombo::requestFocus);
-
-        okBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
-            lblError.setVisible(false);
-            if (productoCombo.getValue() == null) {
-                lblError.setText("Selecciona un bien"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fEntidad.getText().isBlank()) {
-                lblError.setText("La entidad receptora es obligatoria"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fContacto.getText().isBlank()) {
-                lblError.setText("El nombre del contacto es obligatorio"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fFechaInicio.getValue() == null) {
-                lblError.setText("La fecha de inicio es obligatoria"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fFechaFin.getValue() != null && !fFechaFin.getValue().isAfter(fFechaInicio.getValue())) {
-                lblError.setText("La fecha de fin debe ser posterior a la fecha de inicio"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-        });
-
-        dialog.showAndWait().filter(bt -> bt == ButtonType.OK).ifPresent(bt -> {
-            Producto prod = productoCombo.getValue();
-            DialogUtil.runAsync(
-                () -> service.crear(
-                    prod.getId(),
-                    fEntidad.getText().trim(),
-                    fContacto.getText().trim(),
-                    fCargo.getText().trim(),
-                    fDomicilio.getText().trim(),
-                    fMotivo.getText().trim(),
-                    fCondiciones.getText().trim(),
-                    fFechaInicio.getValue(),
-                    fFechaFin.getValue()),
-                comodato -> {
-                    NotificacionUtil.exito(scene, "Comodato " + comodato.getNumero() + " registrado");
-                    loadData();
-                    exportarPdfAsync(comodato, scene);
-                },
-                e -> NotificacionUtil.error(scene, "No se pudo registrar el comodato: "
-                    + (e.getMessage() != null ? e.getMessage() : "Error"))
-            );
+        com.sibim.controller.dialogs.ComodatoDialog.abrir(scene, List.of(), hechos -> {
+            loadData();
+            com.sibim.controller.dialogs.ComodatoDialog.avisar(scene, hechos, this::loadData);
         });
     }
 
+    static List<Comodato> abiertos(java.util.Collection<Comodato> sel) {
+        return sel.stream().filter(c -> c != null && !c.isConcluido() && !c.isRescindido()).toList();
+    }
+
+    static String bienConCodigo(String codigo, String nombre) {
+        return PrestamosController.bienConCodigo(codigo, nombre);
+    }
+
+    private static String renglon(Comodato c) {
+        return c.getNumero() + " · " + bienConCodigo(c.getProductoCodigo(), c.getProductoNombre());
+    }
+
+    /** Everything the search looks in: folio, bien, código, número anterior, serie, the
+     *  entity, its contact, cargo and domicilio, and the área of the bien. */
+    static String textoDeBusqueda(Comodato c, Producto bien) {
+        StringBuilder sb = new StringBuilder();
+        for (String t : new String[]{c.getNumero(), c.getProductoCodigo(), c.getProductoNombre(), c.getEntidadReceptora(),
+                c.getContactoNombre(), c.getContactoCargo(), c.getDomicilio(), c.getMotivo()})
+            if (t != null) sb.append(t).append(' ');
+        if (bien != null) {
+            String anterior = com.sibim.util.ProductoUtils.inventarioAnterior(bien);
+            if (anterior != null) sb.append(anterior).append(' ');
+            if (bien.getNumeroSerie() != null) sb.append(bien.getNumeroSerie()).append(' ');
+            if (bien.getArea() != null) sb.append(bien.getArea());
+        }
+        return sb.toString();
+    }
+
+    /** It came back: the day, for the selected ones in force, with Deshacer. */
+    @FXML
     private void onConcluir() {
-        Comodato sel = table.getSelectionModel().getSelectedItem();
-        if (sel == null) return;
-        if (Comodato.ESTADO_CONCLUIDO.equals(sel.getEstado()) || Comodato.ESTADO_RESCINDIDO.equals(sel.getEstado())) {
-            NotificacionUtil.advertencia(rootPane.getScene(), "Este comodato ya está cerrado");
-            return;
-        }
-
-        Dialog<ButtonType> dialog = new Dialog<>();
-        DialogUtil.applyOwner(dialog);
-        dialog.setTitle("Dar por concluido");
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        DialogUtil.applyStylesheet(dialog.getDialogPane());
-
-        DatePicker fFechaReal = new DatePicker(LocalDate.now());
-        fFechaReal.setConverter(FormatUtils.datePickerConverter());
-        fFechaReal.getStyleClass().add("form-input");
-
-        GridPane form = DialogUtil.formGrid(170);
-        form.add(DialogUtil.fieldLabel("Comodato:"),              0, 0);
-        form.add(new Label(sel.getNumero() + " — " + sel.getProductoNombre()), 1, 0);
-        form.add(DialogUtil.fieldLabel("Entidad receptora:"),     0, 1);
-        form.add(new Label(sel.getEntidadReceptora()),             1, 1);
-        form.add(DialogUtil.fieldLabel("Fecha devolución real:"), 0, 2);
-        form.add(fFechaReal,                                       1, 2);
-
-        VBox content = new VBox(10, form);
-        content.setPadding(new Insets(16));
-        dialog.getDialogPane().setContent(content);
-
-        Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-        okBtn.setText("Confirmar conclusión");
-        okBtn.getStyleClass().add("dialog-ok-btn");
-
-        dialog.showAndWait().filter(bt -> bt == ButtonType.OK).ifPresent(bt ->
-            DialogUtil.runAsync(
-                () -> { service.concluir(sel.getId(), fFechaReal.getValue()); return null; },
-                v -> { NotificacionUtil.exito(rootPane.getScene(), "Comodato concluido"); loadData(); },
-                e -> NotificacionUtil.error(rootPane.getScene(), "No se pudo concluir el comodato")
-            )
-        );
+        if (!com.sibim.session.Permisos.gestionaDocumentos()) return;
+        List<Comodato> cuales = abiertos(table.getSelectionModel().getSelectedItems());
+        if (cuales.isEmpty()) { NotificacionUtil.advertencia(rootPane.getScene(), "Este comodato ya está cerrado"); return; }
+        javafx.scene.Scene scene = rootPane.getScene();
+        com.sibim.controller.dialogs.PedirFecha.pedir("mdi2c-check-circle-outline",
+                cuales.size() == 1 ? "Concluir comodato" : "Concluir " + cuales.size() + " comodatos",
+                "La entidad devolvió el bien: el comodato termina",
+                cuales.stream().map(c -> renglon(c) + " · " + c.getEntidadReceptora()).toList(),
+                "Fecha en que lo devolvieron", LocalDate.now(), LocalDate.now(), List.of(),
+                f -> cuales.stream().map(c -> ComodatoService.fechaDeDevolucionInvalida(c, f))
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null),
+                "Concluir")
+            .ifPresent(fecha -> DialogUtil.runAsync(
+                () -> { for (Comodato c : cuales) service.concluir(c.getId(), fecha); return true; },
+                v -> {
+                    loadData();
+                    NotificacionUtil.exitoConAccion(scene,
+                        cuales.size() == 1 ? "Comodato " + cuales.get(0).getNumero() + " concluido" : cuales.size() + " comodatos concluidos",
+                        "Deshacer", () -> deshacerCierre(cuales, scene));
+                },
+                e -> { loadData(); NotificacionUtil.error(scene, "No se pudo concluir: " + com.sibim.util.MensajeError.de(e)); }));
     }
 
+    private void deshacerCierre(List<Comodato> cuales, javafx.scene.Scene scene) {
+        DialogUtil.runAsync(() -> { for (Comodato c : cuales) service.deshacerCierre(c); return true; },
+            x -> { loadData(); NotificacionUtil.info(scene, "Se deshizo: sigue vigente"); },
+            e -> NotificacionUtil.error(scene, "No se pudo deshacer: " + com.sibim.util.MensajeError.de(e)));
+    }
+
+    /** It ends before its time (the entity broke the conditions, the bien is needed back). */
+    @FXML
     private void onRescindir() {
-        Comodato sel = table.getSelectionModel().getSelectedItem();
-        if (sel == null) return;
-        if (Comodato.ESTADO_CONCLUIDO.equals(sel.getEstado()) || Comodato.ESTADO_RESCINDIDO.equals(sel.getEstado())) {
-            NotificacionUtil.advertencia(rootPane.getScene(), "Este comodato ya está cerrado");
-            return;
-        }
+        if (!com.sibim.session.Permisos.gestionaDocumentos()) return;
+        List<Comodato> cuales = abiertos(table.getSelectionModel().getSelectedItems());
+        if (cuales.isEmpty()) { NotificacionUtil.advertencia(rootPane.getScene(), "Este comodato ya está cerrado"); return; }
+        javafx.scene.Scene scene = rootPane.getScene();
 
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
         dialog.setTitle("Rescindir comodato");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().setPrefWidth(520);
         DialogUtil.applyStylesheet(dialog.getDialogPane());
-
+        HBox header = DialogUtil.gradientHeader("mdi2c-cancel",
+            cuales.size() == 1 ? "Rescindir comodato" : "Rescindir " + cuales.size() + " comodatos",
+            "Termina antes de tiempo: la entidad debe regresar el bien", AppColors.PRIMARY, AppColors.PRIMARY_D);
+        VBox lista = new VBox(3);
+        cuales.stream().limit(6).forEach(c -> {
+            Label l = new Label(renglon(c) + " · " + c.getEntidadReceptora());
+            l.getStyleClass().add("dlg-detail-value");
+            lista.getChildren().add(l);
+        });
         TextField fMotivo = new TextField();
-        fMotivo.setPromptText("Motivo de la rescisión (opcional)");
+        fMotivo.setPromptText("Por qué se rescinde (queda en el historial)");
         fMotivo.getStyleClass().add("form-input");
-
-        GridPane form = DialogUtil.formGrid(170);
-        form.add(DialogUtil.fieldLabel("Comodato:"),          0, 0);
-        form.add(new Label(sel.getNumero() + " — " + sel.getProductoNombre()), 1, 0);
-        form.add(DialogUtil.fieldLabel("Entidad receptora:"), 0, 1);
-        form.add(new Label(sel.getEntidadReceptora()),         1, 1);
-        form.add(DialogUtil.fieldLabel("Motivo:"),            0, 2);
-        form.add(fMotivo,                                      1, 2);
-
-        VBox content = new VBox(10, form);
-        content.setPadding(new Insets(16));
-        dialog.getDialogPane().setContent(content);
-
+        VBox cuerpo = new VBox(10, lista, DialogUtil.fieldLabel("Motivo"), fMotivo);
+        cuerpo.setPadding(new Insets(4, 22, 16, 22));
+        dialog.getDialogPane().setContent(new VBox(10, header, cuerpo));
         Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
         okBtn.setText("Rescindir");
-        okBtn.getStyleClass().add("dialog-ok-btn");
+        okBtn.getStyleClass().add("btn-danger");
+        Platform.runLater(fMotivo::requestFocus);
 
         dialog.showAndWait().filter(bt -> bt == ButtonType.OK).ifPresent(bt ->
             DialogUtil.runAsync(
-                () -> { service.rescindir(sel.getId(), fMotivo.getText()); return null; },
-                v -> { NotificacionUtil.exito(rootPane.getScene(), "Comodato rescindido"); loadData(); },
-                e -> NotificacionUtil.error(rootPane.getScene(), "No se pudo rescindir el comodato")
-            )
-        );
+                () -> { for (Comodato c : cuales) service.rescindir(c.getId(), fMotivo.getText()); return true; },
+                v -> {
+                    loadData();
+                    NotificacionUtil.exitoConAccion(scene,
+                        cuales.size() == 1 ? "Comodato " + cuales.get(0).getNumero() + " rescindido" : cuales.size() + " comodatos rescindidos",
+                        "Deshacer", () -> deshacerCierre(cuales, scene));
+                },
+                e -> { loadData(); NotificacionUtil.error(scene, "No se pudo rescindir: " + com.sibim.util.MensajeError.de(e)); }));
+    }
+
+    /** It goes on longer: a new end for the selected ones in force, with Deshacer. */
+    @FXML
+    private void onAmpliar() {
+        if (!com.sibim.session.Permisos.gestionaDocumentos()) return;
+        List<Comodato> cuales = abiertos(table.getSelectionModel().getSelectedItems());
+        if (cuales.isEmpty()) return;
+        javafx.scene.Scene scene = rootPane.getScene();
+        LocalDate base = cuales.stream().map(Comodato::getFechaFin).filter(java.util.Objects::nonNull)
+            .max(LocalDate::compareTo).filter(f -> f.isAfter(LocalDate.now())).orElse(LocalDate.now());
+        com.sibim.controller.dialogs.PedirFecha.pedir("mdi2c-calendar-clock",
+                "Ampliar plazo", "El comodato sigue hasta una nueva fecha",
+                cuales.stream().map(c -> renglon(c) + " · hasta "
+                    + (c.getFechaFin() != null ? FormatUtils.formatDate(c.getFechaFin()) : "sin fecha")).toList(),
+                "Nueva fecha de fin", base.plusMonths(6), base,
+                List.of(new Object[]{"3 meses más", 91}, new Object[]{"6 meses más", 182}, new Object[]{"1 año más", 365}),
+                f -> f == null || !f.isAfter(LocalDate.now()) ? "La nueva fecha debe ser posterior a hoy" : null,
+                "Ampliar plazo")
+            .ifPresent(fecha -> DialogUtil.runAsync(
+                () -> { for (Comodato c : cuales) service.ampliar(c, fecha); return true; },
+                v -> {
+                    loadData();
+                    NotificacionUtil.exitoConAccion(scene,
+                        (cuales.size() == 1 ? cuales.get(0).getNumero() : cuales.size() + " comodatos") + ": hasta el "
+                            + FormatUtils.formatDate(fecha), "Deshacer",
+                        () -> DialogUtil.runAsync(() -> { for (Comodato c : cuales) service.deshacerAmpliacion(c); return true; },
+                            x -> { loadData(); NotificacionUtil.info(scene, "Se deshizo: vuelve a su fecha anterior"); },
+                            e -> NotificacionUtil.error(scene, "No se pudo deshacer: " + com.sibim.util.MensajeError.de(e))));
+                },
+                e -> { loadData(); NotificacionUtil.error(scene, "No se pudo ampliar el plazo: " + com.sibim.util.MensajeError.de(e)); }));
+    }
+
+    /** «Vigente · termina en 20 días», «Vencido hace 3 días», «Concluido el …», «Rescindido». */
+    static String estadoLegible(Comodato c, LocalDate hoy) {
+        if (c.isConcluido())
+            return "Concluido" + (c.getFechaDevolucionReal() != null ? " el " + FormatUtils.formatDate(c.getFechaDevolucionReal()) : "");
+        if (c.isRescindido()) return "Rescindido";
+        if (c.getFechaFin() == null) return "Vigente · sin fecha de término";
+        long dias = java.time.temporal.ChronoUnit.DAYS.between(hoy, c.getFechaFin());
+        if (dias < 0) return "Vencido hace " + FormatUtils.plural(-dias, "día", "días");
+        if (dias == 0) return "Vigente · termina hoy";
+        return "Vigente · termina en " + FormatUtils.plural(dias, "día", "días");
     }
 
     private void mostrarDetalle(Comodato c) {
@@ -544,7 +482,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         DialogUtil.applyOwner(dialog);
         ButtonType btnVerBien = new ButtonType("Ver en inventario", ButtonBar.ButtonData.LEFT);
         dialog.getDialogPane().getButtonTypes().addAll(btnVerBien, ButtonType.CLOSE);
-        dialog.getDialogPane().setPrefWidth(480);
+        dialog.getDialogPane().setPrefWidth(520);
         DialogUtil.applyStylesheet(dialog.getDialogPane());
         javafx.scene.Node verBienNode = dialog.getDialogPane().lookupButton(btnVerBien);
         if (verBienNode instanceof Button verBtn) {
@@ -558,24 +496,22 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         }
 
         HBox header = DialogUtil.gradientHeader("mdi2c-clipboard-list-outline",
-            "Comodato " + c.getNumero(), c.getProductoNombre(), "#41111F", "#861C38");
+            "Comodato " + c.getNumero(), c.getProductoNombre(), AppColors.PRIMARY, AppColors.PRIMARY_D);
         DialogUtil.addCopyButton(header, c.getNumero());
 
         GridPane g = DialogUtil.formGrid(170);
-        String estado = c.getEstadoEfectivo();
         String[][] rows = {
-            {"Bien:",              c.getProductoNombre()},
-            {"Código:",            c.getProductoCodigo() != null ? c.getProductoCodigo() : "—"},
-            {"Entidad receptora:", c.getEntidadReceptora()},
-            {"Contacto:",          c.getContactoNombre()},
-            {"Cargo:",             c.getContactoCargo() != null ? c.getContactoCargo() : "—"},
-            {"Domicilio:",         c.getDomicilio() != null ? c.getDomicilio() : "—"},
-            {"Fecha inicio:",      c.getFechaInicio() != null ? FormatUtils.formatDate(c.getFechaInicio()) : "—"},
-            {"Fecha fin:",         c.getFechaFin() != null ? FormatUtils.formatDate(c.getFechaFin()) : "Indefinida"},
-            {"Devolución real:",   c.getFechaDevolucionReal() != null ? FormatUtils.formatDate(c.getFechaDevolucionReal()) : "Pendiente"},
-            {"Estado:",            estado},
+            {"Estado:",            estadoLegible(c, LocalDate.now())},
+            {"Bien:",              bienConCodigo(c.getProductoCodigo(), c.getProductoNombre())},
+            {"Entidad:",           c.getEntidadReceptora()},
+            {"Contacto:",          c.getContactoNombre()
+                + (c.getContactoCargo() != null && !c.getContactoCargo().isBlank() ? " · " + c.getContactoCargo() : "")},
+            {"Domicilio:",         c.getDomicilio() != null && !c.getDomicilio().isBlank() ? c.getDomicilio() : "—"},
+            {"Del:",               c.getFechaInicio() != null ? FormatUtils.formatDate(c.getFechaInicio()) : "—"},
+            {"Al:",                c.getFechaFin() != null ? FormatUtils.formatDate(c.getFechaFin()) : "Sin fecha de término"},
             {"Motivo:",            c.getMotivo() != null && !c.getMotivo().isBlank() ? c.getMotivo() : "—"},
             {"Condiciones:",       c.getCondiciones() != null && !c.getCondiciones().isBlank() ? c.getCondiciones() : "—"},
+            {"Lo registró:",       c.getCreadoPorNombre() != null ? c.getCreadoPorNombre() : "—"},
         };
         int i = 0;
         for (String[] r : rows) {

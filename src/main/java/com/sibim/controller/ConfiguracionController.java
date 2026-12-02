@@ -367,6 +367,7 @@ public class ConfiguracionController {
     }
 
     private void irA(javafx.scene.Node destino) {
+        com.sibim.util.Desplazamiento.mostrar(destino);
         for (javafx.scene.Node n = destino.getParent(); n != null; n = n.getParent()) {
             if (!(n instanceof javafx.scene.control.ScrollPane sp)) continue;
             double total = sp.getContent().getBoundsInLocal().getHeight() - sp.getViewportBounds().getHeight();
@@ -529,6 +530,7 @@ public class ConfiguracionController {
             "mdi2a-account-multiple-outline",
             "Sin usuarios registrados",
             "Usa el botón \"Nuevo usuario\" para crear el primero"));
+        com.sibim.util.Esqueleto.conCirculo(usersTable, usersSpinner);
         colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
         colUsername.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getUsername()));
         colCargo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCargo()));

@@ -172,6 +172,7 @@ public class ProductosController {
     private ProductosChipsManager chipsManager;
     private ProductosBulkBar bulkBarManager;
     private String pendingHighlightId;
+    private final java.util.Set<String> iluminados = new java.util.HashSet<>();
     private ToggleGroup estadoChipGroup;
     private Label emptyStateMsg;
     private Label emptyStateHint;
@@ -252,7 +253,9 @@ public class ProductosController {
         if (btnNuevoBien    != null) { btnNuevoBien.setVisible(canManage);    btnNuevoBien.setManaged(canManage); }
         if (btnConteoFisico != null) btnConteoFisico.setVisible(canManage);
         if (lblPistaAcciones != null) {
-            lblPistaAcciones.visibleProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+            // On a narrow screen the search needs its room more.
+            lblPistaAcciones.visibleProperty().bind(table.getSelectionModel().selectedItemProperty().isNull()
+                .and(rootPane.widthProperty().greaterThan(1380)));
             lblPistaAcciones.managedProperty().bind(lblPistaAcciones.visibleProperty());
         }
         // Patrimonio's: they change the accounting values and whose name a bien is in.
@@ -336,7 +339,7 @@ public class ProductosController {
             this::onEdit, this::onDelete,
             this::showProductDetail, this::showMovimientoTimeline,
             this::exportarEtiquetasQr, this::exportarEtiquetaFisica,
-            () -> pendingHighlightId, bulkBarManager,
+            id -> id.equals(pendingHighlightId) || iluminados.contains(id), bulkBarManager,
             () -> { pageSize = pageSizeBox.getValue(); currentPage = 0; loadPage(); },
             reporteService, movimientoService);
         tableManager.setOnClearFilters(this::onClearFilters);
@@ -1272,7 +1275,19 @@ public class ProductosController {
     private void onCambiarPersona() {
         if (!com.sibim.session.Permisos.gestionaDocumentos()) return;
         List<Producto> sel = getSelectedProductos();
-        com.sibim.controller.dialogs.CambiarPersonaDialog.abrir(table.getScene(), sel, () -> { refreshing = true; loadData(); });
+        com.sibim.controller.dialogs.CambiarPersonaDialog.abrir(table.getScene(), sel, () -> {
+            iluminar(sel);
+            loadData();
+        });
+    }
+
+    /** The rows of what was just done, lit for a moment after the list comes again. */
+    private void iluminar(List<Producto> cuales) {
+        iluminados.clear();
+        cuales.forEach(p -> iluminados.add(p.getId()));
+        javafx.animation.PauseTransition apagar = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2.6));
+        apagar.setOnFinished(e -> { iluminados.clear(); table.refresh(); });
+        apagar.play();
     }
 
     /** Right click with several selected: «Cambiar datos de los N seleccionados…», where it is
@@ -1291,13 +1306,68 @@ public class ProductosController {
         int despues = cm.getItems().stream().filter(i -> i.getText() != null && i.getText().startsWith("Ver a su resguardante"))
             .map(cm.getItems()::indexOf).findFirst().orElse(cm.getItems().size() - 1);
         cm.getItems().add(despues + 1, persona);
+        // Lend them from here, already picked (2-dic-2026): before, only from Préstamos,
+        // looking the bien up again in a list of 2,979 names.
+        MenuItem prestar = new MenuItem("Prestar a otra área…");
+        prestar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2s-swap-horizontal"));
+        prestar.setOnAction(e -> {
+            javafx.scene.Scene scene = table.getScene();
+            com.sibim.controller.dialogs.PrestarDialog.abrir(scene, new java.util.ArrayList<>(table.getSelectionModel().getSelectedItems()),
+                hechos -> com.sibim.controller.dialogs.PrestarDialog.avisar(scene, hechos, null));
+        });
+        MenuItem comodato = new MenuItem("Dar en comodato…");
+        comodato.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2c-clipboard-list-outline"));
+        comodato.setOnAction(e -> {
+            javafx.scene.Scene scene = table.getScene();
+            com.sibim.controller.dialogs.ComodatoDialog.abrir(scene, new java.util.ArrayList<>(table.getSelectionModel().getSelectedItems()),
+                hechos -> com.sibim.controller.dialogs.ComodatoDialog.avisar(scene, hechos, null));
+        });
+        cm.getItems().add(despues + 2, prestar);
+        cm.getItems().add(despues + 3, comodato);
+        // 2-dic-2026: «por si me equivoco, cómo quito un bien que agregué».
+        MenuItem borrar = new MenuItem("Borrar (lo registré por error)…");
+        borrar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2d-delete-outline"));
+        borrar.setOnAction(e -> onBorrarPorError());
+        cm.getItems().add(borrar);
         cm.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, e -> {
             int n = table.getSelectionModel().getSelectedItems().size();
             mi.setVisible(n >= 2);
             mi.setText("Cambiar datos de los " + n + " seleccionados…");
             persona.setVisible(n >= 1);
             persona.setText(n > 1 ? "Cambiar de persona los " + n + " seleccionados…" : "Cambiar de persona…");
+            boolean enLinea = !com.sibim.db.DatabaseConfig.isDemoMode();
+            prestar.setVisible(n >= 1 && enLinea && com.sibim.session.Permisos.prestaBienes());
+            prestar.setText(n > 1 ? "Prestar los " + n + " a otra área…" : "Prestar a otra área…");
+            comodato.setVisible(n >= 1 && enLinea && com.sibim.session.Permisos.gestionaDocumentos());
+            comodato.setText(n > 1 ? "Dar los " + n + " en comodato…" : "Dar en comodato…");
+            borrar.setVisible(n == 1 && enLinea && com.sibim.session.SessionManager.isAdmin());
         });
+    }
+
+    /** A bien registered by mistake, gone: only a new one, with a clear warning first. */
+    private void onBorrarPorError() {
+        Producto p = table.getSelectionModel().getSelectedItem();
+        if (p == null) return;
+        javafx.scene.Scene scene = table.getScene();
+        String no = ProductoService.porQueNoSeBorra(p, java.time.LocalDateTime.now());
+        if (no != null) {
+            NotificacionUtil.advertencia(scene, p.getCodigo() + " no se puede borrar: " + no);
+            return;
+        }
+        boolean enResguardo = p.getResguardante() != null && !p.getResguardante().isBlank();
+        if (!com.sibim.util.ConfirmacionUtil.confirmarPeligro("Borrar " + p.getCodigo(),
+                "«" + p.getNombre() + "» desaparece del inventario, como si no se hubiera registrado"
+                    + (enResguardo ? "; si está en un resguardo, sale de él con la nota «Se registró por error» (reimprímelo)" : "")
+                    + ".\n\nEs solo para un bien que se registró por error. Su número " + p.getCodigo()
+                    + " no se vuelve a usar y la Auditoría guarda lo que era. No se puede deshacer.",
+                "Borrar")) return;
+        DialogUtil.runAsync(() -> { productoService.borrarPorError(p); return true; },
+            x -> {
+                NotificacionUtil.exito(scene, p.getCodigo() + " se borró del inventario");
+                refreshing = true;
+                loadData();
+            },
+            ex -> NotificacionUtil.error(scene, "No se borró: " + com.sibim.util.MensajeError.de(ex)));
     }
 
     @FXML

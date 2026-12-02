@@ -17,6 +17,7 @@ import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.layout.properties.UnitValue;
 import com.itextpdf.layout.properties.VerticalAlignment;
 import com.sibim.model.ActaEntregaRecepcion;
+import com.sibim.model.ActaItem;
 import com.sibim.model.Producto;
 import com.sibim.repository.ActaRepository;
 import com.sibim.repository.ConfiguracionRepository;
@@ -63,34 +64,132 @@ public class ActaService {
         // The Actas screen is Patrimonio's; the rule is enforced here, not only
         // by hiding the screen from the áreas.
         com.sibim.session.Permisos.exigirGestionDeDocumentos(SOLO_ADMIN);
-        if (adminSaliente == null || adminSaliente.isBlank())
-            throw new IllegalArgumentException("El nombre del funcionario saliente es obligatorio");
-        if (adminEntrante == null || adminEntrante.isBlank())
-            throw new IllegalArgumentException("El nombre del funcionario entrante es obligatorio");
-        if (fechaEntrega == null)
-            throw new IllegalArgumentException("La fecha de entrega es obligatoria");
-
+        validar(adminSaliente, adminEntrante, fechaEntrega);
         List<Producto> inventario = productoRepo.findAll();
-        BigDecimal valorTotal = inventario.stream()
-            .map(Producto::getValorTotal)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        ActaEntregaRecepcion acta = new ActaEntregaRecepcion();
-        acta.setAdminSaliente(adminSaliente.trim());
-        acta.setCargoSaliente(cargoSaliente != null ? cargoSaliente.trim() : null);
-        acta.setAdminEntrante(adminEntrante.trim());
-        acta.setCargoEntrante(cargoEntrante != null ? cargoEntrante.trim() : null);
-        acta.setFechaEntrega(fechaEntrega);
-        acta.setObservaciones(observaciones != null ? observaciones.trim() : null);
-        acta.setTotalBienes(inventario.size());
-        acta.setValorTotal(valorTotal);
-
+        ActaEntregaRecepcion acta = nueva(ActaEntregaRecepcion.MUNICIPIO, null, adminSaliente, cargoSaliente,
+            adminEntrante, cargoEntrante, null, fechaEntrega, observaciones, inventario);
         return actaRepo.save(acta);
     }
 
+    /** What was done with an acta of a person: the acta, the resguardos made for who receives
+     *  and how many bienes without a resguardo went to them too. */
+    public record Entrega(ActaEntregaRecepcion acta, List<com.sibim.model.Resguardo> resguardos, int sinResguardo) {}
+
+    /**
+     * Somebody leaves (renuncia, cambio de adscripción…) and hands over what they have (2-dic-2026,
+     * after the asesor técnico of Presidencia): the acta keeps their bienes as they were, and — when
+     * {@code pasarResguardos} — their resguardos go to who receives in the same step, one per área
+     * («Pasar a otra persona»), and what was in their name without a resguardo too. With {@code
+     * temporal}, who receives keeps them as encargado until whoever takes the post arrives.
+     */
+    public Entrega entregaDePersona(String saliente, String cargoSaliente, String entrante, String cargoEntrante,
+                                    String motivo, LocalDate fecha, String observaciones,
+                                    boolean pasarResguardos, boolean temporal) throws Exception {
+        com.sibim.session.Permisos.exigirGestionDeDocumentos(SOLO_ADMIN);
+        validar(saliente, entrante, fecha);
+        if (ResguardoService.mismaPersona(saliente, entrante))
+            throw new IllegalArgumentException("Quien entrega y quien recibe son la misma persona");
+        String por = motivo == null || motivo.isBlank() ? "Entrega-recepción" : motivo.trim();
+        List<Producto> suyos = productoRepo.findAll().stream()
+            .filter(p -> ResguardoService.mismaPersona(p.getResguardante(), saliente)).toList();
+        if (suyos.isEmpty()) throw new IllegalArgumentException(saliente.trim() + " no tiene bienes a su nombre");
+        List<String> areas = suyos.stream().map(Producto::getArea).filter(java.util.Objects::nonNull).distinct().sorted().toList();
+        ActaEntregaRecepcion acta = nueva(ActaEntregaRecepcion.PERSONA, String.join(", ", areas), saliente, cargoSaliente,
+            entrante, cargoEntrante, por, fecha, observaciones, suyos);
+
+        List<com.sibim.model.Resguardo> nuevos = new java.util.ArrayList<>();
+        int sueltos = 0;
+        if (pasarResguardos) {
+            ResguardoService rs = new ResguardoService();
+            java.util.Map<String, List<com.sibim.model.Resguardo>> porArea = new java.util.LinkedHashMap<>();
+            for (com.sibim.model.Resguardo r : rs.getAll())
+                if (r.isActivo() && ResguardoService.mismaPersona(r.getResguardanteNombre(), saliente))
+                    porArea.computeIfAbsent(java.util.Objects.requireNonNullElse(r.getResguardanteArea(), ""), k -> new java.util.ArrayList<>()).add(r);
+            // As encargado the cargo of the resguardo says so («ENCARGADO (…)»); otherwise theirs.
+            for (List<com.sibim.model.Resguardo> grupo : porArea.values())
+                nuevos.add(rs.pasarAOtraPersona(grupo, entrante, temporal ? null : cargoEntrante, por, temporal));
+            java.util.Set<String> enResguardo = new java.util.HashSet<>();
+            for (ActaItem it : acta.getItems()) if (it.getResguardo() != null) enResguardo.add(it.getProductoId());
+            List<CambioDePersona.Pedido> pedidos = suyos.stream().filter(p -> !enResguardo.contains(p.getId()))
+                .map(p -> new CambioDePersona.Pedido(p, entrante.trim())).toList();
+            if (!pedidos.isEmpty()) {
+                new CambioDePersona().cambiar(pedidos, por, temporal);
+                sueltos = pedidos.size();
+            }
+        }
+        return new Entrega(actaRepo.save(acta), nuevos, sueltos);
+    }
+
+    /** The titular of an área changes: the acta keeps its bienes as they were; with {@code
+     *  cambiarTitular}, the titular of the área in Configuración becomes who receives. */
+    public ActaEntregaRecepcion entregaDeArea(String area, String saliente, String cargoSaliente, String entrante,
+                                              String cargoEntrante, String motivo, LocalDate fecha, String observaciones,
+                                              boolean cambiarTitular) throws Exception {
+        com.sibim.session.Permisos.exigirGestionDeDocumentos(SOLO_ADMIN);
+        validar(saliente, entrante, fecha);
+        if (area == null || area.isBlank()) throw new IllegalArgumentException("Elige el área que se entrega");
+        List<Producto> deArea = productoRepo.findAll().stream().filter(p -> area.equals(p.getArea())).toList();
+        if (deArea.isEmpty()) throw new IllegalArgumentException(area + " no tiene bienes");
+        ActaEntregaRecepcion acta = nueva(ActaEntregaRecepcion.AREA, area, saliente, cargoSaliente, entrante, cargoEntrante,
+            motivo == null || motivo.isBlank() ? "Cambio de titular" : motivo.trim(), fecha, observaciones, deArea);
+        ActaEntregaRecepcion guardada = actaRepo.save(acta);
+        if (cambiarTitular) TitularesArea.guardar(cfgRepo, area, entrante.trim());
+        return guardada;
+    }
+
+    private static void validar(String saliente, String entrante, LocalDate fecha) {
+        if (saliente == null || saliente.isBlank())
+            throw new IllegalArgumentException("Escribe quién entrega (el funcionario saliente)");
+        if (entrante == null || entrante.isBlank())
+            throw new IllegalArgumentException("Escribe quién recibe (el funcionario entrante)");
+        if (fecha == null)
+            throw new IllegalArgumentException("La fecha de entrega es obligatoria");
+    }
+
+    /** An acta with its bienes as they are now, by área and número, each with the folio of its resguardo. */
+    private static ActaEntregaRecepcion nueva(String alcance, String area, String saliente, String cargoSaliente,
+                                              String entrante, String cargoEntrante, String motivo, LocalDate fecha,
+                                              String observaciones, List<Producto> bienes) {
+        // The folio of each one's resguardo is a help, not a must: without it the acta still goes.
+        java.util.Map<String, String> folios;
+        try {
+            folios = new com.sibim.repository.ResguardoRepository().foliosActivos(bienes.stream().map(Producto::getId).toList());
+        } catch (Exception sinFolios) {
+            folios = java.util.Map.of();
+        }
+        List<Producto> orden = bienes.stream().sorted(java.util.Comparator
+            .comparing((Producto p) -> java.util.Objects.requireNonNullElse(p.getArea(), ""))
+            .thenComparing(p -> java.util.Objects.requireNonNullElse(p.getCodigo(), ""), ReporteService.POR_CODIGO)).toList();
+        ActaEntregaRecepcion acta = new ActaEntregaRecepcion();
+        acta.setAlcance(alcance);
+        acta.setArea(area);
+        acta.setMotivo(motivo);
+        acta.setAdminSaliente(com.sibim.util.NombrePersona.sinTitulos(saliente.trim()));
+        acta.setCargoSaliente(cargoSaliente != null && !cargoSaliente.isBlank() ? cargoSaliente.trim() : null);
+        acta.setAdminEntrante(com.sibim.util.NombrePersona.sinTitulos(entrante.trim()));
+        acta.setCargoEntrante(cargoEntrante != null && !cargoEntrante.isBlank() ? cargoEntrante.trim() : null);
+        acta.setFechaEntrega(fecha);
+        acta.setObservaciones(observaciones != null && !observaciones.isBlank() ? observaciones.trim() : null);
+        List<ActaItem> items = new java.util.ArrayList<>();
+        for (Producto p : orden) items.add(ActaItem.de(p, folios.get(p.getId())));
+        acta.setItems(items);
+        acta.setTotalBienes(items.size());
+        acta.setValorTotal(items.stream().map(ActaItem::getValor).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
+        return acta;
+    }
+
+    /** The acta with what was handed over that day; one made before V38 kept no list, and prints the
+     *  inventory of today saying so. */
     public File exportarPdf(ActaEntregaRecepcion acta) throws Exception {
-        List<Producto> inventario = productoRepo.findAll();
-        return generarPdf(acta, inventario);
+        List<ActaItem> items = !acta.getItems().isEmpty() ? acta.getItems()
+            : acta.getId() != null ? actaRepo.findItems(acta.getId()) : List.of();
+        boolean deHoy = items.isEmpty();
+        if (deHoy) {
+            java.util.Map<String, String> folios = java.util.Map.of();
+            List<Producto> hoy = productoRepo.findAll();
+            items = hoy.stream().map(p -> ActaItem.de(p, folios.get(p.getId()))).toList();
+        }
+        return generarPdf(acta, items, deHoy);
     }
 
     private String orgName() {
@@ -100,233 +199,95 @@ public class ActaService {
         return mun.isBlank() ? org : org + " · " + mun;
     }
 
-    private File generarPdf(ActaEntregaRecepcion acta, List<Producto> inventario) throws IOException {
+    /** In the look of the resguardo (2-dic-2026): who hands over and who receives, what it is about,
+     *  the summary by área when there are several, every bien with its resguardo, and the firmas. */
+    private File generarPdf(ActaEntregaRecepcion a, List<ActaItem> items, boolean deHoy) throws IOException {
         File file = File.createTempFile("sibim_acta_", ".pdf");
         file.deleteOnExit();
-
-        PdfFont bold    = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
-        PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
-        DeviceRgb dark  = new DeviceRgb(15, 23, 42);
-
-        try (PdfWriter writer = new PdfWriter(file.getAbsolutePath());
-             PdfDocument pdfDoc = new PdfDocument(writer);
-             Document doc = new Document(pdfDoc, PageSize.A4.rotate())) {
-
-            doc.setMargins(36, 36, 36, 36);
-
-            // ── Header institucional ──
-            Image headerLogo = reporteService.loadHeaderLogo();
-            Table headerTable;
-            if (headerLogo != null) {
-                headerTable = new Table(new float[]{1f, 4f}).useAllAvailableWidth();
-                com.itextpdf.layout.element.Cell logoCell = new com.itextpdf.layout.element.Cell()
-                    .add(headerLogo)
-                    .setBackgroundColor(ColorConstants.WHITE)
-                    .setPadding(6).setBorder(null)
-                    .setVerticalAlignment(VerticalAlignment.MIDDLE);
-                headerTable.addCell(logoCell);
-            } else {
-                headerTable = new Table(1).useAllAvailableWidth();
-            }
-            com.itextpdf.layout.element.Cell hCell = new com.itextpdf.layout.element.Cell()
-                .add(new Paragraph("ACTA DE ENTREGA-RECEPCIÓN")
-                    .setFont(bold).setFontSize(16).setFontColor(ColorConstants.WHITE)
-                    .setTextAlignment(TextAlignment.CENTER))
-                .add(new Paragraph(orgName())
-                    .setFont(regular).setFontSize(9)
-                    .setFontColor(new DeviceRgb(200, 210, 240))
-                    .setTextAlignment(TextAlignment.CENTER))
-                .setBackgroundColor(COLOR_HEADER).setPadding(14).setBorder(null);
-            headerTable.addCell(hCell);
-            doc.add(headerTable);
-
-            // ── Folio + Fecha ──
-            doc.add(new Paragraph()
-                .add(new com.itextpdf.layout.element.Text("Acta No.: ").setFont(bold))
-                .add(new com.itextpdf.layout.element.Text(acta.getNumero()).setFont(regular))
-                .add(new com.itextpdf.layout.element.Text("     Fecha de Entrega: ").setFont(bold))
-                .add(new com.itextpdf.layout.element.Text(acta.getFechaEntrega().format(FMT)).setFont(regular))
-                .setFontSize(9).setFontColor(COLOR_MUTED).setMarginTop(8).setMarginBottom(4));
-
-            // ── Funcionarios ──
-            Table funcTable = new Table(UnitValue.createPercentArray(new float[]{1, 1}))
-                .useAllAvailableWidth().setMarginTop(8);
-            addFuncionarioBlock(funcTable, bold, regular, "FUNCIONARIO SALIENTE",
-                acta.getAdminSaliente(), acta.getCargoSaliente());
-            addFuncionarioBlock(funcTable, bold, regular, "FUNCIONARIO ENTRANTE",
-                acta.getAdminEntrante(), acta.getCargoEntrante());
-            doc.add(funcTable);
-
-            // ── Resumen ──
-            BigDecimal valorTotal = inventario.stream()
-                .map(Producto::getValorTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            // The acta keeps the totals of the day it was made, but not the list
-            // of bienes: a reprint lists the inventory as it is today. When the
-            // two no longer agree, say so on the document instead of printing
-            // today's bienes under the acta's date as if they were the same.
-            boolean cambio = acta.getTotalBienes() != inventario.size()
-                || (acta.getValorTotal() != null && acta.getValorTotal().compareTo(valorTotal) != 0);
-            if (cambio) {
-                String levantada = acta.getCreadoEn() != null ? acta.getCreadoEn().toLocalDate().format(FMT)
-                    : acta.getFechaEntrega().format(FMT);
-                doc.add(new Paragraph("Reimpresión del " + LocalDate.now().format(FMT) + ". El detalle de bienes que sigue "
-                        + "es el inventario a esta fecha. Al levantarse el acta (" + levantada + ") se registraron "
-                        + acta.getTotalBienes() + " bienes con valor de "
-                        + com.sibim.session.Permisos.pesos(acta.getValorTotal()) + "; hoy son " + inventario.size()
-                        + " con valor de " + com.sibim.session.Permisos.pesos(valorTotal) + ".")
-                    .setFont(bold).setFontSize(8).setFontColor(new DeviceRgb(146, 64, 14))
-                    .setBackgroundColor(new DeviceRgb(254, 243, 199)).setPadding(6).setMarginTop(8));
-            }
-            Map<String, List<Producto>> porArea = inventario.stream()
-                .collect(Collectors.groupingBy(p -> p.getArea() != null ? p.getArea() : "Sin área"));
-
-            doc.add(new Paragraph("RESUMEN DEL INVENTARIO PATRIMONIAL")
-                .setFont(bold).setFontSize(9).setFontColor(dark)
-                .setMarginTop(14).setMarginBottom(4));
-
-            Table resumenTable = new Table(UnitValue.createPercentArray(new float[]{3, 1, 1, 1}))
-                .useAllAvailableWidth();
-            String[] resHeaders = {"Área / Dirección", "Total Bienes", "Sin resguardante", "Valor Patrimonial"};
-            for (String h : resHeaders) {
-                resumenTable.addHeaderCell(new com.itextpdf.layout.element.Cell()
-                    .add(new Paragraph(h).setFont(bold).setFontSize(8).setFontColor(ColorConstants.WHITE))
-                    .setBackgroundColor(COLOR_HEADER).setPadding(5).setBorder(null));
-            }
-            int rowIdx = 0;
-            for (Map.Entry<String, List<Producto>> entry : porArea.entrySet().stream()
-                    .sorted(Map.Entry.comparingByKey()).toList()) {
-                List<Producto> ps = entry.getValue();
-                BigDecimal valorArea = ps.stream().map(Producto::getValorTotal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-                long agotados = ps.stream()
-                    .filter(p -> p.getResguardante() == null || p.getResguardante().isBlank()).count();
-                boolean alt = rowIdx++ % 2 == 0;
-                DeviceRgb bg = alt ? COLOR_SUBHEAD : null;
-                addResumenRow(resumenTable, regular, bg,
-                    entry.getKey(),
-                    String.valueOf(ps.size()),
-                    String.valueOf(agotados),
-                    FormatUtils.formatCurrency(valorArea));
-            }
-            // Totales
-            com.itextpdf.layout.element.Cell tLbl = new com.itextpdf.layout.element.Cell(1, 3)
-                .add(new Paragraph("TOTAL GENERAL").setFont(bold).setFontSize(8)
-                    .setTextAlignment(TextAlignment.RIGHT))
-                .setBackgroundColor(COLOR_AREA_BG).setPadding(5).setBorder(null);
-            com.itextpdf.layout.element.Cell tVal = new com.itextpdf.layout.element.Cell()
-                .add(new Paragraph(FormatUtils.formatCurrency(valorTotal)).setFont(bold).setFontSize(8))
-                .setBackgroundColor(COLOR_AREA_BG).setPadding(5).setBorder(null);
-            resumenTable.addCell(tLbl);
-            resumenTable.addCell(tVal);
-            doc.add(resumenTable);
-
-            // ── Detalle por área ──
-            doc.add(new Paragraph("INVENTARIO DETALLADO POR ÁREA")
-                .setFont(bold).setFontSize(9).setFontColor(dark)
-                .setMarginTop(16).setMarginBottom(4));
-
-            String[] detHeaders = {"Código", "Nombre del Bien", "Resguardante", "Cantidad", "Estado", "Valor"};
-            float[] detWidths   = {1.2f, 3f, 2f, 0.7f, 1.2f, 1.3f};
-            Table detTable = new Table(detWidths).useAllAvailableWidth();
-            for (String h : detHeaders) {
-                detTable.addHeaderCell(new com.itextpdf.layout.element.Cell()
-                    .add(new Paragraph(h).setFont(bold).setFontSize(7.5f).setFontColor(ColorConstants.WHITE))
-                    .setBackgroundColor(COLOR_HEADER).setPadding(4).setBorder(null));
-            }
-
-            for (Map.Entry<String, List<Producto>> entry : porArea.entrySet().stream()
-                    .sorted(Map.Entry.comparingByKey()).toList()) {
-                // Area separator row
-                com.itextpdf.layout.element.Cell areaCell = new com.itextpdf.layout.element.Cell(1, 6)
-                    .add(new Paragraph(entry.getKey()).setFont(bold).setFontSize(8))
-                    .setBackgroundColor(COLOR_AREA_BG).setPadding(4).setBorder(null);
-                detTable.addCell(areaCell);
-
-                int rIdx = 0;
-                for (Producto p : entry.getValue()) {
-                    boolean alt = rIdx++ % 2 == 0;
-                    DeviceRgb bg = alt ? COLOR_SUBHEAD : null;
-                    addDetRow(detTable, regular, bg,
-                        orDash(p.getCodigo()),
-                        p.getNombre(),
-                        orDash(p.getResguardante()),
-                        String.valueOf(p.getStockActual()),
-                        p.getEstado().getEtiqueta(),
-                        FormatUtils.formatCurrency(p.getValorTotal()));
+        boolean valores = com.sibim.session.Permisos.veValores();
+        List<String> areas = items.stream().map(i -> java.util.Objects.requireNonNullElse(i.getArea(), "Sin área")).distinct().toList();
+        String subtitulo = switch (a.getAlcance()) {
+            case ActaEntregaRecepcion.PERSONA -> "BIENES A CARGO DE " + a.getAdminSaliente().toUpperCase();
+            case ActaEntregaRecepcion.AREA -> java.util.Objects.requireNonNullElse(a.getArea(), "").toUpperCase();
+            default -> "INVENTARIO PATRIMONIAL";
+        };
+        BigDecimal total = items.stream().map(ActaItem::getValor).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+        try (DocumentoPdf d = new DocumentoPdf(file, orgName())) {
+            d.encabezado(reporteService.loadHeaderLogo(), "ACTA DE ENTREGA-RECEPCIÓN", subtitulo, DocumentoPdf.GUINDA);
+            d.folio(a.getNumero() != null ? a.getNumero() : "AER", a.getFechaEntrega(), null, null);
+            d.datos(new String[]{"Entrega:", a.getAdminSaliente()},
+                new String[]{"Cargo:", a.getCargoSaliente()},
+                new String[]{"Recibe:", a.getAdminEntrante()},
+                new String[]{"Cargo:", a.getCargoEntrante()},
+                new String[]{areas.size() == 1 ? "Área:" : "Áreas:", areas.size() <= 3 ? String.join(", ", areas) : areas.size() + " áreas"},
+                new String[]{"Motivo:", a.getMotivo()},
+                new String[]{"Bienes:", FormatUtils.plural(items.size(), "bien", "bienes")},
+                new String[]{"Valor total:", valores ? FormatUtils.formatCurrency(total) : null});
+            String municipio = cfgRepo.get("municipio", "");
+            String fecha = (a.getFechaEntrega() != null ? a.getFechaEntrega() : LocalDate.now())
+                .format(DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", java.util.Locale.forLanguageTag("es-MX")));
+            boolean persona = ActaEntregaRecepcion.PERSONA.equals(a.getAlcance());
+            d.nota((municipio.isBlank() ? "El " : "En " + municipio + ", el ") + fecha + ", " + a.getAdminSaliente()
+                + (a.getCargoSaliente() != null ? ", " + a.getCargoSaliente() + "," : "") + " entrega a " + a.getAdminEntrante()
+                + (a.getCargoEntrante() != null ? ", " + a.getCargoEntrante() + "," : "") + " " + (items.size() == 1 ? "el bien mueble que se relaciona" : "los "
+                + items.size() + " bienes muebles que se relacionan") + (persona ? (items.size() == 1 ? ", que tenía a su cargo" : ", que tenía a su cargo") : "")
+                + ". Quien recibe " + (items.size() == 1 ? "lo revisa y queda a cargo de su" : "los revisa y queda a cargo de su")
+                + " uso, custodia y conservación desde esta fecha. Cada bien conserva su número de inventario.");
+            if (deHoy)
+                d.aviso("Esta acta se hizo antes de que SIBIM guardara lo que se entregó: el detalle es el inventario del "
+                    + LocalDate.now().format(FMT) + ", el día en que se imprime.");
+            if (areas.size() > 1) {
+                d.titulo("RESUMEN POR ÁREA");
+                Table r = d.tabla(valores ? new String[]{"Área", "Bienes", "Valor"} : new String[]{"Área", "Bienes"},
+                    valores ? new float[]{4f, 1f, 1.4f} : new float[]{4f, 1f});
+                int k = 0;
+                for (String area : areas) {
+                    List<ActaItem> de = items.stream().filter(i -> area.equals(java.util.Objects.requireNonNullElse(i.getArea(), "Sin área"))).toList();
+                    boolean alt = k++ % 2 == 1;
+                    r.addCell(d.celda(area, alt));
+                    r.addCell(d.celda(String.valueOf(de.size()), alt));
+                    if (valores) r.addCell(d.celda(FormatUtils.formatCurrency(de.stream().map(ActaItem::getValor)
+                        .filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add)), alt));
                 }
+                d.doc.add(r);
             }
-            doc.add(detTable);
-
-            // ── Observaciones ──
-            if (acta.getObservaciones() != null && !acta.getObservaciones().isBlank()) {
-                doc.add(new Paragraph("Observaciones: " + acta.getObservaciones())
-                    .setFont(regular).setFontSize(8).setFontColor(COLOR_MUTED).setMarginTop(10));
+            d.titulo(items.size() == 1 ? "BIEN QUE SE ENTREGA" : "BIENES QUE SE ENTREGAN");
+            boolean conArea = areas.size() > 1;
+            List<String> enc = new java.util.ArrayList<>(List.of("#", "Número", "Descripción", "Serie"));
+            List<Float> anchos = new java.util.ArrayList<>(List.of(0.45f, 1.1f, 3.0f, 1.2f));
+            if (conArea) { enc.add("Área"); anchos.add(1.8f); }
+            enc.add("Resguardo"); anchos.add(1.75f);
+            if (valores) { enc.add("Valor"); anchos.add(1.1f); }
+            float[] w = new float[anchos.size()];
+            for (int i = 0; i < w.length; i++) w[i] = anchos.get(i);
+            Table t = d.tabla(enc.toArray(new String[0]), w);
+            int i = 0;
+            for (ActaItem it : items) {
+                boolean alt = i % 2 == 1;
+                t.addCell(d.celda(String.valueOf(++i), alt));
+                t.addCell(d.celda(orDash(it.getCodigo()), alt));
+                t.addCell(d.celda(it.getNombre(), alt));
+                t.addCell(d.celda(orDash(it.getNumeroSerie()), alt));
+                if (conArea) t.addCell(d.celda(orDash(it.getArea()), alt));
+                t.addCell(d.celda(orDash(it.getResguardo()), alt));
+                if (valores) t.addCell(d.celda(it.getValor() != null && it.getValor().signum() > 0
+                    ? FormatUtils.formatCurrency(it.getValor()) : "—", alt));
             }
-
-            // ── Firmas ──
-            doc.add(new Paragraph("\n\n"));
-            Table firmas = new Table(UnitValue.createPercentArray(new float[]{1, 0.4f, 1}))
-                .useAllAvailableWidth().setMarginTop(16);
-            addFirmaCol(firmas, bold, regular, "ENTREGA", acta.getAdminSaliente(), acta.getCargoSaliente());
-            firmas.addCell(new com.itextpdf.layout.element.Cell().setBorder(null));
-            addFirmaCol(firmas, bold, regular, "RECIBE", acta.getAdminEntrante(), acta.getCargoEntrante());
-            doc.add(firmas);
-
-            // Footer
-            doc.add(new Paragraph(
-                "SIBIM · " + orgName() + " · Generado el " + LocalDate.now().format(FMT)
-                + " · " + inventario.size() + " bienes registrados")
-                .setFont(regular).setFontSize(7).setFontColor(COLOR_MUTED)
-                .setTextAlignment(TextAlignment.CENTER).setMarginTop(16));
+            d.doc.add(t);
+            if (a.getObservaciones() != null && !a.getObservaciones().isBlank())
+                d.nota("Observaciones: " + a.getObservaciones());
+            d.firmas(new String[]{"ENTREGA", a.getAdminSaliente(), a.getCargoSaliente()},
+                new String[]{"RECIBE", a.getAdminEntrante(), a.getCargoEntrante()});
+            String titular = persona && areas.size() == 1 ? TitularesArea.todos(cfgRepo).getOrDefault(areas.get(0), "") : null;
+            // When who leaves is the titular himself, the área signs by whoever is in charge now.
+            if (titular != null && ResguardoService.mismaPersona(titular, a.getAdminSaliente())) titular = null;
+            d.firmas(persona ? new String[]{"TITULAR DEL ÁREA", titular, areas.size() == 1 ? areas.get(0) : ""}
+                    : new String[]{"TESTIGO", null, ""},
+                new String[]{"VO.BO.", reporteService.firmaElabora(), "Recursos Materiales y Patrimonio"});
+            if (persona) d.firmas(new String[]{"TESTIGO", null, ""}, new String[]{"TESTIGO", null, ""});
+            d.pie();
         }
         return file;
-    }
-
-    private void addFuncionarioBlock(Table t, PdfFont bold, PdfFont regular,
-                                     String titulo, String nombre, String cargo) {
-        com.itextpdf.layout.element.Cell c = new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(titulo).setFont(bold).setFontSize(8).setFontColor(COLOR_MUTED))
-            .add(new Paragraph(nombre).setFont(bold).setFontSize(10))
-            .add(new Paragraph(cargo != null && !cargo.isBlank() ? cargo : " ")
-                .setFont(regular).setFontSize(9).setFontColor(COLOR_MUTED))
-            .setBackgroundColor(COLOR_SUBHEAD).setPadding(10).setBorder(null).setMargin(4);
-        t.addCell(c);
-    }
-
-    private void addResumenRow(Table t, PdfFont regular, DeviceRgb bg, String... vals) {
-        for (String v : vals) {
-            com.itextpdf.layout.element.Cell c = new com.itextpdf.layout.element.Cell()
-                .add(new Paragraph(v).setFont(regular).setFontSize(8))
-                .setPadding(4)
-                .setBorderTop(new SolidBorder(new DeviceRgb(226, 232, 240), 0.3f))
-                .setBorderBottom(null).setBorderLeft(null).setBorderRight(null);
-            if (bg != null) c.setBackgroundColor(bg);
-            t.addCell(c);
-        }
-    }
-
-    private void addDetRow(Table t, PdfFont regular, DeviceRgb bg, String... vals) {
-        addResumenRow(t, regular, bg, vals);
-    }
-
-    /** One signature: the rol over the space to sign, the line, the name and the cargo
-     *  under it — always the name first and the cargo below (6-nov-2026). Without a
-     *  name it says "Nombre y firma", to write it by hand. */
-    private void addFirmaCol(Table t, PdfFont bold, PdfFont regular, String rol, String nombre, String cargo) {
-        boolean conNombre = nombre != null && !nombre.isBlank();
-        com.itextpdf.layout.element.Cell c = new com.itextpdf.layout.element.Cell()
-            .add(new Paragraph(rol).setFont(bold).setFontSize(8)
-                .setTextAlignment(TextAlignment.CENTER).setMargin(0))
-            .add(new Paragraph("\n\n")
-                .setBorderBottom(new SolidBorder(new DeviceRgb(15, 23, 42), 1)))
-            .add(new Paragraph(conNombre ? nombre.trim() : "Nombre y firma").setFont(conNombre ? bold : regular)
-                .setFontSize(conNombre ? 8 : 7).setFontColor(conNombre ? new DeviceRgb(15, 23, 42) : COLOR_MUTED)
-                .setTextAlignment(TextAlignment.CENTER).setMarginTop(4).setMarginBottom(0))
-            .add(new Paragraph(cargo != null ? cargo : "").setFont(regular).setFontSize(7)
-                .setFontColor(COLOR_MUTED).setTextAlignment(TextAlignment.CENTER).setMargin(0))
-            .setBorder(null);
-        t.addCell(c);
     }
 
     private String orDash(String v) { return (v != null && !v.isBlank()) ? v : "—"; }

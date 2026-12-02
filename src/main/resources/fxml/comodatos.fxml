@@ -95,7 +95,7 @@
 
     <!-- ══ TOOLBAR ════════════════════════════════════════════════════ -->
     <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-purple">
-        <TextField fx:id="searchField" promptText="Bien o entidad…"
+        <TextField fx:id="searchField" promptText="Folio, código o entidad…" minWidth="210"
                    styleClass="search-field" HBox.hgrow="ALWAYS"/>
         <ComboBox fx:id="estadoFilter" prefWidth="140" minWidth="-Infinity" promptText="Todos los estados"/>
     </HBox>
@@ -103,13 +103,13 @@
     <!-- ══ TABLE ══════════════════════════════════════════════════════ -->
     <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table">
         <columns>
-            <TableColumn fx:id="colNumero"    text="Folio"            prefWidth="120"/>
-            <TableColumn fx:id="colBien"      text="Bien"             prefWidth="200" maxWidth="260"/>
-            <TableColumn fx:id="colEntidad"   text="Entidad Receptora" prefWidth="200" maxWidth="240"/>
-            <TableColumn fx:id="colContacto"  text="Contacto"         prefWidth="160"/>
-            <TableColumn fx:id="colFechaInicio" text="Inicio"         prefWidth="90"/>
-            <TableColumn fx:id="colFechaFin"  text="Fin"              prefWidth="90"/>
-            <TableColumn fx:id="colEstado"    text="Estado"           prefWidth="100"/>
+            <TableColumn fx:id="colNumero"    text="Folio"            prefWidth="140" minWidth="132"/>
+            <TableColumn fx:id="colBien"      text="Bien"             prefWidth="240" maxWidth="320"/>
+            <TableColumn fx:id="colEntidad"   text="Entidad"          prefWidth="200" maxWidth="260"/>
+            <TableColumn fx:id="colContacto"  text="Contacto"         prefWidth="150"/>
+            <TableColumn fx:id="colFechaInicio" text="Inicio"         prefWidth="100" minWidth="96"/>
+            <TableColumn fx:id="colFechaFin"  text="Fin"              prefWidth="100" minWidth="96"/>
+            <TableColumn fx:id="colEstado"    text="Estado"           prefWidth="118" minWidth="110"/>
         </columns>
         <placeholder>
             <Label text="No hay comodatos registrados. Las filas en amarillo indican comodatos vencidos."
@@ -119,12 +119,27 @@
 
     <!-- ══ What to do with the selected one: below, as in Resguardos ══ -->
     <HBox alignment="CENTER_LEFT" spacing="8" styleClass="bottom-action-bar">
-        <Label text="Selecciona un comodato: aquí se activa lo que puedes hacer con él" styleClass="muted-sm"/>
+        <Label text="Selecciona uno o varios comodatos: aquí se activa lo que puedes hacer con ellos" styleClass="muted-sm"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnExportarPdf" text="PDF" onAction="#onExportarPdf" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2f-file-pdf-box" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="El PDF del comodato seleccionado" wrapText="true" maxWidth="260"/></tooltip>
+        </Button>
+        <Button fx:id="btnRescindir" text="Rescindir" onAction="#onRescindir" styleClass="btn-secondary"
+                contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2c-cancel" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Termina antes de tiempo (con Deshacer)" wrapText="true" maxWidth="260"/></tooltip>
+        </Button>
+        <Button fx:id="btnAmpliar" text="Ampliar plazo" onAction="#onAmpliar" styleClass="btn-secondary"
+                contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2c-calendar-clock" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Sigue hasta una nueva fecha (con Deshacer)" wrapText="true" maxWidth="260"/></tooltip>
+        </Button>
+        <Button fx:id="btnConcluir" text="Concluir" onAction="#onConcluir" styleClass="btn-secondary"
+                contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2c-check-circle-outline" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="La entidad devolvió el bien (con Deshacer)" wrapText="true" maxWidth="260"/></tooltip>
         </Button>
     </HBox>
 </VBox>

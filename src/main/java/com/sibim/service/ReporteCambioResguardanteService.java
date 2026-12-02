@@ -67,7 +67,9 @@ public class ReporteCambioResguardanteService extends ReporteService {
              Document doc = new Document(pdf, PageSize.LETTER)) {
             doc.setMargins(34, 40, 40, 40);
             String folio = generateFolio("CRS");
-            addPdfHeader(doc, "Cambio de resguardante", null, null, folio);
+            // The look of the resguardo it goes with (2-dic-2026): logo, guinda band, folio with its QR.
+            DocumentoPdf.encabezado(doc, bold, reg, loadHeaderLogo(), "CAMBIO DE RESGUARDANTE", null, DocumentoPdf.GUINDA, orgName());
+            DocumentoPdf.folio(doc, bold, reg, folio, r.fecha(), null, null);
             boolean uno = hechos.size() == 1;
             doc.add(new Paragraph("Con fecha " + fechaLarga(r.fecha()) + " cambia" + (uno ? " de resguardante el bien" : "n de resguardante los "
                     + hechos.size() + " bienes") + " que se relaciona" + (uno ? "" : "n") + ", de "

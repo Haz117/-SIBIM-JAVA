@@ -2,11 +2,11 @@
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- Minimal splash: dark indigo, one centered brand block, a 3-px progress bar, a quiet footer.
-     Spacing and colors live in CSS (.splash-*). Nothing here animates by itself — see SplashController.
-     The ids logoBadge / progressBar / lblStatus / lblOrg / splashRoot are used by the controller
+<!-- Minimal splash: dark guinda, one centered brand block, the steps of the start, a quiet footer.
+     Spacing and colors live in CSS (.splash-*). Nothing here animates by itself — see SplashController,
+     which draws the mark (logoBadge) and the three steps (pasos).
+     The ids logoBadge / pasos / lblStatus / lblOrg / splashRoot are used by the controller
      and by SplashControllerSmokeTest. -->
 <StackPane fx:id="splashRoot" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="com.sibim.controller.SplashController"
@@ -16,15 +16,17 @@
     <VBox fx:id="splashContent" alignment="CENTER" maxWidth="340" spacing="0">
 
         <!-- Two pulse rings stacked behind the mark — sonar effect (SplashController offsets them 900 ms) -->
+        <!-- What goes to its place in the sign-in (MainApp): the mark and the name -->
+        <VBox fx:id="grupo" alignment="CENTER" maxWidth="-Infinity">
         <StackPane fx:id="markWrap" alignment="CENTER" maxWidth="-Infinity" maxHeight="-Infinity">
             <Region fx:id="logoPulse2" styleClass="splash-pulse" mouseTransparent="true"/>
             <Region fx:id="logoPulse"  styleClass="splash-pulse" mouseTransparent="true"/>
-            <StackPane fx:id="logoBadge" styleClass="splash-logo-badge" alignment="CENTER">
-                <FontIcon iconLiteral="mdi2p-package-variant" styleClass="splash-logo-icon"/>
-            </StackPane>
+            <StackPane fx:id="logoBadge" styleClass="splash-logo-badge" alignment="CENTER"/>
         </StackPane>
 
-        <Label fx:id="lblTitle"    text="SIBIM"                                  styleClass="splash-title"/>
+        <!-- «SIBIM», one Label per letter (SplashController) -->
+        <HBox fx:id="titulo" alignment="CENTER" accessibleText="SIBIM" accessibleRole="TEXT"/>
+        </VBox>
         <Label fx:id="lblSubtitle" text="Sistema Integral de Bienes Municipales" styleClass="splash-subtitle"/>
 
         <!-- Thin indigo separator between wordmark and progress block -->
@@ -33,8 +35,8 @@
         </Region>
 
         <VBox fx:id="progressBox" alignment="CENTER" spacing="12" styleClass="splash-progress-box">
-            <ProgressBar fx:id="progressBar" prefWidth="200" prefHeight="3" styleClass="splash-progress"/>
-            <Label fx:id="lblStatus" text="Iniciando…" styleClass="splash-status"/>
+            <HBox fx:id="pasos" alignment="CENTER" spacing="22"/>
+            <Label fx:id="lblStatus" styleClass="splash-status"/>
         </VBox>
 
     </VBox>

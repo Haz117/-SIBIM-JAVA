@@ -17,7 +17,7 @@ import com.sibim.util.EmptyStateUtil;
 import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
 import com.sibim.util.SearchUtils;
-import com.sibim.util.SkeletonUtil;
+import com.sibim.util.Esqueleto;
 import com.sibim.MainApp;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -312,8 +312,8 @@ public class AlertasController implements Refreshable {
 
     private void loadData(boolean showToast) {
         if (!dataLoaded) {
-            tableGarantias.setPlaceholder(SkeletonUtil.skeletonRows(3));
-            tableMantenimiento.setPlaceholder(SkeletonUtil.skeletonRows(4));
+            tableGarantias.setPlaceholder(Esqueleto.tabla(tableGarantias));
+            tableMantenimiento.setPlaceholder(Esqueleto.tabla(tableMantenimiento));
         } else {
             verSpinner(true);
         }

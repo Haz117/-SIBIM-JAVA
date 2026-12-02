@@ -48,6 +48,7 @@ class ProductoTabPatrimonioFields {
     final TextField fColor;
     final TextField fTipoBien;
     final TextField fNoMotor;
+    final TextField fCilindraje;
     final TextField fNoTarjeta;
     final TextField fNoPoliza;
     /** Placas, estatus and papers of a vehicle, kept in its descripción. */
@@ -230,6 +231,10 @@ class ProductoTabPatrimonioFields {
                 ? existing.getNoMotor() : "");
         fNoMotor.setPromptText("Número de motor (vehículos)");
         fNoMotor.getStyleClass().add("form-input");
+        fCilindraje = new TextField(existing != null && existing.getCilindraje() != null ? existing.getCilindraje() : "");
+        fCilindraje.setPromptText("Ej. 4 CIL., 2.5 L o 1600 CC");
+        fCilindraje.getStyleClass().add("form-input");
+        fCilindraje.setId("cilindraje");
 
         fNoTarjeta = new TextField(existing != null && existing.getNoTarjetaCirculacion() != null
                 ? existing.getNoTarjetaCirculacion() : "");
@@ -343,7 +348,7 @@ class ProductoTabPatrimonioFields {
 
         g = gridVeh;
         rp = seccion(g, "Vehículos", 0, false);
-        vehiculo.agregar(g, rp, fNoMotor);
+        vehiculo.agregar(g, rp, fNoMotor, fCilindraje);
         vehiculo.segunClave(fClaveArm.getText());
 
         vista = armarVista();
@@ -832,6 +837,7 @@ class ProductoTabPatrimonioFields {
         fColor.textProperty().addListener((o, a, b)            -> markDirty.run());
         fTipoBien.textProperty().addListener((o, a, b)         -> markDirty.run());
         fNoMotor.textProperty().addListener((o, a, b)          -> markDirty.run());
+        fCilindraje.textProperty().addListener((o, a, b)       -> markDirty.run());
         fNoTarjeta.textProperty().addListener((o, a, b)        -> markDirty.run());
         fNoPoliza.textProperty().addListener((o, a, b)         -> markDirty.run());
         vehiculo.wireDirty(markDirty);

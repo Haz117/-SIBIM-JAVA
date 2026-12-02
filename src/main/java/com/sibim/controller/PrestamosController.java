@@ -53,6 +53,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     @FXML private TableColumn<Prestamo, String> colEstado;
     @FXML private Button      btnNuevo;
     @FXML private Button      btnDevolver;
+    @FXML private Button      btnAmpliar;
     @FXML private ComboBox<String>  estadoFilter;
     @FXML private ToggleButton      btnKanban;
     @FXML private HBox              kanbanBoard;
@@ -60,6 +61,8 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     private final PrestamoService  service         = new PrestamoService();
     private final ProductoService  productoService = new ProductoService();
     private List<Prestamo> allData   = List.of();
+    /** The bien of each préstamo, for the search by número anterior and serie. */
+    private volatile java.util.Map<String, Producto> bienPorId = java.util.Map.of();
     private boolean        kanbanMode = false;
 
     // ── BaseDocumentController hooks ─────────────────────────────────────────
@@ -67,7 +70,8 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     @Override
     protected void setupColumns() {
         colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
-        colBien.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductoNombre()));
+        // The código first, as in Bienes: ten "SILLA DE VISITA" were told apart only by it.
+        colBien.setCellValueFactory(c -> new SimpleStringProperty(bienConCodigo(c.getValue().getProductoCodigo(), c.getValue().getProductoNombre())));
         colAreaOrigen.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAreaOrigen()));
         colAreaDestino.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAreaDestino()));
         com.sibim.util.CeldaArea.instalar(colAreaOrigen);
@@ -93,7 +97,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
                 String cls = Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) ? "cell-badge-muted"
                     : vencido ? "cell-badge-warning" : "cell-badge-ok";
                 Label badge = new Label(txt);
-                badge.getStyleClass().add(cls);
+                badge.getStyleClass().addAll("cell-badge", cls);
                 setGraphic(badge);
             }
         });
@@ -122,6 +126,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         boolean canCreate = com.sibim.session.Permisos.prestaBienes() && !offline;
         if (btnNuevo != null) { btnNuevo.setVisible(canCreate); btnNuevo.setManaged(canCreate); }
         if (btnDevolver != null) { btnDevolver.setVisible(canCreate); btnDevolver.setManaged(canCreate); }
+        if (btnAmpliar != null) { btnAmpliar.setVisible(canCreate); btnAmpliar.setManaged(canCreate); }
         actualizarSolicitudes();
         if (offline) {
             Platform.runLater(() -> {
@@ -213,16 +218,43 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     @Override
     protected void setupButtonState() {
         super.setupButtonState();
-        if (btnDevolver != null)
-            btnDevolver.disableProperty().bind(
-                table.getSelectionModel().selectedItemProperty()
-                    .map(p -> p == null || Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()))
-                    .orElse(true));
+        // With several selected, they act on the open ones among them.
+        javafx.beans.binding.BooleanBinding sinAbiertos = javafx.beans.binding.Bindings.createBooleanBinding(
+            () -> abiertos(table.getSelectionModel().getSelectedItems()).isEmpty(),
+            table.getSelectionModel().getSelectedItems());
+        if (btnDevolver != null) btnDevolver.disableProperty().bind(sinAbiertos);
+        if (btnAmpliar != null) btnAmpliar.disableProperty().bind(sinAbiertos);
+    }
+
+    static List<Prestamo> abiertos(java.util.Collection<Prestamo> sel) {
+        return sel.stream().filter(p -> p != null && !Prestamo.ESTADO_DEVUELTO.equals(p.getEstado())).toList();
+    }
+
+    static String bienConCodigo(String codigo, String nombre) {
+        if (codigo == null || codigo.isBlank()) return nombre;
+        return codigo + " · " + (nombre != null ? nombre : "");
+    }
+
+    /** Everything the search looks in: folio, bien, código, número anterior, serie,
+     *  who received it, cargo, both áreas and the motivo. */
+    static String textoDeBusqueda(Prestamo p, Producto bien) {
+        StringBuilder sb = new StringBuilder();
+        for (String t : new String[]{p.getNumero(), p.getProductoCodigo(), p.getProductoNombre(), p.getResponsableNombre(),
+                p.getResponsableCargo(), p.getAreaOrigen(), p.getAreaDestino(), p.getMotivo()})
+            if (t != null) sb.append(t).append(' ');
+        if (bien != null) {
+            String anterior = com.sibim.util.ProductoUtils.inventarioAnterior(bien);
+            if (anterior != null) sb.append(anterior).append(' ');
+            if (bien.getNumeroSerie() != null) sb.append(bien.getNumeroSerie());
+        }
+        return sb.toString();
     }
 
     @Override
     protected List<Prestamo> fetchAll() throws Exception {
         service.actualizarVencidos();
+        bienPorId = productoService.getAll().stream()
+            .collect(java.util.stream.Collectors.toMap(Producto::getId, p -> p, (a, b) -> a));
         return service.getAll();
     }
 
@@ -263,10 +295,13 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         MenuItem miDev = new MenuItem("Registrar devolución");
         miDev.setGraphic(new FontIcon("mdi2c-check-circle-outline"));
         miDev.setOnAction(e -> onDevolver());
+        MenuItem miAmpliar = new MenuItem("Ampliar plazo…");
+        miAmpliar.setGraphic(new FontIcon("mdi2c-calendar-clock"));
+        miAmpliar.setOnAction(e -> onAmpliar());
         MenuItem miPdf = new MenuItem("Exportar comprobante PDF");
         miPdf.setGraphic(new FontIcon("mdi2f-file-pdf-box"));
         miPdf.setOnAction(e -> onExportarPdf());
-        if (com.sibim.session.Permisos.prestaBienes()) cm.getItems().addAll(miDev, new SeparatorMenuItem());
+        if (com.sibim.session.Permisos.prestaBienes()) cm.getItems().addAll(miDev, miAmpliar, new SeparatorMenuItem());
         cm.getItems().add(miPdf);
         addLoteExportItem(cm);
         return cm;
@@ -337,14 +372,6 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
                 default          -> true;
             })
             .filter(p -> {
-                if (q == null || q.isBlank()) return true;
-                String lq = q.toLowerCase();
-                return (p.getProductoNombre()   != null && p.getProductoNombre().toLowerCase().contains(lq))
-                    || (p.getNumero()           != null && p.getNumero().toLowerCase().contains(lq))
-                    || (p.getResponsableNombre() != null && p.getResponsableNombre().toLowerCase().contains(lq))
-                    || (p.getAreaDestino()      != null && p.getAreaDestino().toLowerCase().contains(lq));
-            })
-            .filter(p -> {
                 LocalDate f = p.getFechaPrestamo();
                 if (desde != null && (f == null || f.isBefore(desde))) return false;
                 if (hasta != null && (f == null || f.isAfter(hasta))) return false;
@@ -352,6 +379,9 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
             })
             .filter(this::coincideArea)
             .toList();
+        // Without accents, every word, the ones that start with it first (as in Resguardos).
+        java.util.Map<String, Producto> bienes = bienPorId;
+        filtered = DialogUtil.coincidencias(filtered, p -> textoDeBusqueda(p, bienes.get(p.getProductoId())), q);
         data.setAll(filtered);
         updateCount(filtered.size(), allData.size());
         saveFilterPrefs(q, estado, desde, hasta);
@@ -457,164 +487,72 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     @FXML
     private void onNuevoPrestamo() {
         javafx.scene.Scene scene = rootPane.getScene();
-        DialogUtil.runAsyncWithProgress(scene, "Cargando bienes activos…",
-            () -> productoService.getAll().stream()
-                .filter(p -> p.getFechaBaja() == null)
-                .sorted((a, b) -> a.getNombre().compareTo(b.getNombre()))
-                .toList(),
-            productos -> mostrarDialogoNuevo(productos, scene),
-            e -> NotificacionUtil.error(scene, "No se pudo cargar el inventario"));
-    }
-
-    private void mostrarDialogoNuevo(List<Producto> productos, javafx.scene.Scene scene) {
-        Dialog<ButtonType> dialog = new Dialog<>();
-        DialogUtil.applyOwner(dialog);
-        dialog.setTitle("Nuevo Préstamo Temporal");
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setPrefWidth(600);
-        DialogUtil.applyStylesheet(dialog.getDialogPane());
-
-        HBox header = DialogUtil.gradientHeader("mdi2s-swap-horizontal",
-            "Nuevo Préstamo Temporal",
-            "Registra el préstamo de un bien entre áreas con fecha de devolución",
-            AppColors.GREEN, AppColors.GREEN_D);
-
-        GridPane form = DialogUtil.formGrid(170);
-        int row = 0;
-
-        ObservableList<Producto> productosObs = FXCollections.observableArrayList(productos);
-        ComboBox<Producto> productoCombo = new ComboBox<>(productosObs);
-        productoCombo.setMaxWidth(Double.MAX_VALUE);
-        productoCombo.setPromptText("Buscar bien…");
-        productoCombo.getStyleClass().add("form-input");
-        productoCombo.setConverter(new javafx.util.StringConverter<>() {
-            @Override public String toString(Producto p) { return p == null ? "" : p.getNombre() + (p.getCodigo() != null ? " (" + p.getCodigo() + ")" : ""); }
-            @Override public Producto fromString(String s) { return null; }
-        });
-        // Type-to-filter picker shared with Movimientos: the hand-rolled filter that was
-        // here swapped the item list while typing, which never opened the list and
-        // lost what was typed, so the bien could not be searched.
-        DialogUtil.makeFilterable(productoCombo, productos, p -> productoCombo.getConverter().toString(p));
-        form.add(DialogUtil.fieldLabel("Bien *"), 0, row); form.add(productoCombo, 1, row++);
-
-        // A secretario lends only inside his secretaría: the list offers nothing else.
-        java.util.List<String> areasCatalogo = Areas.getAllAreaNames().stream()
-            .filter(com.sibim.session.Permisos::esAreaPropia)
-            .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
-        ComboBox<String> areaDestino = new ComboBox<>();
-        FiltroArea.conIconos(areaDestino);
-        DialogUtil.makeFilterable(areaDestino, areasCatalogo);
-        areaDestino.setMaxWidth(Double.MAX_VALUE);
-        areaDestino.setPromptText("Área que recibe el bien…");
-        areaDestino.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Área destino *"), 0, row); form.add(areaDestino, 1, row++);
-
-        TextField fResponsable = new TextField(); fResponsable.setPromptText("Nombre del responsable que recibe");
-        fResponsable.getStyleClass().add("form-input");
-        TextField fCargo = new TextField(); fCargo.setPromptText("Cargo o puesto");
-        fCargo.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Responsable *"), 0, row); form.add(fResponsable, 1, row++);
-        form.add(DialogUtil.fieldLabel("Cargo"),         0, row); form.add(fCargo,       1, row++);
-
-        DatePicker fFecha = new DatePicker(LocalDate.now().plusWeeks(2));
-        fFecha.setMaxWidth(Double.MAX_VALUE);
-        fFecha.getStyleClass().add("form-input");
-        fFecha.setConverter(FormatUtils.datePickerConverter());
-        form.add(DialogUtil.fieldLabel("Devolución prevista *"), 0, row); form.add(fFecha, 1, row++);
-
-        TextField fMotivo = new TextField(); fMotivo.setPromptText("Motivo / uso (opcional)");
-        fMotivo.getStyleClass().add("form-input");
-        form.add(DialogUtil.fieldLabel("Motivo / uso"), 0, row); form.add(fMotivo, 1, row++);
-
-        Label lblError = new Label();
-        lblError.getStyleClass().add("field-error-label");
-        lblError.setVisible(false);
-
-        VBox content = new VBox(10, header, form, lblError);
-        VBox.setMargin(lblError, new Insets(0, 22, 12, 22));
-        DialogUtil.setScrollableContent(dialog.getDialogPane(), content);
-
-        Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-        okBtn.setText("Registrar préstamo");
-        okBtn.getStyleClass().add("dialog-ok-btn");
-
-        AnimationUtils.staggeredFadeInUp(List.of(header, form), 280, 70);
-        Platform.runLater(productoCombo::requestFocus);
-
-        okBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
-            lblError.setVisible(false);
-            if (productoCombo.getValue() == null) {
-                lblError.setText("Selecciona un bien"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (areaDestino.getValue() == null || areaDestino.getValue().isBlank()) {
-                lblError.setText("El área destino es obligatoria"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fResponsable.getText().isBlank()) {
-                lblError.setText("El nombre del responsable es obligatorio"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-            if (fFecha.getValue() == null || !fFecha.getValue().isAfter(LocalDate.now())) {
-                lblError.setText("La fecha de devolución debe ser posterior a hoy"); lblError.setVisible(true);
-                AnimationUtils.shake(lblError); ev.consume(); return;
-            }
-        });
-
-        dialog.showAndWait().filter(bt -> bt == ButtonType.OK).ifPresent(bt -> {
-            Producto prod = productoCombo.getValue();
-            DialogUtil.runAsync(
-                () -> service.crear(prod.getId(), areaDestino.getValue().trim(),
-                    fResponsable.getText().trim(), fCargo.getText().trim(),
-                    fMotivo.getText().trim(), fFecha.getValue()),
-                prestamo -> {
-                    NotificacionUtil.exito(scene, "Préstamo " + prestamo.getNumero() + " registrado");
-                    loadData();
-                    exportarPdfAsync(prestamo, scene);
-                },
-                e -> NotificacionUtil.error(scene, "No se pudo registrar el préstamo: "
-                    + (e.getMessage() != null ? e.getMessage() : "Error"))
-            );
+        com.sibim.controller.dialogs.PrestarDialog.abrir(scene, List.of(), hechos -> {
+            loadData();
+            com.sibim.controller.dialogs.PrestarDialog.avisar(scene, hechos, this::loadData);
         });
     }
 
+    private static String renglon(Prestamo p) {
+        return p.getNumero() + " · " + bienConCodigo(p.getProductoCodigo(), p.getProductoNombre());
+    }
+
+    /** One or several (the open ones among the selected): the day they came back, with Deshacer. */
     @FXML
     private void onDevolver() {
         if (!com.sibim.session.Permisos.prestaBienes()) return;
-        Prestamo sel = table.getSelectionModel().getSelectedItem();
-        if (sel == null || Prestamo.ESTADO_DEVUELTO.equals(sel.getEstado())) return;
+        List<Prestamo> cuales = abiertos(table.getSelectionModel().getSelectedItems());
+        if (cuales.isEmpty()) return;
+        javafx.scene.Scene scene = rootPane.getScene();
+        com.sibim.controller.dialogs.PedirFecha.pedir("mdi2c-check-circle-outline",
+                cuales.size() == 1 ? "Registrar devolución" : "Registrar devolución de " + cuales.size(),
+                "El bien regresó a su área", cuales.stream().map(PrestamosController::renglon).toList(),
+                "Fecha en que lo devolvieron", LocalDate.now(), LocalDate.now(), List.of(),
+                f -> cuales.stream().map(p -> PrestamoService.fechaDeDevolucionInvalida(p, f))
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null),
+                cuales.size() == 1 ? "Confirmar devolución" : "Devolver los " + cuales.size())
+            .ifPresent(fecha -> DialogUtil.runAsync(
+                () -> { for (Prestamo p : cuales) service.devolver(p.getId(), fecha); return true; },
+                v -> {
+                    loadData();
+                    NotificacionUtil.exitoConAccion(scene,
+                        cuales.size() == 1 ? "Devolución de " + cuales.get(0).getNumero() + " registrada"
+                            : cuales.size() + " devoluciones registradas", "Deshacer",
+                        () -> DialogUtil.runAsync(() -> { for (Prestamo p : cuales) service.deshacerDevolucion(p); return true; },
+                            x -> { loadData(); NotificacionUtil.info(scene, "Se deshizo la devolución"); },
+                            e -> NotificacionUtil.error(scene, "No se pudo deshacer: " + com.sibim.util.MensajeError.de(e))));
+                },
+                e -> { loadData(); NotificacionUtil.error(scene, "No se pudo registrar la devolución: " + com.sibim.util.MensajeError.de(e)); }));
+    }
 
-        Dialog<ButtonType> dialog = new Dialog<>();
-        DialogUtil.applyOwner(dialog);
-        dialog.setTitle("Registrar devolución");
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        DialogUtil.applyStylesheet(dialog.getDialogPane());
-
-        DatePicker fFechaReal = new DatePicker(LocalDate.now());
-        fFechaReal.setConverter(FormatUtils.datePickerConverter());
-        fFechaReal.getStyleClass().add("form-input");
-
-        GridPane form = DialogUtil.formGrid(160);
-        form.add(DialogUtil.fieldLabel("Préstamo:"),          0, 0);
-        form.add(new Label(sel.getNumero() + " — " + sel.getProductoNombre()), 1, 0);
-        form.add(DialogUtil.fieldLabel("Fecha real devolución:"), 0, 1);
-        form.add(fFechaReal, 1, 1);
-
-        VBox content = new VBox(10, form);
-        content.setPadding(new Insets(16));
-        dialog.getDialogPane().setContent(content);
-
-        Button okBtn = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-        okBtn.setText("Confirmar devolución");
-        okBtn.getStyleClass().add("dialog-ok-btn");
-
-        dialog.showAndWait().filter(bt -> bt == ButtonType.OK).ifPresent(bt ->
-            DialogUtil.runAsync(
-                () -> { service.devolver(sel.getId(), fFechaReal.getValue()); return null; },
-                v -> { NotificacionUtil.exito(rootPane.getScene(), "Devolución registrada"); loadData(); },
-                e -> NotificacionUtil.error(rootPane.getScene(), "No se pudo registrar la devolución")
-            )
-        );
+    /** The bien stays a little longer: a new date for the open ones selected, with Deshacer. */
+    @FXML
+    private void onAmpliar() {
+        if (!com.sibim.session.Permisos.prestaBienes()) return;
+        List<Prestamo> cuales = abiertos(table.getSelectionModel().getSelectedItems());
+        if (cuales.isEmpty()) return;
+        javafx.scene.Scene scene = rootPane.getScene();
+        LocalDate base = cuales.stream().map(Prestamo::getFechaDevolucionPrevista).filter(java.util.Objects::nonNull)
+            .max(LocalDate::compareTo).filter(f -> f.isAfter(LocalDate.now())).orElse(LocalDate.now());
+        com.sibim.controller.dialogs.PedirFecha.pedir("mdi2c-calendar-clock",
+                "Ampliar plazo", "Se queda más tiempo en el área que lo recibió",
+                cuales.stream().map(p -> renglon(p) + " · hasta " + FormatUtils.formatDate(p.getFechaDevolucionPrevista())).toList(),
+                "Nueva fecha de devolución", base.plusWeeks(1), base,
+                List.of(new Object[]{"1 semana más", 7}, new Object[]{"2 semanas más", 14}, new Object[]{"1 mes más", 30}),
+                f -> f == null || !f.isAfter(LocalDate.now()) ? "La nueva fecha debe ser posterior a hoy" : null,
+                "Ampliar plazo")
+            .ifPresent(fecha -> DialogUtil.runAsync(
+                () -> { for (Prestamo p : cuales) service.ampliar(p, fecha); return true; },
+                v -> {
+                    loadData();
+                    NotificacionUtil.exitoConAccion(scene,
+                        (cuales.size() == 1 ? cuales.get(0).getNumero() : cuales.size() + " préstamos") + ": se devuelve el "
+                            + FormatUtils.formatDate(fecha), "Deshacer",
+                        () -> DialogUtil.runAsync(() -> { for (Prestamo p : cuales) service.deshacerAmpliacion(p); return true; },
+                            x -> { loadData(); NotificacionUtil.info(scene, "Se deshizo: vuelve a su fecha anterior"); },
+                            e -> NotificacionUtil.error(scene, "No se pudo deshacer: " + com.sibim.util.MensajeError.de(e))));
+                },
+                e -> { loadData(); NotificacionUtil.error(scene, "No se pudo ampliar el plazo: " + com.sibim.util.MensajeError.de(e)); }));
     }
 
     @FXML
@@ -629,12 +567,24 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         );
     }
 
+    /** «Activo · se devuelve en 3 días», «Vencido hace 2 días», «Devuelto el 02/12/2026». */
+    static String estadoLegible(Prestamo p, LocalDate hoy) {
+        if (Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()))
+            return "Devuelto" + (p.getFechaDevolucionReal() != null ? " el " + FormatUtils.formatDate(p.getFechaDevolucionReal()) : "");
+        LocalDate f = p.getFechaDevolucionPrevista();
+        if (f == null) return "Activo";
+        long dias = java.time.temporal.ChronoUnit.DAYS.between(hoy, f);
+        if (dias < 0) return "Vencido hace " + FormatUtils.plural(-dias, "día", "días");
+        if (dias == 0) return "Activo · se devuelve hoy";
+        return "Activo · se devuelve en " + FormatUtils.plural(dias, "día", "días");
+    }
+
     private void mostrarDetalle(Prestamo p) {
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
         ButtonType btnVerBien = new ButtonType("Ver en inventario", ButtonBar.ButtonData.LEFT);
         dialog.getDialogPane().getButtonTypes().addAll(btnVerBien, ButtonType.CLOSE);
-        dialog.getDialogPane().setPrefWidth(460);
+        dialog.getDialogPane().setPrefWidth(500);
         DialogUtil.applyStylesheet(dialog.getDialogPane());
         javafx.scene.Node verBienNode = dialog.getDialogPane().lookupButton(btnVerBien);
         if (verBienNode instanceof Button verBtn) {
@@ -648,22 +598,22 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         }
 
         HBox header = DialogUtil.gradientHeader("mdi2s-swap-horizontal",
-            "Detalle del Préstamo " + p.getNumero(), p.getProductoNombre(), "#166534", "#15803D");
+            "Préstamo " + p.getNumero(), p.getProductoNombre(), AppColors.PRIMARY, AppColors.PRIMARY_D);
         DialogUtil.addCopyButton(header, p.getNumero());
 
         GridPane g = DialogUtil.formGrid(160);
         String[][] rows = {
-            {"Bien:",                p.getProductoNombre()},
-            {"Código:",              p.getProductoCodigo() != null ? p.getProductoCodigo() : "—"},
-            {"Área origen:",         p.getAreaOrigen()},
-            {"Área destino:",        p.getAreaDestino()},
-            {"Responsable:",         p.getResponsableNombre()},
-            {"Cargo:",               p.getResponsableCargo() != null ? p.getResponsableCargo() : "—"},
-            {"Fecha préstamo:",      p.getFechaPrestamo() != null ? FormatUtils.formatDate(p.getFechaPrestamo()) : "—"},
-            {"Devolución prevista:", p.getFechaDevolucionPrevista() != null ? FormatUtils.formatDate(p.getFechaDevolucionPrevista()) : "—"},
-            {"Devolución real:",     p.getFechaDevolucionReal() != null ? FormatUtils.formatDate(p.getFechaDevolucionReal()) : "Pendiente"},
-            {"Motivo:",              p.getMotivo() != null ? p.getMotivo() : "—"},
-            {"Estado:",              p.getEstado()},
+            {"Estado:",              estadoLegible(p, LocalDate.now())},
+            {"Bien:",                bienConCodigo(p.getProductoCodigo(), p.getProductoNombre())},
+            {"De:",                  p.getAreaOrigen()},
+            {"Prestado a:",          p.getAreaDestino()},
+            {"Quién lo recibió:",    p.getResponsableNombre()
+                + (p.getResponsableCargo() != null && !p.getResponsableCargo().isBlank() ? " · " + p.getResponsableCargo() : "")},
+            {"Fecha del préstamo:",  p.getFechaPrestamo() != null ? FormatUtils.formatDate(p.getFechaPrestamo()) : "—"},
+            {Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) ? "Se acordó para el:" : "Se devuelve el:",
+                                     p.getFechaDevolucionPrevista() != null ? FormatUtils.formatDate(p.getFechaDevolucionPrevista()) : "—"},
+            {"Motivo:",              p.getMotivo() != null && !p.getMotivo().isBlank() ? p.getMotivo() : "—"},
+            {"Lo registró:",         p.getCreadoPorNombre() != null ? p.getCreadoPorNombre() : "—"},
         };
         int i = 0;
         for (String[] r : rows) {

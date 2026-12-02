@@ -18,10 +18,6 @@
     -fx-max-width: 68; -fx-max-height: 68;
     -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.55), 28, 0.25, 0, 0);
 }
-.splash-logo-icon {
-    -fx-icon-color: white;
-    -fx-icon-size: 30px;
-}
 /* Two stacked rings that breathe out from the mark (sonar effect, offset by 900 ms in SplashController) */
 .splash-pulse {
     -fx-background-color: transparent;
@@ -55,22 +51,14 @@
     -fx-padding: 0;
 }
 
-/* Progress: 3 px hairline + status text */
+/* The steps of the start (SplashController draws their circles) + what it waits for */
 .splash-progress-box { -fx-padding: 0; }
-.splash-progress { -fx-background-color: transparent; }
-.splash-progress .track {
-    -fx-background-color: rgba(255,255,255,0.10);
-    -fx-background-radius: 999;
-    -fx-background-insets: 0;
-    -fx-pref-height: 3;
+.splash-paso {
+    -fx-font-size: 12px;
+    -fx-text-fill: #94A3B8;
+    -fx-font-family: 'Segoe UI';
 }
-.splash-progress .bar {
-    -fx-background-color: linear-gradient(to right, #9F2241, #D0606A);
-    -fx-background-radius: 999;
-    -fx-background-insets: 0;
-    -fx-pref-height: 3;
-    -fx-effect: dropshadow(gaussian, rgba(208,96,106,0.90), 6, 0.6, 0, 0);
-}
+.splash-paso-vivo { -fx-text-fill: white; }
 .splash-status {
     -fx-font-size: 11px;
     -fx-text-fill: rgba(148,163,184,0.80);
@@ -116,10 +104,15 @@
 /* ═══════════════════════════════════════════════════════════════════
    SKELETON PLACEHOLDER — shimmer loading state
    ═══════════════════════════════════════════════════════════════════ */
-.skeleton {
-    -fx-background-color: linear-gradient(from 0% 0% to 100% 0%, #E2E8F0, #F1F5F9, #E2E8F0);
-    -fx-background-radius: 6;
-    -fx-opacity: 0.75;
+.skeleton { -fx-background-color: white; }
+/* A figure that hasn't come yet (Esqueleto.cifras) */
+.esqueleto-lista { -fx-background-radius: 14; }
+.rich-stat-value.esqueleto-cifra {
+    -fx-background-color: #F1DFE5;
+    -fx-background-radius: 7;
+    -fx-text-fill: transparent;
+    -fx-min-width: 96;
+    -fx-pref-width: 96;
 }
 
 /* ═══════════════════════════════════════════════════════════════════

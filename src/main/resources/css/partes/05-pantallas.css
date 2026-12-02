@@ -103,13 +103,9 @@
 .report-icon-badge .report-icon { -fx-icon-size: 19; -fx-icon-color: white; -fx-padding: 0; }
 .report-icon-badge-indigo { -fx-background-color: sibim-indigo; }
 .report-icon-badge-red    { -fx-background-color: #A2232F; }
-.report-icon-badge-teal   { -fx-background-color: #235B4E; }
-/* Amber and emerald were the only report icons outside the institutional
-   palette: they take the dorado and the verde institucional. */
-.report-icon-badge-amber  { -fx-background-color: sibim-violet; }
-.report-icon-badge-green  { -fx-background-color: #235B4E; }
-.report-icon-badge-slate  { -fx-background-color: sibim-slate-600; }
-.report-icon-badge-purple { -fx-background-color: sibim-violet; }
+/* One color: the green, the dorado and the gray didn't mean anything (1-dic-2026). */
+.report-icon-badge-teal, .report-icon-badge-amber, .report-icon-badge-green,
+.report-icon-badge-slate, .report-icon-badge-purple { -fx-background-color: sibim-indigo; }
 .report-title {
     -fx-font-size: 15px;
     -fx-font-weight: bold;
@@ -169,3 +165,25 @@
     -fx-border-radius: 0 0 10 10;
     -fx-border-width: 0 1 1 1;
 }
+
+/* The sections of Configuración, at its left (ConfigIndice) */
+.config-lista {
+    -fx-background-color: white;
+    -fx-background-radius: 14;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 14;
+    -fx-padding: 8;
+}
+.config-seccion {
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-text-fill: sibim-slate-700;
+    -fx-font-size: 13px;
+    -fx-padding: 9 16 9 12;
+    -fx-cursor: hand;
+}
+.config-seccion .ikonli-font-icon { -fx-icon-size: 16px; -fx-icon-color: sibim-slate-500; }
+.config-seccion:hover { -fx-background-color: sibim-indigo-50; }
+.config-seccion:focus-visible { -fx-background-color: sibim-indigo-dark, sibim-indigo-50; -fx-background-insets: 0, 2; -fx-background-radius: 10, 8; }
+.config-seccion-elegida { -fx-background-color: sibim-indigo-50; -fx-text-fill: sibim-indigo-darker; -fx-font-weight: bold; }
+.config-seccion-elegida .ikonli-font-icon { -fx-icon-color: sibim-indigo; }

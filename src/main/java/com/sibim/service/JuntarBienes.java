@@ -49,6 +49,7 @@ public final class JuntarBienes {
         new Campo("Color", "color", Producto::getColor),
         new Campo("Tipo de bien", "tipo_bien", Producto::getTipoBien),
         new Campo("No. de motor", "no_motor", Producto::getNoMotor),
+        new Campo("Cilindraje", "cilindraje", Producto::getCilindraje),
         new Campo("Tarjeta de circulación", "no_tarjeta_circulacion", Producto::getNoTarjetaCirculacion),
         new Campo("Póliza de seguro", "no_poliza_seguro", Producto::getNoPolizaSeguro),
         new Campo("Archivo de la factura", "factura_url", Producto::getFacturaUrl));

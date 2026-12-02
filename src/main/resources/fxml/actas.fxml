@@ -71,7 +71,7 @@
 
     <!-- ══ TOOLBAR ════════════════════════════════════════════════════ -->
     <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-blue">
-        <TextField fx:id="searchField" promptText="Buscar por saliente, entrante o folio…"
+        <TextField fx:id="searchField" promptText="Folio, persona o área…"
                    styleClass="search-field" HBox.hgrow="ALWAYS"/>
         <MenuButton fx:id="btnExportarPdf" text="Exportar" minWidth="-Infinity" styleClass="btn-secondary"
                     contentDisplay="LEFT" graphicTextGap="8">
@@ -88,9 +88,10 @@
     <!-- ══ TABLE ══════════════════════════════════════════════════════ -->
     <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table">
         <columns>
-            <TableColumn fx:id="colNumero"    text="Folio"      prefWidth="110"/>
-            <TableColumn fx:id="colSaliente"  text="Saliente"   prefWidth="200"/>
-            <TableColumn fx:id="colEntrante"  text="Entrante"   prefWidth="200"/>
+            <TableColumn fx:id="colNumero"    text="Folio"      prefWidth="140" minWidth="132"/>
+            <TableColumn fx:id="colDe"        text="De"         prefWidth="200"/>
+            <TableColumn fx:id="colSaliente"  text="Entrega"    prefWidth="190"/>
+            <TableColumn fx:id="colEntrante"  text="Recibe"     prefWidth="190"/>
             <TableColumn fx:id="colFecha"     text="Fecha"      prefWidth="100"/>
             <TableColumn fx:id="colBienes"    text="Bienes"     prefWidth="70"/>
             <TableColumn fx:id="colValor"     text="Valor Total" prefWidth="130"/>

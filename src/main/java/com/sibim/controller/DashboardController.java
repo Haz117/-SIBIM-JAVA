@@ -101,6 +101,9 @@ public class DashboardController implements Refreshable {
     /** "Pendientes de tu área": only for an área account (null for Patrimonio). */
     private MiAreaPanel miArea;
     @FXML private VBox porHacerSection;
+    @FXML private VBox anillosCard;
+    @FXML private javafx.scene.layout.HBox anillosBox;
+    @FXML private Label helpAnillos;
 
     private final DashboardService dashboardService = new DashboardService();
     private final ConfiguracionRepository configRepo = new ConfiguracionRepository();
@@ -170,7 +173,7 @@ public class DashboardController implements Refreshable {
 
     private void setupHelpBadges() {
         for (Label badge : new Label[]{ helpStats, helpTotalBienes, helpValorTotal,
-                helpMovimientosHoy, helpCategorias, helpAnalisis }) {
+                helpMovimientosHoy, helpCategorias, helpAnalisis, helpAnillos }) {
             if (badge != null) DialogUtil.enableClickToShowTooltip(badge);
         }
     }
@@ -196,6 +199,20 @@ public class DashboardController implements Refreshable {
             statsGrid.getColumnConstraints().remove(statsGrid.getColumnConstraints().size() - 1);
             statsGrid.getColumnConstraints().forEach(c -> c.setPercentWidth(100.0 / 3));
         }
+        // For Patrimonio, the total and its value, and beside them how far along the inventory is:
+        // «0 movimientos» and «18 categorías» were half of the row (1-dic-2026). Both are in the menu.
+        if (anillosCard != null && com.sibim.session.Permisos.editaFichaCompleta() && !com.sibim.db.DatabaseConfig.isDemoMode()) {
+            statsGrid.getChildren().removeAll(cardMovimientosHoy, cardCategorias);
+            statsGrid.getColumnConstraints().remove(2, statsGrid.getColumnConstraints().size());
+            statsGrid.getColumnConstraints().forEach(c -> c.setPercentWidth(50));
+            javafx.scene.layout.HBox.setHgrow(statsGrid, javafx.scene.layout.Priority.SOMETIMES);
+            javafx.scene.layout.HBox.setHgrow(anillosCard, javafx.scene.layout.Priority.ALWAYS);
+            statsGrid.setMinWidth(330);
+            statsGrid.prefWidthProperty().bind(((javafx.scene.layout.HBox) statsGrid.getParent()).widthProperty().multiply(0.36));
+            statsGrid.maxWidthProperty().bind(statsGrid.prefWidthProperty());
+            anillosCard.setVisible(true);
+            anillosCard.setManaged(true);
+        }
         if (btnPanelEjecutivo != null) {
             boolean isAdmin = SessionManager.isAdmin();
             btnPanelEjecutivo.setVisible(isAdmin);
@@ -219,10 +236,23 @@ public class DashboardController implements Refreshable {
             javafx.application.Platform.runLater(() -> {
                 if (rootScrollPane != null) rootScrollPane.setVvalue(0);
             });
-            if (dashBanner != null && !dashBanner.getChildren().isEmpty())
-                AnimationUtils.staggeredFadeInUp(dashBanner.getChildren(), 300, 70);
-            AnimationUtils.staggeredFadeInUp(statsGrid.getChildren(), 280, 45);
-            if (quickActionsRow != null) AnimationUtils.staggeredFadeInUp(quickActionsRow.getChildren(), 260, 40);
+            if (com.sibim.util.Entrada.enCurso()) {
+                // Just signed in: the wine of the greeting becomes the band (MainApp) and the cards rise under it.
+                if (dashBanner != null) {
+                    dashBanner.setOpacity(0);
+                    javafx.animation.PauseTransition aMasTardar = new javafx.animation.PauseTransition(Duration.millis(2600));
+                    aMasTardar.setOnFinished(e -> dashBanner.setOpacity(1));
+                    aMasTardar.play();
+                }
+                if (quickActionsRow != null) com.sibim.util.Entrada.suben(quickActionsRow.getChildren(), 430, 70);
+                com.sibim.util.Entrada.suben(statsGrid.getChildren(), 570, 70);
+                com.sibim.util.Entrada.llega(anillosCard, 0, 26, 420, 710);
+            } else {
+                if (dashBanner != null && !dashBanner.getChildren().isEmpty())
+                    AnimationUtils.staggeredFadeInUp(dashBanner.getChildren(), 300, 70);
+                AnimationUtils.staggeredFadeInUp(statsGrid.getChildren(), 280, 45);
+                if (quickActionsRow != null) AnimationUtils.staggeredFadeInUp(quickActionsRow.getChildren(), 260, 40);
+            }
             if (chartsRow      != null) chartsRow.setOpacity(0);
             if (activityCard   != null) activityCard.setOpacity(0);
             loadDataAsync();
@@ -236,14 +266,21 @@ public class DashboardController implements Refreshable {
 
     private void loadDataAsync() {
         if (miArea != null) miArea.cargar();
+        if (anillosCard != null && anillosCard.isManaged()) AvanceInventario.cargar(anillosBox);
+        javafx.scene.Node vacio = tablaReciente == null ? null : tablaReciente.getPlaceholder();
+        com.sibim.util.Esqueleto esqueleto = tablaReciente == null || !tablaReciente.getItems().isEmpty() ? null
+            : com.sibim.util.Esqueleto.tabla(tablaReciente);
+        if (esqueleto != null) tablaReciente.setPlaceholder(esqueleto);
         Task<DashboardService.Resumen> task = new Task<>() {
             @Override protected DashboardService.Resumen call() throws Exception {
                 return dashboardService.getCachedOrFetch();
             }
             @Override protected void succeeded() {
+                if (esqueleto != null) tablaReciente.setPlaceholder(vacio);
                 updateUI(getValue());
             }
             @Override protected void failed() {
+                if (esqueleto != null) tablaReciente.setPlaceholder(vacio);
                 lblTotalBienes.setText("—");
                 lblValorTotal.setText("Sin datos");
                 if (statsGrid != null && statsGrid.getScene() != null)
@@ -437,7 +474,7 @@ public class DashboardController implements Refreshable {
 
     // ── Helpers ──────────────────────────────────────────────────────
 
-    private String getBienvenida() {
+    public static String getBienvenida() {
         int hour = LocalTime.now().getHour();
         if (hour < 12) return "Buenos días,";
         if (hour < 19) return "Buenas tardes,";

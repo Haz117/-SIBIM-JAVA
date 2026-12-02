@@ -88,7 +88,16 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
                 Label badge = new Label(r.getEstado());
                 badge.getStyleClass().add(Resguardo.ESTADO_ACTIVO.equals(r.getEstado())
                     ? "cell-badge-ok" : "cell-badge-muted");
-                setGraphic(badge);
+                long temporales = r.isActivo() && r.getItems() != null
+                    ? r.getItems().stream().filter(ResguardoItem::isTemporal).count() : 0;
+                if (temporales == 0) { setGraphic(badge); return; }
+                // Some of its bienes are held only until somebody arrives (2-dic-2026).
+                Label temp = new Label(temporales == r.getItems().size() ? "Encargado" : temporales + " temporal" + (temporales == 1 ? "" : "es"));
+                temp.getStyleClass().addAll("cell-badge", "cell-badge-warning");
+                temp.setTooltip(new Tooltip("Los tiene en lo que llega quien ocupe el puesto (Más › Bienes temporales)"));
+                HBox dos = new HBox(4, badge, temp);
+                dos.setAlignment(Pos.CENTER_LEFT);
+                setGraphic(dos);
             }
         });
         colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
@@ -170,6 +179,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             case "lote"  -> Platform.runLater(this::onResguardosEnLote);
             case "juntar" -> Platform.runLater(this::onJuntarResguardos);
             case "reacomodo" -> Platform.runLater(this::onReacomodo);
+            case "temporales" -> Platform.runLater(this::onTemporales);
             default -> { }
         }
     }
@@ -350,6 +360,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         StringBuilder t = new StringBuilder(String.valueOf(r.getResguardanteNombre())).append(' ').append(r.getNumero())
             .append(' ').append(java.util.Objects.requireNonNullElse(r.getResguardanteArea(), ""));
         for (var item : r.getItems()) {
+            if (item.isTemporal()) t.append(" temporal ").append(item.getTemporalDe());
             t.append(' ').append(java.util.Objects.requireNonNullElse(item.getProductoCodigo(), ""))
                 .append(' ').append(java.util.Objects.requireNonNullElse(item.getProductoNombre(), ""));
         }
@@ -384,6 +395,12 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             () -> java.util.Map.entry(productoService.getAll(), service.getAll()),
             datos -> com.sibim.controller.dialogs.ResguardosEnLoteDialog.show(datos.getKey(), datos.getValue(), scene, n -> loadData()),
             e -> NotificacionUtil.error(scene, "No se pudo cargar el inventario"));
+    }
+
+    /** The bienes held only until whoever takes the post arrives (2-dic-2026). */
+    @FXML
+    private void onTemporales() {
+        com.sibim.controller.dialogs.TemporalesDialog.abrir(rootPane.getScene(), this::loadData);
     }
 
     /** The bienes of one área, and who keeps each: what changed hands when the office was moved around. */
@@ -563,7 +580,19 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             @Override protected void updateItem(String nombre, boolean empty) {
                 super.updateItem(nombre, empty);
                 setText(empty ? null : nombre);
-                completo.setText(nombre);
+                ResguardoItem it = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (it != null && it.isTemporal()) {
+                    // Held only until whoever takes the post arrives (2-dic-2026).
+                    Label temp = new Label("Temporal");
+                    temp.getStyleClass().addAll("cell-badge", "cell-badge-warning");
+                    setGraphic(temp);
+                    completo.setText(nombre + "\n\nTemporal" + (it.getTemporalDesde() != null
+                        ? " desde el " + FormatUtils.formatDate(it.getTemporalDesde()) : "")
+                        + ": en lo que llega quien ocupe el puesto de " + it.getTemporalDe());
+                } else {
+                    setGraphic(null);
+                    completo.setText(nombre);
+                }
                 setTooltip(empty || nombre == null ? null : completo);
             }
         });
@@ -646,6 +675,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         double alto = javafx.stage.Screen.getPrimary().getVisualBounds().getHeight();
         itemsTable.setPrefHeight(Math.max(200, Math.min(alto - 380, 48 + 44.0 * Math.max(3, items.size()))));
 
+        itemsTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         itemsTable.setPlaceholder(EmptyStateUtil.build(
             "mdi2b-badge-account-outline",
             "Sin bienes en este resguardo",
@@ -667,19 +697,27 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
 
         // One bien out (to give it de baja or transfer it) without cancelling
         // the resguardo for everything else it covers.
-        HBox pie = new HBox(8, hintVer);
+        // The hint goes beside the title of the list: with four buttons below it came out cut.
+        HBox pie = new HBox(8);
         pie.setAlignment(Pos.CENTER_LEFT);
         Region espacio = new Region();
         HBox.setHgrow(espacio, Priority.ALWAYS);
-        // From here, read again: after taking a bien out it is what gets signed anew.
-        Button btnPdf = new Button("PDF del resguardo");
-        btnPdf.setGraphic(new FontIcon("mdi2f-file-pdf-box"));
-        btnPdf.getStyleClass().add("btn-secondary");
-        btnPdf.setMinWidth(Region.USE_PREF_SIZE);
-        btnPdf.setOnAction(e -> DialogUtil.runAsync(
+        // From here, read again: after taking a bien out it is what gets signed anew. With the
+        // photograph of each bien too (2-dic-2026: «el resguardo digital con fotografías»).
+        MenuItem miPdf = new MenuItem("Resguardo");
+        miPdf.setOnAction(e -> DialogUtil.runAsync(
             () -> service.exportarPdf(service.findById(r.getId())),
             file -> DialogUtil.showExportResultDialog(rootPane.getScene(), file),
             ex -> NotificacionUtil.error(rootPane.getScene(), "No se pudo generar el PDF")));
+        MenuItem miFotos = new MenuItem("Resguardo con fotografías");
+        miFotos.setOnAction(e -> DialogUtil.runAsyncWithProgress(rootPane.getScene(), "Reuniendo las fotografías…",
+            () -> service.exportarPdfConFotos(service.findById(r.getId())),
+            file -> DialogUtil.showExportResultDialog(rootPane.getScene(), file),
+            ex -> NotificacionUtil.error(rootPane.getScene(), "No se pudo generar el PDF: " + com.sibim.util.MensajeError.de(ex))));
+        MenuButton btnPdf = new MenuButton("PDF", new FontIcon("mdi2f-file-pdf-box"), miPdf, miFotos);
+        btnPdf.setId("pdfResguardo");
+        btnPdf.getStyleClass().add("btn-secondary");
+        btnPdf.setMinWidth(Region.USE_PREF_SIZE);
         pie.getChildren().addAll(espacio, btnPdf);
         boolean[] cambio = {false};
         if (r.isActivo() && com.sibim.session.Permisos.gestionaDocumentos()) {
@@ -727,20 +765,111 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
                 dialog.close();
                 Platform.runLater(() -> com.sibim.controller.dialogs.CambiarPersonaDialog.abrir(rootPane.getScene(), List.of(b), this::loadData));
             });
-            hintVer.setText("Doble clic para verlo en Bienes");
-            pie.getChildren().addAll(btnPersona, btnQuitar);
+            // 2-dic-2026: «they hold them until the new person arrives» had no way to be said.
+            Button btnTemporal = new Button("Temporal…");
+            btnTemporal.setGraphic(new FontIcon("mdi2c-clock-outline"));
+            btnTemporal.getStyleClass().add("btn-secondary");
+            btnTemporal.setMinWidth(Region.USE_PREF_SIZE);
+            btnTemporal.setTooltip(new Tooltip("Los seleccionados los tiene en lo que llega quien ocupe el puesto (o ya no)"));
+            btnTemporal.disableProperty().bind(itemsTable.getSelectionModel().selectedItemProperty().isNull());
+            btnTemporal.setOnAction(e -> marcarTemporal(r, new ArrayList<>(itemsTable.getSelectionModel().getSelectedItems()),
+                () -> { cambio[0] = true; itemsTable.refresh(); },
+                movidos -> { cambio[0] = true; items.removeAll(movidos); itemsTable.refresh(); }));
+            hintVer.setText("Doble clic para verlo en Bienes · Ctrl + clic para elegir varios");
+            pie.getChildren().addAll(btnTemporal, btnPersona, btnQuitar);
         }
 
         // The form brings its own margin (22); the rest gets the same one here: in a
         // dialog the content's own padding is 0, and setPadding on it did nothing.
-        VBox.setMargin(lblBienes, new Insets(0, 22, 0, 22));
+        Region hueco = new Region();
+        HBox.setHgrow(hueco, Priority.ALWAYS);
+        HBox tituloBienes = new HBox(8, lblBienes, hueco, hintVer);
+        tituloBienes.setAlignment(Pos.CENTER_LEFT);
+        VBox.setMargin(tituloBienes, new Insets(0, 22, 0, 22));
         VBox.setMargin(itemsTable, new Insets(0, 22, 0, 22));
         VBox.setMargin(pie, new Insets(0, 22, 16, 22));
-        VBox content = new VBox(12, header, meta, lblBienes, itemsTable, pie);
+        VBox content = new VBox(12, header, meta, tituloBienes, itemsTable, pie);
         dialog.getDialogPane().setContent(content);
         AnimationUtils.staggeredFadeInUp(List.of(header, meta, itemsTable), 260, 65);
         dialog.showAndWait();
         if (cambio[0]) loadData();
+    }
+
+    /** «Temporal…» in the detail: marks the selected bienes as held until whoever takes the post of
+     *  whose they were arrives (proposed from their previous resguardo), or takes the mark off. */
+    private void marcarTemporal(Resguardo r, List<ResguardoItem> sel, Runnable alCambiar,
+                                java.util.function.Consumer<List<ResguardoItem>> alSalir) {
+        if (sel.isEmpty()) return;
+        javafx.scene.Scene scene = rootPane.getScene();
+        if (sel.stream().allMatch(ResguardoItem::isTemporal)) {
+            if (!ConfirmacionUtil.elegir("Ya no son temporales",
+                    (sel.size() == 1 ? "El bien se queda" : "Los " + sel.size() + " bienes se quedan") + " de fijo con "
+                        + r.getResguardanteNombre() + ".", "Quitar la marca", "Cancelar")) return;
+            DialogUtil.runAsync(() -> service.marcarTemporal(r, sel, null),
+                n -> {
+                    sel.forEach(it -> { it.setTemporalDe(null); it.setTemporalDesde(null); });
+                    alCambiar.run();
+                    NotificacionUtil.exito(scene, FormatUtils.plural(sel.size(), "bien ya no es temporal", "bienes ya no son temporales"));
+                },
+                ex -> NotificacionUtil.error(scene, "No se pudo: " + com.sibim.util.MensajeError.de(ex)));
+            return;
+        }
+        List<Resguardo> todos = allData;
+        boolean todos2 = r.getItems() != null && sel.size() == r.getItems().size();
+        DialogUtil.runAsync(() -> service.deQuienEran(r, sel, todos),
+            propuesta -> pedirDeQuien(r, sel, propuesta, todos2).ifPresent(quien -> DialogUtil.runAsync(
+                () -> service.separarComoEncargado(r, sel, quien),
+                queda -> {
+                    if (queda.getId().equals(r.getId())) {
+                        sel.forEach(it -> { it.setTemporalDe(quien); it.setTemporalDesde(java.time.LocalDate.now()); });
+                        alCambiar.run();
+                        NotificacionUtil.exito(scene, FormatUtils.plural(sel.size(), "bien queda temporal", "bienes quedan temporales")
+                            + ": aparecen en Inicio › Por hacer hasta que se pasen a quien llegue");
+                    } else {
+                        alSalir.accept(sel);
+                        NotificacionUtil.exito(scene, FormatUtils.plural(sel.size(), "bien pasó", "bienes pasaron") + " al resguardo "
+                            + queda.getNumero() + " de " + queda.getResguardanteNombre() + " como encargado; " + r.getNumero()
+                            + " se queda con lo suyo. Reimprime los dos para firma");
+                    }
+                },
+                ex -> NotificacionUtil.error(scene, "No se pudo: " + com.sibim.util.MensajeError.de(ex)))),
+            ex -> NotificacionUtil.error(scene, "No se pudo: " + com.sibim.util.MensajeError.de(ex)));
+    }
+
+    private static java.util.Optional<String> pedirDeQuien(Resguardo r, List<ResguardoItem> sel, String propuesta, boolean todos) {
+        Dialog<ButtonType> d = new Dialog<>();
+        DialogUtil.applyOwner(d);
+        d.setTitle("Temporal");
+        d.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        d.getDialogPane().setPrefWidth(520);
+        DialogUtil.applyStylesheet(d.getDialogPane());
+        HBox header = DialogUtil.gradientHeader("mdi2c-clock-outline", "Temporal",
+            r.getResguardanteNombre() + " " + (sel.size() == 1 ? "lo tiene" : "los tiene") + " en lo que llega quien ocupe el puesto",
+            AppColors.PRIMARY, AppColors.PRIMARY_D);
+        Label cuales = new Label(sel.stream().map(it -> java.util.Objects.requireNonNullElse(it.getProductoCodigo(), "—"))
+            .collect(java.util.stream.Collectors.joining(", ")));
+        cuales.setWrapText(true);
+        cuales.getStyleClass().add("dlg-detail-value");
+        TextField deQuien = new TextField(propuesta);
+        deQuien.setId("deQuien");
+        deQuien.setPromptText("Nombre · cargo de quien los tenía");
+        deQuien.getStyleClass().add("form-input");
+        Label nota = new Label((propuesta.isBlank()
+            ? "Escribe de quién eran (su nombre y su cargo): es el puesto que esperan."
+            : "Así decía su resguardo anterior; corrígelo si hace falta.")
+            + (todos ? "" : "\n\nVan a un resguardo aparte de " + r.getResguardanteNombre() + " como ENCARGADO; lo suyo se queda en "
+                + r.getNumero() + ". Después reimprime los dos para firma."));
+        nota.getStyleClass().add("muted-sm");
+        nota.setWrapText(true);
+        VBox cuerpo = new VBox(8, cuales, DialogUtil.fieldLabel("Esperan a quien ocupe el puesto de *"), deQuien, nota);
+        cuerpo.setPadding(new Insets(4, 22, 14, 22));
+        d.getDialogPane().setContent(new VBox(10, header, cuerpo));
+        Button ok = (Button) d.getDialogPane().lookupButton(ButtonType.OK);
+        ok.setText(sel.size() == 1 ? "Marcar temporal" : "Marcar los " + sel.size());
+        ok.getStyleClass().add("dialog-ok-btn");
+        ok.disableProperty().bind(deQuien.textProperty().isEmpty());
+        Platform.runLater(deQuien::requestFocus);
+        return d.showAndWait().filter(b -> b == ButtonType.OK).map(b -> deQuien.getText().trim()).filter(t -> !t.isEmpty());
     }
 
     @FXML

@@ -193,7 +193,7 @@ public class CategoriasController {
 
     private void setupTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table, 7);
+        skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table);
         colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
         colNombre.setCellFactory(DialogUtil.highlightCellFactory(
             () -> searchField != null ? searchField.getText() : ""));

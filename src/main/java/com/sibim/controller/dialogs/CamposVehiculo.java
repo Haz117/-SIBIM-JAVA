@@ -87,10 +87,11 @@ final class CamposVehiculo {
     }
 
     /** Adds its rows to the form's «Vehículos», around the motor. @return the next row */
-    int agregar(GridPane g, int fila, TextField noMotor) {
+    int agregar(GridPane g, int fila, TextField noMotor, TextField cilindraje) {
         renglon(g, fila++, "Placas", fPlacas, true);
         renglon(g, fila++, "Estatus", fEstatus, true);
         renglon(g, fila++, "N° de Motor", noMotor, false);
+        renglon(g, fila++, "Cilindraje", cilindraje, true);
         renglon(g, fila++, "N° Tarjeta Circ.", con(noTarjeta, fTarjeta), false);
         renglon(g, fila++, "N° Póliza Seguro", con(noPoliza, fSeguro), false);
         Label verificacion = DialogUtil.fieldLabel("Verificación");

@@ -234,6 +234,66 @@ public class PrestamoRepository {
         }
     }
 
+    /** Ampliar plazo, Deshacer and quitar run only against the server: offline they say so. */
+    public static final String SIN_CONEXION = "Sin conexión: esto se puede hacer cuando vuelva la conexión.";
+
+    private static void exigirEnLinea() {
+        if (DatabaseConfig.isDemoMode()) throw new IllegalStateException("Préstamos no disponibles en modo demo");
+        if (OfflineDocs.activo()) throw new IllegalStateException(SIN_CONEXION);
+    }
+
+    /** Deshacer of a devolución: open again, VENCIDO when its date already went by. */
+    public void reabrir(String id) throws SQLException {
+        exigirEnLinea();
+        List<Object> scopeParams = new ArrayList<>();
+        String scope = scopeCondicion(scopeParams);
+        String sql = "UPDATE prestamos SET fecha_devolucion_real = NULL, estado = CASE WHEN "
+            + "fecha_devolucion_prevista < CURRENT_DATE THEN 'VENCIDO' ELSE 'ACTIVO' END "
+            + "WHERE id = ? AND estado = 'DEVUELTO'" + (scope != null ? " AND " + scope : "");
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            bindParams(ps, conn, scopeParams, 2);
+            if (ps.executeUpdate() == 0)
+                throw new SQLException("El préstamo ya no está devuelto, o no tienes acceso a su área (id=" + id + ")");
+        }
+    }
+
+    /** Ampliar plazo (or its Deshacer): the new date decides whether it is ACTIVO or VENCIDO. */
+    public void cambiarFechaPrevista(String id, LocalDate fecha) throws SQLException {
+        exigirEnLinea();
+        List<Object> scopeParams = new ArrayList<>();
+        String scope = scopeCondicion(scopeParams);
+        String sql = "UPDATE prestamos SET fecha_devolucion_prevista = ?, estado = CASE WHEN "
+            + "?::date < CURRENT_DATE THEN 'VENCIDO' ELSE 'ACTIVO' END "
+            + "WHERE id = ? AND estado IN ('ACTIVO','VENCIDO')" + (scope != null ? " AND " + scope : "");
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setDate(1, Date.valueOf(fecha));
+            ps.setDate(2, Date.valueOf(fecha));
+            ps.setString(3, id);
+            bindParams(ps, conn, scopeParams, 4);
+            if (ps.executeUpdate() == 0)
+                throw new SQLException("El préstamo ya fue devuelto, o no tienes acceso a su área (id=" + id + ")");
+        }
+    }
+
+    /** Deshacer right after registering: the préstamo goes away while it is still open. */
+    public void eliminar(String id) throws SQLException {
+        exigirEnLinea();
+        List<Object> scopeParams = new ArrayList<>();
+        String scope = scopeCondicion(scopeParams);
+        String sql = "DELETE FROM prestamos WHERE id = ? AND estado IN ('ACTIVO','VENCIDO')"
+            + (scope != null ? " AND " + scope : "");
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            bindParams(ps, conn, scopeParams, 2);
+            if (ps.executeUpdate() == 0)
+                throw new SQLException("El préstamo ya fue devuelto, o no tienes acceso a su área (id=" + id + ")");
+        }
+    }
+
     public int updateVencidos() throws SQLException {
         if (DatabaseConfig.getLocalDataStore() != null) return 0;   // offline: decided by date on read
         String sql = """

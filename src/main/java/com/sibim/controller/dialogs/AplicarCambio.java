@@ -70,10 +70,15 @@ final class AplicarCambio {
 
     /** @param alCambiar run when it was done, and again if it is undone */
     static void aplicar(Scene scene, List<Pedido> pedidos, String motivo, Imprimir que, Runnable alCambiar) {
+        aplicar(scene, pedidos, motivo, que, false, alCambiar);
+    }
+
+    /** @param temporal held only until whoever takes the post arrives: marked «Temporal» */
+    static void aplicar(Scene scene, List<Pedido> pedidos, String motivo, Imprimir que, boolean temporal, Runnable alCambiar) {
         PREFS.put("imprimir", que.name());
         CambioDePersona servicio = new CambioDePersona();
         DialogUtil.runAsyncWithProgress(scene, pedidos.size() == 1 ? "Cambiando de persona…" : "Cambiando de persona " + pedidos.size() + " bienes…",
-            () -> servicio.cambiar(pedidos, motivo),
+            () -> servicio.cambiar(pedidos, motivo, temporal),
             r -> {
                 if (alCambiar != null) alCambiar.run();
                 NotificacionUtil.exitoConAccion(scene, aviso(r), "Deshacer",

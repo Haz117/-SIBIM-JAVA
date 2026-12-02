@@ -197,6 +197,7 @@
 /* ─── FEATURE 3: Empty states ─── */
 /* .empty-state-icon is defined once, together with .empty-icon-lg, near the
    "Empty-state large icon" rule above. */
+.empty-state-icon-circle.empty-state-icon-chico { -fx-padding: 11; }
 .empty-state-icon-circle {
     -fx-background-color: sibim-indigo-50;
     -fx-background-radius: 99;
@@ -219,21 +220,6 @@
     -fx-alignment: center;
     -fx-wrap-text: true;
     -fx-padding: 0 40;
-}
-
-/* ─── FEATURE 4: Skeleton loading ─── */
-.skeleton-container { -fx-padding: 8 0; }
-.skeleton-row {
-    -fx-padding: 8 12;
-    -fx-alignment: center-left;
-    -fx-background-color: white;
-    -fx-border-color: transparent transparent sibim-slate-100 transparent;
-    -fx-border-width: 0 0 1 0;
-}
-.skeleton-block {
-    -fx-background-color: linear-gradient(to right, #F1F5F9 0%, #E2E8F0 50%, #F1F5F9 100%);
-    -fx-background-radius: 4;
-    -fx-min-height: 16;
 }
 
 /* ─── FEATURE 5: Lightbox ─── */

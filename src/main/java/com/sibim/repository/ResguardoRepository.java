@@ -246,6 +246,31 @@ public class ResguardoRepository {
         return nuevo;
     }
 
+    /** Marks (or, with {@code temporalDe} null, unmarks) bienes of a resguardo in force as held
+     *  only until whoever takes the post arrives. Online only.
+     *  @return how many renglones changed */
+    public int marcarTemporal(String resguardoId, java.util.Collection<String> productoIds, String temporalDe) throws SQLException {
+        if (!SessionManager.isAdmin())
+            throw new SecurityException("Solo el administrador marca bienes como temporales");
+        if (DatabaseConfig.isDemoMode())
+            throw new IllegalStateException("Resguardos no disponibles en modo demo");
+        if (OfflineDocs.activo())
+            throw new IllegalStateException("Marcar como temporal requiere conexión con el servidor");
+        String sql = """
+            UPDATE resguardo_items i SET temporal_de = ?, temporal_desde = CASE WHEN CAST(? AS TEXT) IS NULL THEN NULL ELSE CURRENT_DATE END
+            FROM resguardos r
+            WHERE r.id = i.resguardo_id AND r.estado = 'ACTIVO' AND i.resguardo_id = ? AND i.producto_id = ANY(?)
+            """;
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, temporalDe);
+            ps.setString(2, temporalDe);
+            ps.setString(3, resguardoId);
+            ps.setArray(4, conn.createArrayOf("text", productoIds.toArray(new String[0])));
+            return ps.executeUpdate();
+        }
+    }
+
     /** The signed resguardo is the source of truth for who holds each bien:
      *  products.resguardante follows it instead of being typed separately,
      *  so the column in Bienes and the documents can't disagree. */
@@ -669,8 +694,8 @@ public class ResguardoRepository {
         String sql = """
             INSERT INTO resguardo_items
               (id, resguardo_id, producto_id, producto_nombre, producto_codigo,
-               area, cantidad, descripcion, numero_serie, valor_unitario)
-            VALUES (?,?,?,?,?,?,?,?,?,?)
+               area, cantidad, descripcion, numero_serie, valor_unitario, temporal_de, temporal_desde)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
             """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             for (ResguardoItem item : items) {
@@ -689,6 +714,9 @@ public class ResguardoRepository {
                     ps.setBigDecimal(10, item.getValorUnitario());
                 else
                     ps.setNull(10, Types.NUMERIC);
+                ps.setString(11, item.isTemporal() ? item.getTemporalDe() : null);
+                if (item.isTemporal() && item.getTemporalDesde() != null) ps.setDate(12, Date.valueOf(item.getTemporalDesde()));
+                else ps.setNull(12, Types.DATE);
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -742,6 +770,9 @@ public class ResguardoRepository {
         i.setNumeroSerie(rs.getString("numero_serie"));
         BigDecimal val = rs.getBigDecimal("valor_unitario");
         if (val != null) i.setValorUnitario(val);
+        i.setTemporalDe(rs.getString("temporal_de"));
+        Date desde = rs.getDate("temporal_desde");
+        if (desde != null) i.setTemporalDesde(desde.toLocalDate());
         return i;
     }
 }

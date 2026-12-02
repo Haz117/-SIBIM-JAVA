@@ -44,6 +44,7 @@ final class ProductoExtras {
         new Campo("clave_armonizada", Producto::getClaveArmonizada, Producto::setClaveArmonizada),
         new Campo("color", Producto::getColor, Producto::setColor),
         new Campo("no_motor", Producto::getNoMotor, Producto::setNoMotor),
+        new Campo("cilindraje", Producto::getCilindraje, Producto::setCilindraje),
         new Campo("tipo_bien", Producto::getTipoBien, Producto::setTipoBien),
         new Campo("no_tarjeta_circulacion", Producto::getNoTarjetaCirculacion, Producto::setNoTarjetaCirculacion),
         new Campo("no_poliza_seguro", Producto::getNoPolizaSeguro, Producto::setNoPolizaSeguro),
