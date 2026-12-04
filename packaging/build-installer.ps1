@@ -210,14 +210,14 @@ if ($Type -ne "app-image") {
     Copy-Item "$PSScriptRoot\instalador\*" $Recursos
     $JdkHome = Split-Path (Split-Path $JpackagePath)
     $Jmod    = "$JdkHome\jmods\jdk.jpackage.jmod"
-    if (-not (Test-Path $Jmod)) { throw "No está $Jmod: hace falta para el main.wxs del instalador." }
+    if (-not (Test-Path $Jmod)) { throw "No se encuentra ${Jmod}; hace falta para el main.wxs del instalador." }
     $Extraido = "$Target\jpackage-jmod"
     if (Test-Path $Extraido) { Remove-Item -Recurse -Force $Extraido }
     & "$JdkHome\bin\jmod.exe" extract --dir $Extraido $Jmod
     if ($LASTEXITCODE -ne 0) { throw "jmod extract failed (exit $LASTEXITCODE)" }
     $MainWxs = Get-Content "$Extraido\classes\jdk\jpackage\internal\resources\main.wxs" -Raw -Encoding UTF8
     $Ancla   = '<UIRef Id="JpUI"/>'
-    if (-not $MainWxs.Contains($Ancla)) { throw "El main.wxs de este JDK ya no trae $Ancla: revisar packaging\instalador." }
+    if (-not $MainWxs.Contains($Ancla)) { throw "El main.wxs de este JDK ya no trae ${Ancla}; revisar packaging\instalador." }
     $Dibujos = "<WixVariable Id=`"WixUIBannerBmp`" Value=`"$Recursos\banner.bmp`"/>`r`n    " +
                "<WixVariable Id=`"WixUIDialogBmp`" Value=`"$Recursos\bienvenida.bmp`"/>`r`n    " +
                "<UIRef Id=`"WixUI_ErrorProgressText`"/>`r`n    "
