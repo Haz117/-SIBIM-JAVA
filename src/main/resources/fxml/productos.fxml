@@ -155,7 +155,6 @@
     <VBox fx:id="resumenBox" spacing="9">
     <!-- ══ SECCIÓN RESUMEN ══════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="RESUMEN DEL INVENTARIO" styleClass="dash-section-label"/>
     </HBox>
 
@@ -325,7 +324,6 @@
     <!-- ══ PRESET BAR ══════════════════════════════════════════════ -->
     <HBox fx:id="presetsHeader" alignment="CENTER_LEFT" spacing="8"
           visible="false" managed="false">
-        <Region styleClass="dash-section-bar"/>
         <Label text="ACCESOS RÁPIDOS" styleClass="dash-section-label"/>
         <Label fx:id="helpPresets" text="?" styleClass="help-badge">
             <tooltip><Tooltip text="Guarda la combinación actual de filtros (búsqueda, categoría, área, estado...) con un nombre para abrirla con un clic. Ideal para búsquedas frecuentes como 'Vehículos sin etiquetar' o 'Área Obras'. El botón 'Guardar filtro' aparece cuando hay filtros activos." wrapText="true" maxWidth="290"/></tooltip>

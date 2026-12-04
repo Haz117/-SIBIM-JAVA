@@ -279,7 +279,11 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
                 // icon and the text so "how do I get back to the table" has
                 // an obvious answer.
                 btnKanban.setText(nv ? "Ver como tabla" : "Vista Kanban");
-                btnKanban.setGraphic(new FontIcon(nv ? "mdi2t-table" : "mdi2v-view-column-outline"));
+                // With its class, like the FXML one: the bare icon came out without size, and
+                // white on the pressed button (19-kanban.css), so «Ver como tabla» had none.
+                FontIcon icono = new FontIcon(nv ? "mdi2t-table" : "mdi2v-view-column-outline");
+                icono.getStyleClass().add("btn-icon");
+                btnKanban.setGraphic(icono);
                 btnKanban.setTooltip(new Tooltip(nv
                     ? "Volver a la vista de tabla"
                     : "Ver préstamos por columnas de estado (Prestados / Vencidos / Devueltos)"));
@@ -543,7 +547,11 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
             Region sp = new Region(); HBox.setHgrow(sp, Priority.ALWAYS);
             Label colCount = new Label(String.valueOf(colItems.size()));
             colCount.getStyleClass().add("kanban-col-count");
-            colHeader.getChildren().addAll(colIcon, colLabel, sp, colCount);
+            // Sample B (4-dic-2026): without the stripe, the column's color goes in a small circle
+            // behind its icon and in the pill of its count (19-kanban.css).
+            StackPane chip = new StackPane(colIcon);
+            chip.getStyleClass().add("kanban-col-chip");
+            colHeader.getChildren().addAll(chip, colLabel, sp, colCount);
             column.getChildren().add(colHeader);
 
             ScrollPane colScroll = new ScrollPane();

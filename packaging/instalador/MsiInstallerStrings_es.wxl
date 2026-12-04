@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The installer of SIBIM in Spanish and with its look (4-dic-2026; it came in English, «Installing
+  SIBIM Desktop», with WiX's red CD). jpackage gives WiX the culture of this file first
+  (-cultures:es-es;en-us): what is not here comes from WiX's own Spanish (WixUIExtension, es-es).
+  Said in tú like the app. jpackage's own strings can't be here (light: «duplicated»): they are in
+  MsiInstallerStrings_en.wxl, which WiX takes as the fallback.
+
+  {\SibimBannerTitulo} and {\SibimBannerTexto}: white letters for the guinda banner (banner.bmp);
+  EVERY title and description drawn over it has to start with one of them, or it reads black on
+  guinda. {\SibimGrande} and {\SibimTexto}: the first and last windows (bienvenida.bmp). The four
+  styles and the [SIBIM_T_...] texts that change with the case are in InstallDirNotEmptyDlg.wxs.
+  [ProductName] is «SIBIM Desktop» (the folder and the shortcuts: not changed, updates look for it).
+-->
+<WixLocalization Culture="es-es" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
+
+  <!-- The title bar of each window -->
+  <String Id="WelcomeDlg_Title">Instalación de SIBIM</String>
+  <String Id="InstallDirDlg_Title">Instalación de SIBIM</String>
+  <String Id="VerifyReadyDlg_Title">Instalación de SIBIM</String>
+  <String Id="ProgressDlg_Title">Instalación de SIBIM</String>
+  <String Id="ExitDialog_Title">Instalación de SIBIM</String>
+  <String Id="CancelDlg_Title">Instalación de SIBIM</String>
+  <String Id="UserExit_Title">Instalación de SIBIM</String>
+  <String Id="FatalError_Title">Instalación de SIBIM</String>
+  <String Id="BrowseDlg_Title">Instalación de SIBIM</String>
+  <String Id="PrepareDlg_Title">Instalación de SIBIM</String>
+  <String Id="ResumeDlg_Title">Instalación de SIBIM</String>
+  <String Id="MaintenanceWelcomeDlg_Title">Instalación de SIBIM</String>
+  <String Id="MaintenanceTypeDlg_Title">Instalación de SIBIM</String>
+  <String Id="FilesInUse_Title">Instalación de SIBIM</String>
+  <String Id="MsiRMFilesInUse_Title">Instalación de SIBIM</String>
+  <String Id="DiskCostDlg_Title">Instalación de SIBIM</String>
+  <String Id="OutOfDiskDlg_Title">Instalación de SIBIM</String>
+  <String Id="OutOfRbDiskDlg_Title">Instalación de SIBIM</String>
+  <String Id="InvalidDirDlg_Title">Instalación de SIBIM</String>
+  <String Id="WaitForCostingDlg_Title">Instalación de SIBIM</String>
+  <String Id="ErrorDlg_Title">Instalación de SIBIM</String>
+  <String Id="LicenseAgreementDlg_Title">Instalación de SIBIM</String>
+
+  <!-- 1. Bienvenida (install or update: [SIBIM_T_...]) -->
+  <String Id="WelcomeDlgTitle">{\SibimGrande}[SIBIM_T_BIENVENIDA]</String>
+  <String Id="WelcomeDlgDescription">{\SibimTexto}Versión [ProductVersion]&#13;&#10;&#13;&#10;[SIBIM_T_BIENVENIDA_TEXTO]</String>
+
+  <!-- 2. Carpeta -->
+  <String Id="InstallDirDlgTitle">{\SibimBannerTitulo}Dónde se instala</String>
+  <String Id="InstallDirDlgDescription">{\SibimBannerTexto}Deja la carpeta propuesta y haz clic en Siguiente.</String>
+  <String Id="InstallDirDlgFolderLabel">Instalar SIBIM en:</String>
+  <String Id="BrowseDlgTitle">{\SibimBannerTitulo}Elegir otra carpeta</String>
+  <String Id="BrowseDlgDescription">{\SibimBannerTexto}Busca la carpeta donde quieres instalar SIBIM.</String>
+  <String Id="InvalidDirDlgText">La carpeta tiene que estar en un disco de esta computadora.</String>
+
+  <!-- 2b. La carpeta ya tiene archivos (InstallDirNotEmptyDlg.wxs): casi siempre, al actualizar -->
+  <String Id="SibimYaExisteTitulo">{\SibimBannerTitulo}SIBIM ya está en esta carpeta</String>
+  <String Id="SibimYaExisteDescripcion">{\SibimBannerTexto}Es lo normal al actualizar: se instala encima.</String>
+  <String Id="SibimYaExisteTexto">En [INSTALLDIR] ya hay archivos; casi siempre son los de la versión anterior de SIBIM.&#13;&#10;&#13;&#10;Haz clic en Siguiente para instalar ahí: la versión anterior se reemplaza y lo que ya capturaste no se pierde.&#13;&#10;&#13;&#10;Si no quieres usar esa carpeta, haz clic en Atrás y elige otra.</String>
+
+  <!-- 3. Listo -->
+  <String Id="VerifyReadyDlgInstallTitle">{\SibimBannerTitulo}[SIBIM_T_LISTO]</String>
+  <String Id="VerifyReadyDlgInstallText">[SIBIM_T_LISTO_TEXTO]</String>
+  <String Id="VerifyReadyDlgInstall">[SIBIM_T_BOTON]</String>
+  <String Id="VerifyReadyDlgRepairTitle">{\SibimBannerTitulo}Todo listo para reparar</String>
+  <String Id="VerifyReadyDlgRepairText">Haz clic en Reparar para empezar.</String>
+  <String Id="VerifyReadyDlgRemoveTitle">{\SibimBannerTitulo}¿Quitar SIBIM de esta computadora?</String>
+  <String Id="VerifyReadyDlgRemoveText">Haz clic en Quitar para quitarlo. Lo capturado no se borra: está en la base de datos.</String>
+  <String Id="VerifyReadyDlgChangeTitle">{\SibimBannerTitulo}Todo listo para cambiar</String>
+  <String Id="VerifyReadyDlgChangeText">Haz clic en Cambiar para empezar.</String>
+  <String Id="VerifyReadyDlgUpdateTitle">{\SibimBannerTitulo}Todo listo para actualizar</String>
+  <String Id="VerifyReadyDlgUpdateText">Haz clic en Actualizar para empezar.</String>
+
+  <!-- 4. Instalando / actualizando / quitando -->
+  <String Id="ProgressDlgTitleInstalling">{\SibimBannerTitulo}[SIBIM_T_INSTALANDO]</String>
+  <String Id="ProgressDlgTextInstalling">[SIBIM_T_INSTALANDO_TEXTO]</String>
+  <String Id="ProgressDlgTitleUpdating">{\SibimBannerTitulo}Actualizando SIBIM</String>
+  <String Id="ProgressDlgTextUpdating">Espera un momento mientras SIBIM se actualiza.</String>
+  <String Id="ProgressDlgTitleRemoving">{\SibimBannerTitulo}Quitando SIBIM</String>
+  <String Id="ProgressDlgTextRemoving">Espera un momento mientras SIBIM se quita de esta computadora.</String>
+  <String Id="ProgressDlgTitleRepairing">{\SibimBannerTitulo}Reparando SIBIM</String>
+  <String Id="ProgressDlgTextRepairing">Espera un momento mientras se reparan los archivos de SIBIM.</String>
+  <String Id="ProgressDlgTitleChanging">{\SibimBannerTitulo}Cambiando SIBIM</String>
+  <String Id="ProgressDlgTextChanging">Espera un momento mientras SIBIM se cambia.</String>
+
+  <!-- «Estado:» under the bar: the ones SIBIM's installer goes through (installing, updating,
+       removing), in plain words; WiX's said «Publicando información del producto» and
+       «Quitando copias de seguridad», which sounds like SIBIM's backups (it is the installer's own). -->
+  <String Id="ProgressTextFindRelatedProducts">Buscando versiones anteriores de SIBIM</String>
+  <String Id="ProgressTextCostInitialize">Calculando el espacio necesario</String>
+  <String Id="ProgressTextInstallValidate">Revisando la computadora</String>
+  <String Id="ProgressTextRemoveExistingProducts">Quitando la versión anterior de SIBIM</String>
+  <String Id="ProgressTextInstallFiles">Copiando los archivos de SIBIM</String>
+  <String Id="ProgressTextCreateFolders">Creando las carpetas de SIBIM</String>
+  <String Id="ProgressTextCreateShortcuts">Poniendo el ícono en el escritorio y en el menú Inicio</String>
+  <String Id="ProgressTextWriteRegistryValues">Guardando la configuración</String>
+  <String Id="ProgressTextProcessComponents">Registrando SIBIM en Windows</String>
+  <String Id="ProgressTextRegisterUser">Registrando SIBIM en Windows</String>
+  <String Id="ProgressTextRegisterProduct">Registrando SIBIM en Windows</String>
+  <String Id="ProgressTextPublishFeatures">Registrando SIBIM en Windows</String>
+  <String Id="ProgressTextPublishProduct">Registrando SIBIM en Windows</String>
+  <String Id="ProgressTextUnpublishFeatures">Quitando SIBIM del registro de Windows</String>
+  <String Id="ProgressTextUnpublishProduct">Quitando SIBIM del registro de Windows</String>
+  <String Id="ProgressTextRemoveFiles">Quitando los archivos del programa</String>
+  <String Id="ProgressTextRemoveFolders">Quitando las carpetas del programa</String>
+  <String Id="ProgressTextRemoveShortcuts">Quitando los íconos de SIBIM</String>
+  <String Id="ProgressTextRemoveRegistryValues">Quitando la configuración del programa</String>
+  <String Id="ProgressTextRollbackCleanup">Terminando</String>
+
+  <!-- 5. Terminado (install, update, repair or remove: [SIBIM_T_FIN...]); «Abrir SIBIM ahora» -->
+  <String Id="ExitDialogTitle">{\SibimGrande}[SIBIM_T_FIN]</String>
+  <String Id="ExitDialogDescription">{\SibimTexto}[SIBIM_T_FIN_TEXTO]</String>
+
+  <!-- Reparar o quitar (opening the installer of the version that is already there) -->
+  <String Id="MaintenanceWelcomeDlgTitle">{\SibimGrande}SIBIM ya está instalado</String>
+  <String Id="MaintenanceWelcomeDlgDescription">{\SibimTexto}Versión [ProductVersion]&#13;&#10;&#13;&#10;Puedes repararlo, si dejó de abrir, o quitarlo de esta computadora. Haz clic en Siguiente para elegir.</String>
+  <String Id="MaintenanceTypeDlgTitle">{\SibimBannerTitulo}Reparar o quitar SIBIM</String>
+  <String Id="MaintenanceTypeDlgDescription">{\SibimBannerTexto}Elige qué quieres hacer.</String>
+  <String Id="MaintenanceTypeDlgChangeText">Cambia las partes que se instalan.</String>
+  <String Id="MaintenanceTypeDlgChangeDisabledText">SIBIM se instala completo: no tiene partes que elegir.</String>
+  <String Id="MaintenanceTypeDlgRepairText">Vuelve a poner los archivos del programa, por si SIBIM dejó de abrir. Lo capturado no se toca.</String>
+  <String Id="MaintenanceTypeDlgRepairDisabledText">SIBIM no se puede reparar.</String>
+  <String Id="MaintenanceTypeDlgRemoveText">Quita SIBIM de esta computadora. Lo capturado no se borra: está en la base de datos.</String>
+  <String Id="MaintenanceTypeDlgRemoveDisabledText">SIBIM no se puede quitar.</String>
+  <String Id="ResumeDlgTitle">{\SibimGrande}Terminar de instalar SIBIM</String>
+  <String Id="ResumeDlgDescription">{\SibimTexto}Una instalación anterior quedó a medias. Haz clic en Instalar para terminarla.</String>
+  <String Id="PrepareDlgTitle">{\SibimGrande}Instalación de SIBIM</String>
+  <String Id="PrepareDlgDescription">{\SibimTexto}Preparando la instalación…</String>
+  <String Id="WaitForCostingDlgText">Espera un momento: el instalador está calculando el espacio que necesita.</String>
+
+  <!-- Si se cancela o algo falla (también al quitar o reparar: por eso no dice «instalación») -->
+  <String Id="CancelDlgText">¿Cancelar? SIBIM se queda como estaba.</String>
+  <String Id="UserExitTitle">{\SibimGrande}Se canceló</String>
+  <String Id="UserExitDescription1">{\SibimTexto}SIBIM quedó como estaba. Puedes volver a abrir el instalador cuando quieras.</String>
+  <String Id="UserExitDescription2">Haz clic en Finalizar para cerrar esta ventana.</String>
+  <String Id="FatalErrorTitle">{\SibimGrande}Algo falló</String>
+  <String Id="FatalErrorDescription1">{\SibimTexto}El instalador no pudo terminar y SIBIM quedó como estaba. Vuelve a abrirlo y, si se repite, avisa a Patrimonio.</String>
+  <String Id="FatalErrorDescription2">Haz clic en Finalizar para cerrar esta ventana.</String>
+
+  <!-- Poco frecuentes: sin espacio, programas abiertos, licencia (jpackage la salta) -->
+  <String Id="DiskCostDlgTitle">{\SibimBannerTitulo}Espacio en disco</String>
+  <String Id="DiskCostDlgDescription">{\SibimBannerTexto}Lo que necesita SIBIM en cada disco.</String>
+  <String Id="DiskCostDlgText">Los discos marcados no tienen espacio suficiente. Libera espacio en ellos o elige otra carpeta.</String>
+  <String Id="OutOfDiskDlgTitle">{\SibimBannerTitulo}No hay espacio suficiente</String>
+  <String Id="OutOfDiskDlgDescription">{\SibimBannerTexto}SIBIM necesita más espacio del que queda en el disco.</String>
+  <String Id="OutOfDiskDlgText">Libera espacio en el disco marcado o elige otra carpeta, y vuelve a intentarlo.</String>
+  <String Id="OutOfRbDiskDlgTitle">{\SibimBannerTitulo}No hay espacio suficiente</String>
+  <String Id="OutOfRbDiskDlgDescription">{\SibimBannerTexto}SIBIM necesita más espacio del que queda en el disco.</String>
+  <String Id="OutOfRbDiskDlgText">Libera espacio en el disco marcado o elige otra carpeta, y vuelve a intentarlo.</String>
+  <String Id="OutOfRbDiskDlgText2">También puedes instalar sin la copia que deja todo como estaba si la instalación falla. Haz clic en Sí solo si aceptas ese riesgo.</String>
+  <String Id="FilesInUseTitle">{\SibimBannerTitulo}Hay programas abiertos</String>
+  <String Id="FilesInUseDescription">{\SibimBannerTexto}Usan archivos que el instalador necesita cambiar.</String>
+  <String Id="FilesInUseText">Cierra estos programas (puede ser SIBIM mismo) y haz clic en Reintentar, o haz clic en Salir para dejarlo para después.</String>
+  <String Id="MsiRMFilesInUseTitle">{\SibimBannerTitulo}Hay programas abiertos</String>
+  <String Id="MsiRMFilesInUseDescription">{\SibimBannerTexto}Usan archivos que el instalador necesita cambiar.</String>
+  <String Id="MsiRMFilesInUseText">Estos programas usan archivos que el instalador necesita cambiar (puede ser SIBIM mismo). Lo más fácil es que el instalador los cierre y los vuelva a abrir al terminar.</String>
+  <String Id="MsiRMFilesInUseUseRM">&amp;Cerrarlos y volver a abrirlos al terminar</String>
+  <String Id="MsiRMFilesInUseDontUseRM">&amp;No cerrarlos (habrá que reiniciar la computadora)</String>
+  <String Id="LicenseAgreementDlgTitle">{\SibimBannerTitulo}Contrato de licencia</String>
+  <String Id="LicenseAgreementDlgDescription">{\SibimBannerTexto}Léelo con atención.</String>
+</WixLocalization>

@@ -78,7 +78,6 @@
     <VBox fx:id="resumenBox" spacing="12">
     <!-- ══ SECCIÓN RESUMEN ══════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar-purple"/>
         <Label text="RESUMEN DE MOVIMIENTOS" styleClass="dash-section-label"/>
     </HBox>
 

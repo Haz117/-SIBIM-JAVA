@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+/*
+ * Copyright (c) 2021, Oracle and/or its affiliates. All rights reserved.
+ * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation.  Oracle designates this
+ * particular file as subject to the "Classpath" exception as provided
+ * by Oracle in the LICENSE file that accompanied this code.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ *
+ * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
+ * or visit www.oracle.com if you need additional information or have any
+ * questions.
+ */
+-->
+
+<!--
+  SIBIM's copy of jpackage's InstallDirNotEmptyDlg.wxs (JDK 21), changed on 4-dic-2026:
+  1. The «la carpeta ya existe» box is now a step of the wizard, with the banner: it is the step
+     every update with screens goes through (SIBIM is already in that folder).
+  2. jpackage links this whole fragment (ui.wxf refers to the dialog), so the rest of SIBIM's
+     look is here too: the text styles with color, the texts that change between installing,
+     updating, repairing and removing, and «Abrir SIBIM ahora» at the end.
+  The texts are in MsiInstallerStrings_es.wxl. Its candle only gets -dJpAfterInstallDirDlg.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+
+  <Fragment>
+
+    <CustomAction Id="JpCheckInstallDir" BinaryKey="JpCaDll" DllEntry="CheckInstallDir" />
+
+    <!-- Texts that depend on the case. The defaults are a new install; the custom actions below
+         change them when there is an older SIBIM (update), or after repairing or removing. -->
+    <Property Id="SIBIM_T_BIENVENIDA" Value="Instalar SIBIM" />
+    <Property Id="SIBIM_T_BIENVENIDA_TEXTO" Value="Haz clic en Siguiente para instalarlo en esta computadora." />
+    <Property Id="SIBIM_T_LISTO" Value="Todo listo para instalar" />
+    <Property Id="SIBIM_T_LISTO_TEXTO" Value="Haz clic en Instalar para empezar." />
+    <Property Id="SIBIM_T_BOTON" Value="&amp;Instalar" />
+    <Property Id="SIBIM_T_INSTALANDO" Value="Instalando SIBIM" />
+    <Property Id="SIBIM_T_INSTALANDO_TEXTO" Value="Espera un momento mientras SIBIM se instala en esta computadora." />
+    <Property Id="SIBIM_T_FIN" Value="SIBIM quedó instalado" />
+    <Property Id="SIBIM_T_FIN_TEXTO" Value="Lo encuentras en el escritorio y en el menú Inicio, con el ícono «SIBIM Desktop»." />
+
+    <CustomAction Id="SibimActualizar1" Property="SIBIM_T_BIENVENIDA" Value="Actualizar SIBIM" />
+    <CustomAction Id="SibimActualizar2" Property="SIBIM_T_BIENVENIDA_TEXTO" Value="Esta computadora ya tiene SIBIM: esta versión reemplaza a la anterior y lo que ya capturaste no se pierde." />
+    <CustomAction Id="SibimActualizar3" Property="SIBIM_T_LISTO" Value="Todo listo para actualizar" />
+    <CustomAction Id="SibimActualizar4" Property="SIBIM_T_LISTO_TEXTO" Value="Haz clic en Actualizar para empezar." />
+    <CustomAction Id="SibimActualizar5" Property="SIBIM_T_BOTON" Value="&amp;Actualizar" />
+    <CustomAction Id="SibimActualizar6" Property="SIBIM_T_INSTALANDO" Value="Actualizando SIBIM" />
+    <CustomAction Id="SibimActualizar7" Property="SIBIM_T_INSTALANDO_TEXTO" Value="Espera un momento mientras SIBIM se actualiza a la versión [ProductVersion]." />
+    <CustomAction Id="SibimActualizar8" Property="SIBIM_T_FIN" Value="SIBIM quedó actualizado" />
+    <CustomAction Id="SibimActualizar9" Property="SIBIM_T_FIN_TEXTO" Value="Ya tienes la versión [ProductVersion]. Ábrelo como siempre, con el ícono «SIBIM Desktop»." />
+    <CustomAction Id="SibimQuitado1" Property="SIBIM_T_FIN" Value="SIBIM se quitó" />
+    <CustomAction Id="SibimQuitado2" Property="SIBIM_T_FIN_TEXTO" Value="Lo capturado sigue en la base de datos. Para volver a tenerlo, abre otra vez su instalador." />
+    <CustomAction Id="SibimReparado1" Property="SIBIM_T_FIN" Value="SIBIM quedó reparado" />
+    <CustomAction Id="SibimReparado2" Property="SIBIM_T_FIN_TEXTO" Value="Ya puedes abrirlo con el ícono «SIBIM Desktop»." />
+
+    <!-- The plain letter of every window, buttons included: WixUI_Font_Normal is Tahoma 8 and WiX
+         lets nobody define it again, so DefaultUIFont (the property that names it) is changed before
+         the first window. -->
+    <CustomAction Id="SibimLetra" Property="DefaultUIFont" Value="SibimNormal" />
+
+    <InstallUISequence>
+      <Custom Action="SibimLetra" After="FindRelatedProducts" />
+      <!-- JP_UPGRADABLE_FOUND: an older SIBIM with the same upgrade code (main.wxs, Upgrade). -->
+      <Custom Action="SibimActualizar1" After="JpFindRelatedProducts">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar2" After="SibimActualizar1">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar3" After="SibimActualizar2">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar4" After="SibimActualizar3">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar5" After="SibimActualizar4">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar6" After="SibimActualizar5">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar7" After="SibimActualizar6">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar8" After="SibimActualizar7">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <Custom Action="SibimActualizar9" After="SibimActualizar8">JP_UPGRADABLE_FOUND AND NOT Installed</Custom>
+      <!-- WixUI_InstallMode is set by the buttons of «Reparar o quitar»; these run after the work,
+           before the last window. -->
+      <Custom Action="SibimQuitado1" After="ExecuteAction">WixUI_InstallMode = "Remove"</Custom>
+      <Custom Action="SibimQuitado2" After="SibimQuitado1">WixUI_InstallMode = "Remove"</Custom>
+      <Custom Action="SibimReparado1" After="SibimQuitado2">WixUI_InstallMode = "Repair"</Custom>
+      <Custom Action="SibimReparado2" After="SibimReparado1">WixUI_InstallMode = "Repair"</Custom>
+    </InstallUISequence>
+
+    <!-- «Abrir SIBIM ahora», checked, at the end of installing or updating (WiX hides it when
+         repairing or removing: NOT Installed). The app closes itself to update, so this opens it
+         again. «SIBIM Desktop» is the name build-installer.ps1 gives jpackage. -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir SIBIM ahora" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="SibimRutaApp" Property="WixShellExecTarget" Value="[INSTALLDIR]SIBIM Desktop.exe" />
+    <CustomAction Id="SibimAbrir" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
+
+    <UI>
+      <!-- SIBIM's letters and colors (WiX's were Tahoma 8 and black). Guinda = 105,28,50 as in the app.
+           Windows Installer draws some light tones in black, without a word: 240,240,240 and
+           250,232,238 did; white and 255,225,235 don't. If a color changes, look at the windows again. -->
+      <TextStyle Id="SibimNormal" FaceName="Segoe UI" Size="8" />
+      <TextStyle Id="SibimBannerTitulo" FaceName="Segoe UI Semibold" Size="11" Red="255" Green="255" Blue="255" />
+      <TextStyle Id="SibimBannerTexto" FaceName="Segoe UI Semilight" Size="9" Red="255" Green="225" Blue="235" />
+      <TextStyle Id="SibimGrande" FaceName="Segoe UI Semibold" Size="16" Red="105" Green="28" Blue="50" />
+      <TextStyle Id="SibimTexto" FaceName="Segoe UI" Size="9" Red="51" Green="65" Blue="85" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="SibimRutaApp" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="SibimAbrir" Order="2">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed</Publish>
+
+      <!-- The folder already has files: almost always the older SIBIM, when updating. -->
+      <Dialog Id="InstallDirNotEmptyDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="Yes" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="$(var.JpAfterInstallDirDlg)">1</Publish>
+        </Control>
+        <Control Id="No" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.SibimYaExisteTitulo)" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.SibimYaExisteDescripcion)" />
+        <Control Id="Text" Type="Text" X="20" Y="60" Width="330" Height="120" NoPrefix="yes" TabSkip="no">
+          <Text>!(loc.SibimYaExisteTexto)</Text>
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="JpCheckInstallDir" Order="3">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="InstallDirNotEmptyDlg" Order="5">INSTALLDIR_VALID="0"</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="$(var.JpAfterInstallDirDlg)" Order="5">INSTALLDIR_VALID="1"</Publish>
+
+    </UI>
+  </Fragment>
+</Wix>

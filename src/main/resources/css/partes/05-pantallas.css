@@ -2,12 +2,12 @@
    DASHBOARD — ALERT BANNER
    ═══════════════════════════════════════════════════════════════════ */
 /* Informative, not alarming: counts that need a look, in the app's own color. */
-.alert-banner {
+.alert-banner {   /* sin franja (4-dic-2026): borde fino del mismo guinda claro */
     -fx-background-color: sibim-indigo-50;
-    -fx-border-color: sibim-indigo-dark;
-    -fx-border-width: 0 0 0 4;
-    -fx-background-radius: 0 10 10 0;
-    -fx-border-radius: 0 10 10 0;
+    -fx-border-color: sibim-indigo-200;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
     -fx-cursor: hand;
 }
 .alert-banner .label { -fx-text-fill: sibim-slate-900; -fx-font-weight: bold; }
@@ -148,15 +148,15 @@
 .titled-pane > .title {
     -fx-background-color: white;
     -fx-background-radius: 10;
-    -fx-border-color: sibim-indigo sibim-slate-200 sibim-slate-200 sibim-indigo;
+    -fx-border-color: sibim-borde-fino;      /* sin franja (muestra A, 4-dic-2026) */
     -fx-border-radius: 10;
-    -fx-border-width: 0 1 1 3;
-    -fx-padding: 12 16;
-    -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.10), 6, 0, 0, 1);
+    -fx-border-width: 1;
+    -fx-padding: 11 16 12 18;
+    -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.05), 6, 0, 0, 1);
 }
 .titled-pane > .title:hover {
     -fx-background-color: #FDF4F5;
-    -fx-border-color: #D0606A sibim-indigo-300 sibim-indigo-300 #D0606A;
+    -fx-border-color: sibim-indigo-200;
 }
 .titled-pane > .title .text { -fx-font-weight: bold; -fx-text-fill: sibim-slate-950; -fx-font-size: 14px; }
 .titled-pane > .content {

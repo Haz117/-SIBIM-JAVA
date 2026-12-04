@@ -63,10 +63,8 @@
     -fx-background-color: transparent;
     -fx-border-width: 0;
 }
-.data-table .table-row-cell:selected {
+.data-table .table-row-cell:selected {   /* sin franja a la izquierda (4-dic-2026): el fondo basta */
     -fx-background-color: #F6DADD;
-    -fx-border-color: sibim-indigo transparent transparent transparent;
-    -fx-border-width: 0 0 0 3;
 }
 .data-table .table-row-cell:selected .text { -fx-fill: sibim-indigo-900; }
 .data-table .table-cell {

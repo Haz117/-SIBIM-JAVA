@@ -169,7 +169,6 @@
 
     <!-- ══ SECCIÓN TABLA ════════════════════════════════════════════ -->
     <HBox fx:id="seccionTabla" alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="DETALLE POR BIEN" styleClass="dash-section-label"/>
     </HBox>
 

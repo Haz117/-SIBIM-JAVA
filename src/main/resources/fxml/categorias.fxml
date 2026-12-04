@@ -41,7 +41,6 @@
     <VBox fx:id="resumenBox" spacing="12">
     <!-- ══ SECCIÓN RESUMEN ══════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar-teal"/>
         <Label text="RESUMEN DE CATEGORÍAS" styleClass="dash-section-label"/>
     </HBox>
 

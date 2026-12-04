@@ -158,11 +158,11 @@
 .org-child-card {
     -fx-background-color: #FAFAFB;
     -fx-background-radius: 8;
-    -fx-border-color: sibim-slate-200 sibim-slate-200 sibim-slate-200 sibim-indigo-300;
-    -fx-border-width: 0 1 1 3;
+    -fx-border-color: sibim-borde-fino;      /* sin franja (4-dic-2026) */
+    -fx-border-width: 1;
     -fx-border-radius: 8;
 }
-.org-child-card-myarea { -fx-border-color: #F0BCCB #F0BCCB #F0BCCB sibim-indigo; }
+.org-child-card-myarea { -fx-border-color: #F0BCCB; }
 
 /* Child count badge "my area" override */
 .org-area-count-myarea { -fx-background-color: #F9DEE0; -fx-text-fill: #691C32; }

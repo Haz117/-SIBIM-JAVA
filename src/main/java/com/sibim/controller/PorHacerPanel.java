@@ -96,8 +96,6 @@ final class PorHacerPanel {
         seccion.setManaged(hay);
         if (!hay) return;
 
-        Region barra = new Region();
-        barra.getStyleClass().add("dash-section-bar");
         Label titulo = new Label("POR HACER");
         titulo.getStyleClass().add("dash-section-label");
         Label pista = new Label("Lo que le falta al inventario: da clic para resolverlo");
@@ -107,7 +105,7 @@ final class PorHacerPanel {
         Button plegar = new Button();
         plegar.getStyleClass().add("btn-ghost");
         plegar.setGraphic(new FontIcon("mdi2c-chevron-up"));
-        HBox encabezado = new HBox(10, barra, titulo, pista, hueco, plegar);
+        HBox encabezado = new HBox(10, titulo, pista, hueco, plegar);
         encabezado.setAlignment(Pos.CENTER_LEFT);
 
         // By kind of work and in the order it is best done, the first one marked

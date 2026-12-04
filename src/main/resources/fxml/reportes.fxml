@@ -79,7 +79,6 @@
          ReportesController#construirReportes y las dibuja ReporteFila.
          ══════════════════════════════════════════════════════════════ -->
     <HBox fx:id="encListados" alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="LISTADOS" styleClass="dash-section-label"/>
         <Label fx:id="helpTiposReporte" text="?" styleClass="help-badge">
             <tooltip><Tooltip text="PDF: para imprimir o compartir tal cual. Excel: para seguir analizando o editando los datos. CSV: para importar a otro sistema. Solo los reportes que muestran la etiqueta de período se limitan a las fechas elegidas arriba; los demás incluyen siempre todo." wrapText="true" maxWidth="300"/></tooltip>
@@ -88,13 +87,11 @@
     <VBox fx:id="listaListados" styleClass="report-list"/>
 
     <HBox fx:id="encFormatos" alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="FORMATOS OFICIALES" styleClass="dash-section-label"/>
     </HBox>
     <VBox fx:id="listaFormatos" styleClass="report-list"/>
 
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="GRÁFICAS DEL PERÍODO" styleClass="dash-section-label"/>
     </HBox>
 

@@ -97,11 +97,16 @@ class ReporteInventarioFotograficoServiceTest {
         List<Producto> bienes = new ArrayList<>();
         for (int i = 0; i < 4; i++)
             bienes.add(bien("s" + i, "SGM/" + (i == 0 ? "100" : "0" + i), i < 2 ? "Dirección de Catastro" : "Tesorería — Ingresos", foto));
+        bienes.get(1).setNumeroSerie("  5CG2041XQZ ");
 
         File pdf = new ReporteService().exportInventarioSinFotos(bienes);
         String t = texto(pdf);
         assertTrue(t.contains("Inventario por Área"));
         assertTrue(t.contains("Categoría") && t.contains("Cantidad") && t.contains("Valor"), "columnas del Inventario General");
+        assertTrue(t.contains("Serie") && t.contains("5CG2041XQZ"), "la serie del bien (4-dic-2026)");
+        int fila = t.indexOf("SGM/100"), area = t.indexOf("Dirección de Catastro", fila);
+        assertTrue(fila >= 0 && area > fila && t.substring(fila, area).contains("—"),
+            "«—» en el renglón del que no tiene serie (antes de su área)");
         assertTrue(t.contains("VALOR TOTAL DEL INVENTARIO") && t.contains("(4 bienes)"));
         assertFalse(t.contains("FOTOGRAF"), "no es la hoja de fotos");
         assertTrue(t.indexOf("SGM/01") < t.indexOf("SGM/100") && t.indexOf("SGM/100") < t.indexOf("SGM/02"),

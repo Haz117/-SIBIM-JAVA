@@ -349,7 +349,7 @@
 .alert-banner:focused {
     -fx-background-color: #F9DEE0;
     -fx-border-color: sibim-indigo-dark;
-    -fx-border-width: 2 2 2 4;
+    -fx-border-width: 2;   /* parejo, sin franja (4-dic-2026) */
 }
 .status-shortcut-hint:focused {
     -fx-text-fill: sibim-indigo-darker;
@@ -396,8 +396,8 @@
 .filter-chip-teal:hover    { -fx-background-color: #EEF5F2; -fx-border-color: #7FB3A5; -fx-text-fill: #1B4A3F; }
 .filter-chip-teal:selected  { -fx-background-color: #235B4E; -fx-border-color: #235B4E; -fx-effect: dropshadow(gaussian, rgba(35,91,78,0.32), 6, 0, 0, 2); }
 
-/* PAGE HEADER per-section color overrides */
-.page-header-indigo  { -fx-border-color: sibim-indigo-darker sibim-slate-200 sibim-slate-200 sibim-indigo-darker; -fx-effect: dropshadow(gaussian, rgba(111,24,32,0.10), 10, 0, 0, 2); }
+/* PAGE HEADER per-section color overrides: .page-header-indigo only changed the stripe,
+   gone on 4-dic-2026 (sample A); the class stays in the FXML and changes nothing. */
 
 /* ═══════════════════════════════════════════════════════════════════
    CODIGO CELL — monospace badge, signals click-to-copy

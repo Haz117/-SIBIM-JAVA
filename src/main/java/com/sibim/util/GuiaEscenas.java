@@ -148,6 +148,11 @@ final class GuiaEscenas {
         para(GuiaEscenas::loQueSeFirma, "Resguardo con fotografías, cilindraje y borrar un error", "Acta de entrega de quien se va");
         para(GuiaEscenas::avisos, "Avisos que dicen lo que te toca");
         para(GuiaEscenas::ligero, "Modo ligero para computadoras lentas");
+        // 1.0.42 (4-dic-2026)
+        para(GuiaEscenas::sinRayas, "Sin rayas de color a los lados");
+        para(GuiaEscenas::tableroDePrestamos, "El tablero de Préstamos, con sus colores");
+        para(GuiaEscenas::serieEnElInventario, "La serie en el Inventario por Área");
+        para(GuiaEscenas::instalador, "El instalador, en español");
     }
 
     // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
@@ -1405,6 +1410,91 @@ final class GuiaEscenas {
         e.texto(176, 90, 120, "Con modo ligero", 11, true, VERDE);
         Pieza b1 = e.barra(176, 74, 200, 0), b2 = e.barra(176, 110, 200, 0);
         e.junto(() -> e.llena(b1, 1, 1600)).clic(c).marca(c).late(v).llena(b2, 1, 450);
+        return e;
+    }
+
+    // ── 1.0.42 (4-dic-2026) ───────────────────────────────────────────────────
+
+    /** The stripe on the left goes; a fine gray border all around stays, and the chosen row no longer moves. */
+    private static GuiaEscena sinRayas() {
+        GuiaEscena e = new GuiaEscena("los encabezados y la fila elegida ya no llevan raya a la izquierda: un borde gris fino alrededor");
+        e.caja(16, 10, 380, 42, "white", null, 10);
+        Pieza borde = e.oculto(e.caja(16, 10, 380, 42, "transparent", "#E3DCDF", 10));
+        Pieza raya = e.caja(16, 10, 4, 42, GUINDA, null, 2);
+        e.texto(32, 18, 260, "Bienes Patrimoniales", 13, true, TINTA);
+        e.caja(16, 62, 380, 28, "#F6DADD", null, 6);
+        Pieza rayaFila = e.caja(16, 62, 3, 28, GUINDA, null, 1);
+        Pieza fila = e.texto(34, 66, 300, "TES/12 · SILLA SECRETARIAL", 11, true, GUINDA_D);
+        Pieza nota = e.oculto(e.texto(16, 102, 380, "Solo el menú conserva su raya: marca dónde estás", 11, false, GRIS));
+        e.espera(500).junto(() -> e.desaparece(raya), () -> e.aparece(borde)).espera(400)
+            .desaparece(rayaFila).lleva(fila, 28, 66, 320).espera(300).sube(nota);
+        return e;
+    }
+
+    /** Each column of the board takes its color: the icon in a circle and the count in a pill. */
+    private static GuiaEscena tableroDePrestamos() {
+        GuiaEscena e = new GuiaEscena("en el tablero de Préstamos cada columna trae su ícono en un circulito de su color y su número en una pastilla");
+        String[][] c = {{"Prestados", "mdi2s-swap-horizontal", "#235B4E", "#D3E6E0", "2", "PRE-2026-0007"},
+                        {"Vencidos", "mdi2a-alert-circle-outline", "#B45309", "#FEF3C7", "1", "PRE-2026-0004"},
+                        {"Devueltos", "mdi2c-check-all", GUINDA_D, "#F9DEE0", "2", "PRE-2026-0002"}};
+        Runnable[] color = new Runnable[c.length];
+        Pieza vencidos = null;
+        for (int i = 0; i < c.length; i++) {
+            double x = 12 + i * 132;
+            e.caja(x, 10, 124, 114, "#F1F5F9", null, 10);
+            Pieza gris = e.icono(x + 10, 20, c[i][1], 14, "#64748B");
+            Pieza circulo = e.oculto(e.caja(x + 8, 17, 24, 24, c[i][3], null, 12));
+            Pieza icono = e.oculto(e.icono(x + 10, 19, c[i][1], 16, c[i][2]));
+            e.texto(x + 36, 20, 62, c[i][0], 11, true, TINTA);
+            Pieza numGris = e.texto(x + 104, 20, 14, c[i][4], 11, true, "#64748B");
+            Pieza num = e.oculto(e.chip(x + 98, 20, 20, c[i][4], c[i][3], c[i][2]));
+            e.caja(x + 8, 50, 108, 30, "white", LINEA, 6);
+            e.texto(x + 14, 56, 96, c[i][5], 10, true, GUINDA);
+            if (i == 1) vencidos = circulo;
+            color[i] = () -> e.junto(() -> e.desaparece(gris), () -> e.desaparece(numGris),
+                () -> e.aparece(circulo), () -> e.aparece(icono), () -> e.aparece(num));
+        }
+        e.espera(500).cascada(320, color).espera(300).late(vencidos);
+        return e;
+    }
+
+    /** The sheet of Inventario por Área takes the column «Serie», with «—» when there is none. */
+    private static GuiaEscena serieEnElInventario() {
+        GuiaEscena e = new GuiaEscena("el Inventario por Área trae la serie de cada bien después de su número; «—» si no la tiene");
+        e.hoja(16, 6, 380, 122, "INVENTARIO POR ÁREA · DIRECCIÓN JURÍDICA", false);
+        e.texto(26, 34, 140, "Bien", 10, true, GRIS);
+        e.texto(176, 34, 70, "Código", 10, true, GRIS);
+        Pieza titulo = e.oculto(e.texto(250, 34, 120, "Serie", 10, true, GUINDA));
+        String[][] r = {{"LAPTOP HP PROBOOK", "DJ/30", "5CG2041XQZ"}, {"ARCHIVERO 4 GAVETAS", "DJ/10", "—"}, {"IMPRESORA LÁSER", "DJ/12", "VNB3K41207"}};
+        Runnable[] series = new Runnable[r.length];
+        for (int i = 0; i < r.length; i++) {
+            double y = 56 + i * 22;
+            e.texto(26, y, 146, r[i][0], 10.5, false, TINTA);
+            e.texto(176, y, 70, r[i][1], 10.5, true, GUINDA);
+            Pieza serie = e.oculto(e.texto(250, y, 120, r[i][2], 10.5, false, TINTA));
+            series[i] = () -> e.sube(serie);
+        }
+        e.espera(400).aparece(titulo).cascada(260, series).espera(250).late(titulo);
+        return e;
+    }
+
+    /** The installer says «Actualizar SIBIM», keeps what was captured and offers to open it. */
+    private static GuiaEscena instalador() {
+        GuiaEscena e = new GuiaEscena("el instalador dice «Actualizar SIBIM», que lo capturado no se pierde, y al terminar ofrece abrirlo");
+        e.caja(16, 6, 380, 122, "white", LINEA, 8);
+        e.caja(16, 6, 380, 30, GUINDA_D, null, 8);
+        Pieza titulo = e.texto(28, 12, 300, "Actualizar SIBIM", 12, true, "#FFFFFF");
+        Pieza texto = e.texto(28, 46, 356, "Reemplaza a la versión anterior; lo capturado no se pierde", 11, false, TINTA);
+        Pieza boton = e.boton(296, 94, 88, "Actualizar", null, true);
+        // The box of «Abrir SIBIM ahora» comes with the end, so not casilla(), whose frame is there from the start.
+        Pieza marco = e.oculto(e.caja(28, 98, 16, 16, "white", "#94A3B8", 4));
+        Pieza lleno = e.oculto(e.caja(28, 98, 16, 16, GUINDA, null, 4));
+        Pieza palomita = e.oculto(e.icono(28, 98, "mdi2c-check", 12, "#FFFFFF"));
+        Pieza abrir = e.oculto(e.texto(50, 96, 180, "Abrir SIBIM ahora", 11, true, TINTA));
+        e.espera(500).clic(boton).junto(() -> e.cambia(titulo, "SIBIM quedó actualizado"),
+                () -> e.cambia(texto, "Ya tienes la versión 1.0.42; ábrelo como siempre"),
+                () -> e.desaparece(boton), () -> e.aparece(marco), () -> e.aparece(abrir))
+            .espera(350).junto(() -> e.aparece(lleno), () -> e.aparece(palomita)).late(lleno);
         return e;
     }
 }

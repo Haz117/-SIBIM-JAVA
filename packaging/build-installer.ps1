@@ -197,6 +197,36 @@ $jargs = @(
 if (Test-Path $Icon) { $jargs += "--icon", $Icon }
 
 if ($Type -ne "app-image") {
+    # In Spanish and with SIBIM's look (4-dic-2026; it came in English with WiX's red CD).
+    # packaging\instalador has the Spanish texts (MsiInstallerStrings_es.wxl: jpackage hands its
+    # culture to WiX first) and the two pictures: banner.bmp (493x58, over each step) and
+    # bienvenida.bmp (493x312, the first and last step). The pictures go in through main.wxs:
+    # the JDK's own, taken from its jmod so it stays the one of this JDK, with two WixVariable;
+    # and WixUI_ErrorProgressText, WiX's progress and error texts in Spanish (without it Windows
+    # put its own under «Instalando SIBIM», «Archivo: [1], Directorio: [9]», brackets and all).
+    $Recursos = "$Target\jpackage-recursos"
+    if (Test-Path $Recursos) { Remove-Item -Recurse -Force $Recursos }
+    New-Item -ItemType Directory -Force -Path $Recursos | Out-Null
+    Copy-Item "$PSScriptRoot\instalador\*" $Recursos
+    $JdkHome = Split-Path (Split-Path $JpackagePath)
+    $Jmod    = "$JdkHome\jmods\jdk.jpackage.jmod"
+    if (-not (Test-Path $Jmod)) { throw "No está $Jmod: hace falta para el main.wxs del instalador." }
+    $Extraido = "$Target\jpackage-jmod"
+    if (Test-Path $Extraido) { Remove-Item -Recurse -Force $Extraido }
+    & "$JdkHome\bin\jmod.exe" extract --dir $Extraido $Jmod
+    if ($LASTEXITCODE -ne 0) { throw "jmod extract failed (exit $LASTEXITCODE)" }
+    $MainWxs = Get-Content "$Extraido\classes\jdk\jpackage\internal\resources\main.wxs" -Raw -Encoding UTF8
+    $Ancla   = '<UIRef Id="JpUI"/>'
+    if (-not $MainWxs.Contains($Ancla)) { throw "El main.wxs de este JDK ya no trae $Ancla: revisar packaging\instalador." }
+    $Dibujos = "<WixVariable Id=`"WixUIBannerBmp`" Value=`"$Recursos\banner.bmp`"/>`r`n    " +
+               "<WixVariable Id=`"WixUIDialogBmp`" Value=`"$Recursos\bienvenida.bmp`"/>`r`n    " +
+               "<UIRef Id=`"WixUI_ErrorProgressText`"/>`r`n    "
+    $MainWxs = $MainWxs.Replace($Ancla, $Dibujos + $Ancla).Replace('<?define JpProductLanguage=1033 ?>', '<?define JpProductLanguage=2058 ?>')
+    [System.IO.File]::WriteAllText("$Recursos\main.wxs", $MainWxs, (New-Object System.Text.UTF8Encoding $false))
+    Remove-Item -Recurse -Force $Extraido
+    $jargs += "--resource-dir", $Recursos
+
+
     # Fixed upgrade code: installing a newer version replaces the old one
     # instead of adding a second "SIBIM Desktop" to Programs and Features.
     # Per-user: installs under %LOCALAPPDATA% without administrator rights, so

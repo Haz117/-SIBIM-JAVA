@@ -58,7 +58,6 @@
          SECCIÓN: ACCIONES RÁPIDAS
          ══════════════════════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="ACCIONES RÁPIDAS" styleClass="dash-section-label"/>
     </HBox>
     <HBox fx:id="quickActionsRow" spacing="10">
@@ -128,7 +127,6 @@
          SECCIÓN: RESUMEN DEL INVENTARIO
          ══════════════════════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="RESUMEN DEL INVENTARIO" styleClass="dash-section-label"/>
         <Label fx:id="helpStats" text="?" styleClass="help-badge">
             <tooltip><Tooltip text="Cifras clave del inventario, actualizadas cada vez que entras al dashboard. Haz clic en una tarjeta para ver el detalle." wrapText="true" maxWidth="260"/></tooltip>
@@ -269,7 +267,6 @@
          SECCIÓN: ACTIVIDAD RECIENTE
          ══════════════════════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="ACTIVIDAD RECIENTE" styleClass="dash-section-label"/>
         <Label fx:id="lblCountReciente" text="" styleClass="dash-activity-badge"/>
         <Region HBox.hgrow="ALWAYS"/>
@@ -295,7 +292,6 @@
          SECCIÓN: ANÁLISIS DE INVENTARIO
          ══════════════════════════════════════════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar"/>
         <Label text="ANÁLISIS DE INVENTARIO" styleClass="dash-section-label"/>
         <Label fx:id="helpAnalisis" text="?" styleClass="help-badge">
             <tooltip><Tooltip text="Movimientos Semanales: entradas vs. salidas por día. Valor por Categoría: cómo se reparte el valor patrimonial entre categorías." wrapText="true" maxWidth="270"/></tooltip>

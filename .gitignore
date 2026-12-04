@@ -48,6 +48,8 @@ packaging/dist/
 # Excepción: imágenes que forman parte de la app (íconos, logo municipal
 # img/logo-municipio.png que usan los formatos PDF/Excel).
 !src/main/resources/img/**
+# y las dos imágenes del instalador (packaging\instalador, 4-dic-2026).
+!packaging/instalador/*.bmp
 
 # ── Datos personales: escaneos de resguardos/oficios y los SQL generados del
 # inventario real (nombres de resguardantes). Se quedan en la PC, nunca en git.

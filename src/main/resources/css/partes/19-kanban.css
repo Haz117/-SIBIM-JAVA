@@ -7,11 +7,28 @@
     -fx-border-radius: 10;
     -fx-min-width: 200;
 }
-.kanban-col-teal   { -fx-border-color: #235B4E; -fx-border-width: 0 0 0 4; }
-.kanban-col-amber  { -fx-border-color: sibim-amber; -fx-border-width: 0 0 0 4; }
-.kanban-col-indigo { -fx-border-color: sibim-indigo-dark; -fx-border-width: 0 0 0 4; }
-.kanban-col-title  { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-600; }
-.kanban-col-count  { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; -fx-font-weight: bold; }
+/* .kanban-col-teal / -amber / -indigo painted a stripe on the left, gone on 4-dic-2026
+   («quítalas también, menos la del menú»). Now each column's color is in its title: the icon
+   in a small circle of its light tone and the count in a pill (sample B, 4-dic-2026). */
+.kanban-col-chip {
+    -fx-background-radius: 99;
+    -fx-min-width: 26; -fx-min-height: 26; -fx-max-width: 26; -fx-max-height: 26;
+}
+.kanban-col-teal   .kanban-col-chip, .kanban-col-teal   .kanban-col-count { -fx-background-color: #D3E6E0; }
+.kanban-col-amber  .kanban-col-chip, .kanban-col-amber  .kanban-col-count { -fx-background-color: #FEF3C7; }
+.kanban-col-indigo .kanban-col-chip, .kanban-col-indigo .kanban-col-count { -fx-background-color: #F9DEE0; }
+.kanban-col-teal   .kanban-col-icon, .kanban-col-teal   .kanban-empty-icon { -fx-icon-color: #235B4E; }
+.kanban-col-amber  .kanban-col-icon, .kanban-col-amber  .kanban-empty-icon { -fx-icon-color: #B45309; }
+.kanban-col-indigo .kanban-col-icon, .kanban-col-indigo .kanban-empty-icon { -fx-icon-color: sibim-indigo-dark; }
+.kanban-col-teal   .kanban-col-count { -fx-text-fill: #235B4E; }
+.kanban-col-amber  .kanban-col-count { -fx-text-fill: #92400E; }
+.kanban-col-indigo .kanban-col-count { -fx-text-fill: sibim-indigo-dark; }
+/* The «Vista Kanban» / «Ver como tabla» button: pressed, the theme painted its icon white
+   on the white of .btn-secondary. */
+#btnKanban:selected .ikonli-font-icon { -fx-icon-color: sibim-gray-700; }
+.kanban-col-title  { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.kanban-col-count  { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; -fx-font-weight: bold;
+                     -fx-background-radius: 99; -fx-padding: 1 9; }
 .kanban-col-icon   { -fx-icon-size: 14; -fx-icon-color: sibim-slate-500; }
 .kanban-col-scroll { -fx-background-color: transparent; -fx-border-color: transparent; }
 .kanban-col-scroll > .viewport { -fx-background-color: transparent; }

@@ -533,10 +533,11 @@ public class ReporteService {
              Document doc = new Document(pdfDoc, PageSize.A4.rotate())) {
             String folio = generateFolio("INV");
             addPdfHeader(doc, titulo, desde, hasta, folio);
-            String[] headers = {"Bien", "Código", "Categoría", "Área", "Cantidad", "Valor", "Estado"};
-            float[] widths = {3.2f, 1.2f, 1.7f, 2.6f, 0.9f, 1.4f, 1f};
+            // Serie (4-dic-2026): with it the bien is found in the área; «—» when it has none.
+            String[] headers = {"Bien", "Código", "Serie", "Categoría", "Área", "Cantidad", "Valor", "Estado"};
+            float[] widths = {3f, 1.15f, 1.5f, 1.6f, 2.25f, 0.85f, 1.35f, 0.9f};
             Table table = createPdfTable(headers, widths, true);
-            alinearDerecha(table, 4, 5);
+            alinearDerecha(table, 5, 6);
             // Drawn as it fills: the whole inventory is thousands of rows.
             doc.add(table);
             int idx = 0;
@@ -550,6 +551,8 @@ public class ReporteService {
                 valorTotal = valorTotal.add(valor);
                 table.addCell(fila(p.getNombre(), alt));
                 table.addCell(fila(p.getCodigo(), alt));
+                table.addCell(fila(p.getNumeroSerie() != null && !p.getNumeroSerie().isBlank()
+                    ? p.getNumeroSerie().trim() : "—", alt));
                 table.addCell(fila(p.getCategoriaNombre(), alt));
                 table.addCell(fila(p.getArea(), alt));
                 table.addCell(num(fila(String.valueOf(p.getStockActual()), alt)));
@@ -563,7 +566,7 @@ public class ReporteService {
                     || !java.util.Objects.equals(p.getArea(), productos.get(i + 1).getArea());
                 if (ultimoDelArea) {
                     String area = p.getArea() != null && !p.getArea().isBlank() ? p.getArea().toUpperCase() : "SIN ÁREA";
-                    addFilaTotal(table, 5, "TOTAL " + area + "  (" + FormatUtils.plural(bienesArea, "bien", "bienes") + ")",
+                    addFilaTotal(table, 6, "TOTAL " + area + "  (" + FormatUtils.plural(bienesArea, "bien", "bienes") + ")",
                         com.sibim.session.Permisos.pesos(valorArea), "");
                     valorArea = BigDecimal.ZERO;
                     bienesArea = 0;
@@ -573,7 +576,7 @@ public class ReporteService {
             }
             // With a single área its own total already closes the list.
             if (!porArea || areas > 1)
-                addFilaTotal(table, 5, "VALOR TOTAL DEL INVENTARIO  (" + productos.size() + " bienes)",
+                addFilaTotal(table, 6, "VALOR TOTAL DEL INVENTARIO  (" + productos.size() + " bienes)",
                     com.sibim.session.Permisos.pesos(valorTotal), "");
             table.complete();
             addFirmasBlock(doc,

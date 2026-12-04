@@ -19,10 +19,9 @@
 }
 .cell-badge-ok    { -fx-background-color: #D1FAE5; -fx-text-fill: #064E3B; }
 .cell-badge-muted { -fx-background-color: #F1F5F9; -fx-text-fill: #334155; }
-.cell-badge-warning { -fx-background-color: #FEF3C7; -fx-text-fill: #78350F;
-                      -fx-border-color: #FDE68A; -fx-border-width: 0 0 0 3; -fx-border-radius: 99; }
-.cell-badge-danger  { -fx-background-color: #FEE2E2; -fx-text-fill: #7F1D1D;
-                      -fx-border-color: #FCA5A5; -fx-border-width: 0 0 0 3; -fx-border-radius: 99; }
+/* Warning and danger: no stripe on the left since 4-dic-2026, like the other pastillas. */
+.cell-badge-warning { -fx-background-color: #FEF3C7; -fx-text-fill: #78350F; }
+.cell-badge-danger  { -fx-background-color: #FEE2E2; -fx-text-fill: #7F1D1D; }
 .cell-badge-purple  { -fx-background-color: #F3EAD8; -fx-text-fill: #5A4214; }
 .cell-badge-blue    { -fx-background-color: #F1F5F9; -fx-text-fill: #334155; }
 .cell-badge-teal    { -fx-background-color: #D3E6E0; -fx-text-fill: #10312B; }

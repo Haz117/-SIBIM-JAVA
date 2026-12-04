@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  jpackage's own strings, in Spanish (4-dic-2026). The culture stays en-us on purpose: WiX does not
+  let them be defined again under es-es (light: «duplicated in multiple locations»), and with
+  -cultures:es-es;en-us whatever es-es lacks is taken from here. Same Ids as the
+  MsiInstallerStrings_en.wxl of the JDK; the texts of the windows are in MsiInstallerStrings_es.wxl.
+-->
+<WixLocalization Culture="en-us" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
+  <!-- Not shown any more: InstallDirNotEmptyDlg.wxs has its own texts (SibimYaExiste...). -->
+  <String Id="message.install.dir.exist">La carpeta [INSTALLDIR] ya existe. ¿Instalar ahí de todos modos?</String>
+  <String Id="MainFeatureTitle">SIBIM</String>
+  <String Id="DowngradeErrorMessage">Esta computadora ya tiene una versión más nueva de SIBIM. No hace falta instalar esta.</String>
+  <String Id="DisallowUpgradeErrorMessage">Esta computadora tiene una versión anterior de SIBIM que no se puede actualizar con este instalador.</String>
+  <String Id="ShortcutPromptDlg_Title">Instalación de SIBIM</String>
+  <String Id="ShortcutPromptDlgTitle">{\SibimBannerTitulo}Accesos directos</String>
+  <String Id="ShortcutPromptDlgBannerBitmap">WixUI_Bmp_Banner</String>
+  <String Id="ShortcutPromptDlgDescription">{\SibimBannerTexto}Elige dónde poner el acceso a SIBIM.</String>
+  <String Id="ShortcutPromptDlgDesktopShortcutControlLabel">En el escritorio</String>
+  <String Id="ShortcutPromptDlgStartMenuShortcutControlLabel">En el menú Inicio</String>
+  <String Id="InstallDirNotEmptyDlg_Title">Instalación de SIBIM</String>
+  <String Id="ContextMenuCommandLabel">Abrir con SIBIM</String>
+
+</WixLocalization>

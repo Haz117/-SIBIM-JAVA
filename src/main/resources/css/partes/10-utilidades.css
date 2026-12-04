@@ -55,22 +55,7 @@
 /* Medium card icon (calendar, etc.) */
 .card-icon-lg { -fx-icon-size: 17; }
 
-/* Section accent bar in green variant (reportes page) */
-.dash-section-bar-green {
-    -fx-background-color: sibim-indigo;
-    -fx-min-width: 3; -fx-min-height: 16;
-    -fx-background-radius: 2;
-}
-.dash-section-bar-purple {
-    -fx-background-color: sibim-indigo;
-    -fx-min-width: 3; -fx-min-height: 16;
-    -fx-background-radius: 2;
-}
-.dash-section-bar-teal {
-    -fx-background-color: sibim-indigo;
-    -fx-min-width: 3; -fx-min-height: 16;
-    -fx-background-radius: 2;
-}
+/* .dash-section-bar-green / -purple / -teal: gone on 4-dic-2026 (see .dash-section-bar). */
 
 /* Transparent inner ScrollPane (organigrama tree) */
 .page-scroll-inner {
@@ -106,7 +91,7 @@
 .dlg-transfer-arrow    { -fx-icon-size: 18; -fx-icon-color: sibim-violet; }
 
 /* Product detail dialog header card */
-.dlg-detail-header { -fx-background-color: sibim-surface; -fx-border-color: sibim-indigo sibim-slate-200 sibim-slate-200 sibim-indigo; -fx-border-width: 0 1 1 4; -fx-background-radius: 12; -fx-border-radius: 12; }
+.dlg-detail-header { -fx-background-color: sibim-surface; -fx-border-color: sibim-borde-fino; -fx-border-width: 1; -fx-background-radius: 12; -fx-border-radius: 12; }   /* sin franja (muestra A, 4-dic-2026) */
 .dlg-thumb-photo   { -fx-background-color: white; -fx-background-radius: 12; -fx-border-color: sibim-slate-200; -fx-border-radius: 12; -fx-border-width: 1; }
 .dlg-qr-thumb          { -fx-background-color: white; -fx-background-radius: 10; -fx-border-color: sibim-slate-200; -fx-border-radius: 10; -fx-border-width: 1; -fx-padding: 4; }
 .dlg-qr-thumb-clickable { -fx-cursor: hand; }

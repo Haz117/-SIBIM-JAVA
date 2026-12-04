@@ -91,17 +91,17 @@
 /* ═══════════════════════════════════════════════════════════════════
    TOAST NOTIFICATIONS (NotificacionUtil)
    ═══════════════════════════════════════════════════════════════════ */
-.toast-box {
+.toast-box {   /* sin franja (4-dic-2026): el borde de su color, fino y alrededor */
     -fx-background-radius: 10;
-    -fx-border-width: 0 0 0 4;
+    -fx-border-width: 1;
     -fx-border-radius: 10;
     -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.22), 18, 0, 0, 5);
 }
-.toast-success { -fx-background-color: #F0FDF4; -fx-border-color: #22C55E; }
-.toast-error   { -fx-background-color: #FEF2F2; -fx-border-color: #EF4444; }
-.toast-warning { -fx-background-color: #FFFBEB; -fx-border-color: #F59E0B; }
+.toast-success { -fx-background-color: #F0FDF4; -fx-border-color: #BBF7D0; }
+.toast-error   { -fx-background-color: #FEF2F2; -fx-border-color: #FECACA; }
+.toast-warning { -fx-background-color: #FFFBEB; -fx-border-color: #FDE68A; }
 /* Info and "working…" toasts: a light guinda tint with the brand border; errors keep the bright red. */
-.toast-info    { -fx-background-color: #FBEFF3; -fx-border-color: #9F2241; }
+.toast-info    { -fx-background-color: #FBEFF3; -fx-border-color: #F0BCCB; }
 
 .toast-icon-badge {
     -fx-background-radius: 99;

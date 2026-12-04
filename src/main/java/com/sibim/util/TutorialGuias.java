@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.41";
+    public static final String VERSION_NOVEDADES = "1.0.42";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -108,6 +108,7 @@ final class TutorialGuias {
             g.add(masComodo());
             g.add(fotosFacturasYDatos());
             g.add(pantallasMasClaras());
+            g.add(prestamosEncargadosYActas());
         } else {
             g.add(misBienes());
             g.add(resguardoDePersona());
@@ -122,11 +123,34 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: Bienes con la foto de cada uno y pestañas con lo que les falta, las demás listas con el dibujo de cada bien y pestañas con su número, la Auditoría contada por día con lo que cambió al lado, lo que ya se hace con el teclado, la guía para imprimir, con ejemplos, lo que casi no se usaba (mantenimiento, correos, reportes programados, restaurar) ya funciona, Movimientos, Resguardos, Préstamos, Comodatos y Entrega-recepción con todo a la vista, la tabla de Depreciación en dos líneas, las Categorías más juntas y las Tarjetas del Organigrama parejas. Después, lo de la 1.0.40: prestar varios bienes a la vez (también en comodato), los bienes que alguien guarda como encargado, el acta de entrega de quien se va, el resguardo con fotografías, el cilindraje, borrar un bien registrado por error y de abrir a trabajar todo seguido",
+                "Primero, lo de esta versión: las pantallas sin rayas de color a los lados (solo el menú conserva la suya), el tablero de Préstamos con el color de cada columna, la serie de cada bien en el Inventario por Área y el instalador en español, que dice si instala o actualiza. Después, lo de la 1.0.41: Bienes con la foto de cada uno y pestañas con lo que les falta, las demás listas con el dibujo de cada bien y pestañas con su número, la Auditoría contada por día, lo que ya se hace con el teclado, la guía para imprimir con ejemplos, lo que casi no se usaba (mantenimiento, correos, reportes programados, restaurar), Movimientos, Resguardos, Préstamos, Comodatos y Entrega-recepción con todo a la vista, la tabla de Depreciación en dos líneas, las Categorías más juntas y las Tarjetas del Organigrama parejas",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
-                "Nuevo: cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
+                "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
-                "Lo de la 1.0.38 y la 1.0.39 está en sus guías (F2): «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+                "Lo de la 1.0.40 está en su guía (F2): «Préstamos, encargados y actas»; lo de la 1.0.38 y la 1.0.39, en «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+            // 4-dic-2026 (tarde): 1.0.42.
+            p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
+                "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor, igual en todas las pantallas",
+                "En Inicio los títulos (Por hacer, Acciones rápidas, Resumen…) van solos y el aviso de arriba lleva un borde fino; en el Organigrama, cada dirección dentro de su secretaría también",
+                "La fila que eliges en una tabla se marca solo con su fondo rosa: su foto y su texto ya no se recorren",
+                "Los avisos que salen solos (guardado, error…) llevan un borde fino de su color, y las pastillas de advertencia y peligro, solo su color",
+                "Solo el menú de la izquierda conserva su raya: marca la pantalla en la que estás"));
+            p.add(probar(paso("mdi2v-view-column-outline", GUINDA, GUINDA_D, "El tablero de Préstamos, con sus colores", "prestamos", "#btnKanban",
+                "Préstamos › «Vista Kanban»: cada columna trae su ícono en un circulito de su color (Prestados en verde, Vencidos en ámbar y Devueltos en guinda) y su número en una pastilla",
+                "Una columna vacía enseña su ícono en el mismo color",
+                "«Ver como tabla», para regresar a la lista, ya trae su ícono (salía sin él)"),
+                "Abrir Préstamos", ir("prestamos")));
+            p.add(probar(paso("mdi2b-barcode", GUINDA, GUINDA_D, "La serie en el Inventario por Área", "reportes", null,
+                "Reportes › «Inventario por área»: una columna «Serie» después del número de cada bien; «—» cuando no la tiene",
+                "Con ella se encuentra el bien al revisarlo en físico, aunque haya varios iguales",
+                "El Inventario General y el General por Área usan la misma hoja: también la llevan"),
+                "Abrir Reportes", ir("reportes")));
+            p.add(paso("mdi2d-download-box-outline", VERDE, VERDE_D, "El instalador, en español", null, null,
+                "Cuando una computadora se actualiza, el instalador dice «Actualizar SIBIM» y que lo capturado no se pierde; antes decía «instalar» y tenía textos en inglés",
+                "Si SIBIM ya está en esa carpeta lo dice como lo normal al actualizar, con «Siguiente» para seguir",
+                "Al terminar dice qué versión quedó y trae marcado «Abrir SIBIM ahora»",
+                "Si se repara o se quita, también lo dice con sus palabras; los colores y el logo son los de SIBIM"));
+            int deEstaVersion = p.size();
             // 4-dic-2026: the «A» of Bienes she chose, with icons.
             p.add(probar(paso("mdi2p-package-variant-closed", GUINDA, GUINDA_D, "Bienes, con su foto y lo que le falta", "productos", "#pestanas",
                 "Arriba de la tabla, pestañas con su número: Todos, Sin resguardo, Sin foto, Sin costo y En mal estado; cuentan lo que ya buscaste o filtraste",
@@ -204,51 +228,29 @@ final class TutorialGuias {
                 "Los importes van a la derecha, para que los pesos queden uno bajo otro; «Depreciado», con una barra guinda y su porcentaje",
                 "La tabla llena la ventana: al bajar con la rueda, primero sube la página y luego corren los renglones. «960 bienes» va junto al buscador y las columnas están en el ⋮"),
                 "Abrir Depreciación", ir("depreciacion")));
-            int deEstaVersion = p.size();
-            // 2-dic-2026: Préstamos and Comodatos, never used yet (0 of each), checked with the real inventory.
-            p.add(probar(paso("mdi2s-swap-horizontal", GUINDA, GUINDA_D, "Prestar varios a la vez", "prestamos", "#btnNuevo",
-                "En Bienes selecciona los bienes y clic derecho › «Prestar a otra área…» (o Préstamos › «Nuevo préstamo»): van todos juntos, un folio para cada uno y un solo PDF para firmar",
-                "El bien se encuentra por su código, su número anterior («STM-02»), su serie o quien lo tiene; con Enter se marca y sigues con el siguiente",
-                "Lo que no se puede (ya prestado, en comodato, o que ya es del área que recibe) lo dice en la lista antes de guardar, sin perder lo escrito; quién lo recibe sale de los nombres que ya conoce SIBIM",
-                "Abajo: «Ampliar plazo» (una semana, dos o un mes más) y «Registrar devolución», también de varios a la vez; todo se deshace desde el aviso",
-                "Comodatos igual («Dar en comodato…»), con «Concluir», «Ampliar plazo» y «Rescindir» a la vista (antes solo con clic derecho); la entidad que ya tuvo uno trae su contacto",
-                "Los buscadores de Préstamos, Comodatos, Bajas y Actas encuentran sin acentos («tesoreria») y por número anterior o serie"),
-                "Probarlo ahora", ir("prestamos")));
-            // 2-dic-2026: an asesor técnico resigned; two people of his área keep his bienes until somebody arrives.
-            p.add(probar(paso("mdi2c-clock-outline", GUINDA, GUINDA_D, "En lo que llega la persona nueva", "resguardos", "#btnMasResguardos",
-                "Si alguien se va y otra persona guarda sus bienes mientras llega quien ocupe el puesto, marca «Temporal»: al «Pasar a otra persona» o al «Cambiar de persona» trae la casilla",
-                "Van en un resguardo aparte a su nombre como «ENCARGADO (el cargo de quien se fue)»: lo suyo no se junta ni se toca",
-                "Si ya se habían juntado: abre el resguardo, selecciona los bienes de quien se fue (Ctrl + clic para varios) y pulsa «Temporal…»; SIBIM propone de quién eran y los separa",
-                "En Inicio › Por hacer sale cuántos esperan; cuando llegue la persona nueva: Resguardos › Más › «Bienes temporales…» › «Pasar a quien llegó…», y se deshace desde el aviso"),
-                "Ver los temporales", abrir("resguardos", "temporales")));
-            // 2-dic-2026: the acta of whoever leaves, after the asesor técnico of Presidencia.
-            p.add(probar(paso("mdi2f-file-swap-outline", GUINDA, GUINDA_D, "Acta de entrega de quien se va", "actas", "#btnNueva",
-                "Actas › «Nueva acta» › «De una persona»: escribe quién se va y quién recibe; antes de generarla dice cuántos bienes entrega y de qué áreas",
-                "Con «Pasar sus resguardos», sus resguardos pasan a quien recibe en el mismo paso; con «Temporal», como ENCARGADO, aparte de lo suyo",
-                "El acta guarda los bienes como estaban ese día: si la reimprimes meses después dice lo que se entregó, con el resguardo de cada uno y las firmas",
-                "También desde la persona (doble clic en su nombre) › «Acta de entrega»; y «De un área» cuando cambia su titular (lo pone en Configuración)"),
-                "Probarlo ahora", ir("actas")));
-            // 2-dic-2026 (11:30): asked by Patrimonio.
-            p.add(paso("mdi2f-file-image-outline", GUINDA, GUINDA_D, "Resguardo con fotografías, cilindraje y borrar un error", "resguardos", null,
-                "Resguardos › abre un resguardo › «PDF» › «Resguardo con fotografías»: el mismo resguardo, con la foto de cada bien y las firmas de quien entrega y quien recibe",
-                "Los vehículos tienen «Cilindraje» en su formulario (Vehículos); sale en la hoja de su resguardo, que antes lo dejaba en blanco",
-                "Un bien que registraste por error: en Bienes, clic derecho › «Borrar (lo registré por error)…». Solo los registrados en los últimos 30 días; si estaba en un resguardo sale de él con nota. Uno viejo que ya no existe se da de baja",
-                "Pasar todo lo de una persona a otra en su área: abre a la persona (doble clic en su nombre) › «Pasar a otra persona», o en Resguardos › Más › «Pasar a otra persona»",
-                "El comprobante de préstamo, el comodato, la hoja de cambio de resguardante y el conteo físico tienen la cara del resguardo: logo, folio con su QR, la foto de cada bien y las firmas juntas"));
-            // 1-dic-2026 (afternoon and night): the way in, and the screens with what matters.
-            p.add(paso("mdi2v-view-dashboard-outline", GUINDA, GUINDA_D, "De abrir a trabajar, todo seguido", "dashboard", null,
-                "Al abrir, el logo se dibuja y palomea Conexión, Datos y Listo; el mismo fondo se vuelve el panel para entrar, y al entrar te saluda y se vuelve la banda de Inicio",
-                "Inicio dice cómo va el inventario en anillos que se llenan (costo, fecha, vida útil, foto, resguardo y etiqueta): un clic lleva a completar lo que falta",
-                "Mientras carga una pantalla sale la forma de lo que viene, en rosa; Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie",
-                "Configuración va por secciones, a la izquierda; las pantallas vacías traen su dibujo y el botón de lo que sigue"));
-            // Only what is new; what came before 1.0.38 is in the guides by topic (F2).
+            // What is new and what came in 1.0.41; 1.0.40 is in «Préstamos, encargados y actas» (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Aquí está solo lo nuevo; lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
-                "Nuevo: cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
+                "Primero, lo de esta versión: las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español. Después, lo de la versión anterior",
+                "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
+                "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 4-dic-2026 (tarde): 1.0.42.
+            p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
+                "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor",
+                "La fila que eliges en una tabla se marca solo con su fondo rosa, y los avisos que salen solos llevan un borde fino de su color",
+                "Solo el menú de la izquierda conserva su raya: marca la pantalla en la que estás"));
+            p.add(probar(paso("mdi2b-barcode", GUINDA, GUINDA_D, "La serie en el Inventario por Área", "reportes", null,
+                "Reportes › «Inventario por área»: una columna «Serie» después del número de cada bien; «—» cuando no la tiene",
+                "Con ella encuentras cada bien al revisarlo, aunque haya varios iguales"),
+                "Abrir Reportes", ir("reportes")));
+            p.add(paso("mdi2d-download-box-outline", VERDE, VERDE_D, "El instalador, en español", null, null,
+                "Cuando tu computadora se actualiza, el instalador dice «Actualizar SIBIM» y que lo capturado no se pierde",
+                "Si SIBIM ya está en esa carpeta lo dice como lo normal, con «Siguiente» para seguir",
+                "Al terminar dice qué versión quedó y trae marcado «Abrir SIBIM ahora»"));
+            int deEstaVersionArea = p.size();
             p.add(guiaParaImprimir("Imprímela y tenla a la mano junto a la computadora"));
             p.add(probar(paso("mdi2p-package-variant-closed", GUINDA, GUINDA_D, "Bienes, con su foto y lo que le falta", "productos", "#pestanas",
                 "Arriba de la tabla, pestañas con su número: Todos, Sin resguardo, Sin foto y En mal estado",
@@ -285,7 +287,8 @@ final class TutorialGuias {
                 "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
                 "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre",
                 "En Reportes, con Tab llegas a cada barra de la gráfica y Enter abre esos bienes"));
-            enGrupo(p, 1, p.size(), NUEVO);
+            enGrupo(p, 1, deEstaVersionArea, NUEVO);
+            enGrupo(p, deEstaVersionArea, p.size(), ANTERIOR);
         }
         return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
     }
@@ -296,6 +299,49 @@ final class TutorialGuias {
             "Menú de tu cuenta › «Guía para imprimir (PDF)»: cada tema con sus pasos numerados, los botones resaltados como se ven en la pantalla y un ejemplo de todos los días",
             "Empieza con lo más importante y el índice; al final, los atajos del teclado y «Si algo no sale»",
             ultimo);
+    }
+
+    /** What Novedades told of 1.0.40 (moved here in 1.0.42, 4-dic-2026: «que el tutorial cubra todo»). */
+    private static Guia prestamosEncargadosYActas() {
+        List<Paso> p = new ArrayList<>();
+            // 2-dic-2026: Préstamos and Comodatos, never used yet (0 of each), checked with the real inventory.
+            p.add(probar(paso("mdi2s-swap-horizontal", GUINDA, GUINDA_D, "Prestar varios a la vez", "prestamos", "#btnNuevo",
+                "En Bienes selecciona los bienes y clic derecho › «Prestar a otra área…» (o Préstamos › «Nuevo préstamo»): van todos juntos, un folio para cada uno y un solo PDF para firmar",
+                "El bien se encuentra por su código, su número anterior («STM-02»), su serie o quien lo tiene; con Enter se marca y sigues con el siguiente",
+                "Lo que no se puede (ya prestado, en comodato, o que ya es del área que recibe) lo dice en la lista antes de guardar, sin perder lo escrito; quién lo recibe sale de los nombres que ya conoce SIBIM",
+                "Abajo: «Ampliar plazo» (una semana, dos o un mes más) y «Registrar devolución», también de varios a la vez; todo se deshace desde el aviso",
+                "Comodatos igual («Dar en comodato…»), con «Concluir», «Ampliar plazo» y «Rescindir» a la vista (antes solo con clic derecho); la entidad que ya tuvo uno trae su contacto",
+                "Los buscadores de Préstamos, Comodatos, Bajas y Actas encuentran sin acentos («tesoreria») y por número anterior o serie"),
+                "Probarlo ahora", ir("prestamos")));
+            // 2-dic-2026: an asesor técnico resigned; two people of his área keep his bienes until somebody arrives.
+            p.add(probar(paso("mdi2c-clock-outline", GUINDA, GUINDA_D, "En lo que llega la persona nueva", "resguardos", "#btnMasResguardos",
+                "Si alguien se va y otra persona guarda sus bienes mientras llega quien ocupe el puesto, marca «Temporal»: al «Pasar a otra persona» o al «Cambiar de persona» trae la casilla",
+                "Van en un resguardo aparte a su nombre como «ENCARGADO (el cargo de quien se fue)»: lo suyo no se junta ni se toca",
+                "Si ya se habían juntado: abre el resguardo, selecciona los bienes de quien se fue (Ctrl + clic para varios) y pulsa «Temporal…»; SIBIM propone de quién eran y los separa",
+                "En Inicio › Por hacer sale cuántos esperan; cuando llegue la persona nueva: Resguardos › Más › «Bienes temporales…» › «Pasar a quien llegó…», y se deshace desde el aviso"),
+                "Ver los temporales", abrir("resguardos", "temporales")));
+            // 2-dic-2026: the acta of whoever leaves, after the asesor técnico of Presidencia.
+            p.add(probar(paso("mdi2f-file-swap-outline", GUINDA, GUINDA_D, "Acta de entrega de quien se va", "actas", "#btnNueva",
+                "Actas › «Nueva acta» › «De una persona»: escribe quién se va y quién recibe; antes de generarla dice cuántos bienes entrega y de qué áreas",
+                "Con «Pasar sus resguardos», sus resguardos pasan a quien recibe en el mismo paso; con «Temporal», como ENCARGADO, aparte de lo suyo",
+                "El acta guarda los bienes como estaban ese día: si la reimprimes meses después dice lo que se entregó, con el resguardo de cada uno y las firmas",
+                "También desde la persona (doble clic en su nombre) › «Acta de entrega»; y «De un área» cuando cambia su titular (lo pone en Configuración)"),
+                "Probarlo ahora", ir("actas")));
+            // 2-dic-2026 (11:30): asked by Patrimonio.
+            p.add(paso("mdi2f-file-image-outline", GUINDA, GUINDA_D, "Resguardo con fotografías, cilindraje y borrar un error", "resguardos", null,
+                "Resguardos › abre un resguardo › «PDF» › «Resguardo con fotografías»: el mismo resguardo, con la foto de cada bien y las firmas de quien entrega y quien recibe",
+                "Los vehículos tienen «Cilindraje» en su formulario (Vehículos); sale en la hoja de su resguardo, que antes lo dejaba en blanco",
+                "Un bien que registraste por error: en Bienes, clic derecho › «Borrar (lo registré por error)…». Solo los registrados en los últimos 30 días; si estaba en un resguardo sale de él con nota. Uno viejo que ya no existe se da de baja",
+                "Pasar todo lo de una persona a otra en su área: abre a la persona (doble clic en su nombre) › «Pasar a otra persona», o en Resguardos › Más › «Pasar a otra persona»",
+                "El comprobante de préstamo, el comodato, la hoja de cambio de resguardante y el conteo físico tienen la cara del resguardo: logo, folio con su QR, la foto de cada bien y las firmas juntas"));
+            // 1-dic-2026 (afternoon and night): the way in, and the screens with what matters.
+            p.add(paso("mdi2v-view-dashboard-outline", GUINDA, GUINDA_D, "De abrir a trabajar, todo seguido", "dashboard", null,
+                "Al abrir, el logo se dibuja y palomea Conexión, Datos y Listo; el mismo fondo se vuelve el panel para entrar, y al entrar te saluda y se vuelve la banda de Inicio",
+                "Inicio dice cómo va el inventario en anillos que se llenan (costo, fecha, vida útil, foto, resguardo y etiqueta): un clic lleva a completar lo que falta",
+                "Mientras carga una pantalla sale la forma de lo que viene, en rosa; Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie",
+                "Configuración va por secciones, a la izquierda; las pantallas vacías traen su dibujo y el botón de lo que sigue"));
+        return new Guia("prestamos-actas", "Préstamos, encargados y actas",
+            "Prestar varios, quién guarda lo de quien se fue y su acta de entrega", "mdi2f-file-swap-outline", p);
     }
 
     /** What Novedades told of 1.0.38 and 1.0.39 (2-dic-2026: «lo que ya esté viejo, en un tutorial nuevo»). */

@@ -29,6 +29,7 @@
     sibim-slate-500:     #55647A;   /* 13-nov-2026: era #64748B, 4.23:1 sobre el fondo gris; este da 4.62:1 (WCAG AA) */
     sibim-slate-300:     #CBD5E1;
     sibim-slate-200:     #E2E8F0;
+    sibim-borde-fino:    #E3DCDF;   /* 4-dic-2026: borde de encabezados y filtros, sin franja (muestra A) */
     sibim-surface:       #FBF9F8;
     sibim-bg:            #F3F0EE;
     sibim-green:         #16A34A;
