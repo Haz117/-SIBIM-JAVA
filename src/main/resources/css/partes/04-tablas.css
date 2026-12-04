@@ -23,6 +23,9 @@
     /* The theme adds 6 px on each side: the titles didn't start where their column does. */
     -fx-padding: 0 4 0 0;
 }
+/* Over amounts to the right (CeldaDosLineas «derecha»), the title too: «Costo» ended up far
+   from its pesos (3-dic-2026, Depreciación). */
+.data-table .column-header.col-derecha .label { -fx-alignment: CENTER-RIGHT; -fx-padding: 0; }
 .recent-table .column-header { -fx-padding: 11 16; }
 .data-table .column-header-background {
     -fx-background-color: linear-gradient(from 0% 0% to 100% 0%, #691C32, #41111F);
@@ -74,6 +77,38 @@
        plain text on the same line as those instead of stuck to the top. */
     -fx-alignment: CENTER-LEFT;
 }
+/* The tables of two lines a row (Movimientos, Resguardos, Categorías; 3-dic-2026): air above
+   and below each row, also with «Filas: Comp.» (32 px), where the two lines filled it
+   edge to edge and the rows ran into each other. */
+.mov-tabla .table-cell,
+.resg-tabla .table-cell,
+.cat-tabla .table-cell,
+.doc-tabla .table-cell,
+.dep-tabla .table-cell { -fx-padding: 7 14 7 14; }
+/* CeldaDosLineas (Préstamos, Comodatos, Entrega-recepción, Depreciación; 3-dic-2026): the same
+   sizes and grays as Resguardos; the número in the guinda of Movimientos. */
+.dl-arriba  { -fx-font-size: 13px; -fx-text-fill: sibim-gray-700; }
+.dl-fuerte  { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.dl-abajo   { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
+.dl-codigo  { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: sibim-indigo-darker; }
+.dl-abajo.dl-tarde { -fx-font-weight: bold; -fx-text-fill: #92400E; }
+.dl-abajo.dl-gris  { -fx-text-fill: #94A3B8; }
+.dl-chip { -fx-background-color: #FBEFF3; -fx-background-radius: 9; }
+.dl-chip-icono { -fx-icon-size: 16; -fx-icon-color: sibim-indigo-darker; }
+/* 4-dic-2026: the drawing of a categoría (color in code), a person's initials, and a small
+   drawing at the start of a line (the building of an área, the calendar of a date). */
+.dl-chip-icono, .dl-chip-icono-color { -fx-icon-size: 18; }
+/* A categoría's color, from the square's own -chip-color (util.ConIconos.Chip). */
+.dl-chip { -chip-color: #691C32; }
+.dl-chip-icono-color { -fx-icon-color: -chip-color; }
+.dl-iniciales { -fx-background-color: #FBEFF3; -fx-background-radius: 99; -fx-border-color: #F0BCCB; -fx-border-radius: 99; }
+.dl-iniciales.dl-iniciales-tarde { -fx-background-color: #FEF3C7; -fx-border-color: #FDE68A; }
+.dl-iniciales-texto { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #691C32; }
+.dl-iniciales-tarde .dl-iniciales-texto { -fx-text-fill: #92400E; }
+.dl-icono-arriba { -fx-icon-size: 15; -fx-icon-color: #691C32; }
+.dl-icono-abajo { -fx-icon-size: 13; -fx-icon-color: sibim-slate-500; }
+.dl-icono-abajo.dl-tarde { -fx-icon-color: #92400E; }
+.dl-icono-abajo.dl-gris { -fx-icon-color: #94A3B8; }
 .data-table .placeholder .label {
     -fx-text-fill: sibim-slate-500;
     -fx-font-size: 14px;

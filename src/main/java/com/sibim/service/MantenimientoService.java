@@ -3,9 +3,14 @@ package com.sibim.service;
 import com.sibim.repository.AuditLogRepository;
 import com.sibim.repository.ProductoMantenimientoRepository;
 
+import com.sibim.model.Producto;
+
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /** Alertas de mantenimiento preventivo por producto — ver {@link ProductoMantenimientoRepository}
  *  para el almacenamiento (tabla producto_mantenimiento, migración V13). */
@@ -80,11 +85,29 @@ public class MantenimientoService {
         auditRepo.log("mantenimiento", id, null, "eliminar", "Alerta de mantenimiento eliminada");
     }
 
-    /** Alertas pendientes y próximas a vencer (dentro de {@code days} días) en todo el
-     *  inventario — usado por Alertas, Dashboard y el resumen semanal por correo. */
-    public List<String[]> getProximasGlobal(int days) {
-        return repo.findProximas(days).stream()
-            .map(a -> new String[]{ a.productoId(), a.descripcion(), a.fecha().toString() })
-            .toList();
+    /** The pending tasks due within {@code dias} days, or overdue, as rows for Alertas: a copy of
+     *  each bien with the task's date as its «Próxima revisión» and the task as its notas, so they
+     *  sit next to the bienes whose own «Próxima revisión» is near. The tasks added in a bien's
+     *  ficha were never shown anywhere else (3-dic-2026). Only the bienes in {@code bienes} (the
+     *  ones the caller may see, by id) and not dados de baja. */
+    public List<Producto> comoRevisiones(int dias, Map<String, Producto> bienes) {
+        List<Producto> r = new ArrayList<>();
+        for (ProductoMantenimientoRepository.AlertaGlobal a : repo.findProximas(dias)) {
+            Producto b = bienes.get(a.productoId());
+            if (b == null || b.isDadoDeBaja()) continue;
+            Producto c = b.copia();
+            c.setProximaRevision(a.fecha());
+            c.setNotasMantenimiento(a.descripcion());
+            r.add(c);
+        }
+        return r;
+    }
+
+    /** The bienes whose «Próxima revisión» is near and the tasks of their fichas, by date. */
+    public static List<Producto> juntas(List<Producto> revisiones, List<Producto> tareas) {
+        List<Producto> r = new ArrayList<>(revisiones);
+        r.addAll(tareas);
+        r.sort(Comparator.comparing(Producto::getProximaRevision, Comparator.nullsLast(Comparator.naturalOrder())));
+        return r;
     }
 }

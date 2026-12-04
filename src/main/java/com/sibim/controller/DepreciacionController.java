@@ -7,6 +7,8 @@ import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppExecutor;
+import com.sibim.util.BarraAvance;
+import com.sibim.util.CeldaDosLineas;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.EmptyStateUtil;
 import com.sibim.util.FormatUtils;
@@ -18,6 +20,7 @@ import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.util.Duration;
 import javafx.collections.FXCollections;
@@ -26,7 +29,6 @@ import javafx.fxml.FXML;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -98,26 +100,14 @@ public class DepreciacionController {
     @FXML private Label lblPlaceholderMsg;
     @FXML private Label lblPlaceholderHint;
     @FXML private TableView<Producto> table;
-    @FXML private Button btnResetColumns;
+    @FXML private HBox seccionTabla;
+    @FXML private HBox barraFiltros;
     @FXML private TableColumn<Producto, String> colNombre;
-    @FXML private TableColumn<Producto, String> colCategoria;
-    @FXML private TableColumn<Producto, String> colArea;
-    @FXML private TableColumn<Producto, String> colFechaAdq;
-    @FXML private TableColumn<Producto, String> colVidaUtil;
-    @FXML private TableColumn<Producto, String> colRestante;
-    @FXML private TableColumn<Producto, String> colValorCompra;
-    @FXML private TableColumn<Producto, String> colValorActual;
+    @FXML private TableColumn<Producto, LocalDate> colVidaUtil;
+    @FXML private TableColumn<Producto, BigDecimal> colValorCompra;
+    @FXML private TableColumn<Producto, BigDecimal> colValorActual;
     @FXML private TableColumn<Producto, Integer> colDepBar;
-    @FXML private TableColumn<Producto, String> colPct;
-
-    /** «43%» → 43; «—» → -1. */
-    static int porcentaje(String celda) {
-        if (celda == null) return -1;
-        int i = celda.indexOf('%');
-        try { return i > 0 ? Integer.parseInt(celda.substring(0, i).trim()) : -1; }
-        catch (NumberFormatException e) { return -1; }
-    }
-    @FXML private TableColumn<Producto, String> colFechaTotal;
+    @FXML private TableColumn<Producto, LocalDate> colFechaTotal;
 
     @FXML private VBox  rangoBox;
     @FXML private Label lblRangoTotal;
@@ -163,6 +153,8 @@ public class DepreciacionController {
             aplicarFiltro();
         });
 
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
+        com.sibim.util.ConIconos.campo(areaFilter, "mdi2o-office-building-outline");
         FiltroArea.conIconos(areaFilter);
         com.sibim.util.FiltroEscribible.instalar(areaFilter, "Todas las áreas");
         areaFilter.valueProperty().addListener((obs, o, n) -> {
@@ -173,101 +165,92 @@ public class DepreciacionController {
 
     private void setupTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        DialogUtil.setupColumnReset(table, btnResetColumns, null);
         table.setPlaceholder(EmptyStateUtil.build(
             "mdi2c-chart-line",
             "No hay bienes depreciables registrados",
             "Registra bienes con valor y vida útil en la sección Bienes"));
 
-        colNombre.setCellValueFactory(new PropertyValueFactory<>("nombre"));
-        colCategoria.setCellValueFactory(c ->
-            new SimpleStringProperty(c.getValue().getCategoriaNombre() != null
-                ? c.getValue().getCategoriaNombre() : ""));
-        // The short name, the whole CONAC one on hover (19-nov-2026).
-        colCategoria.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
-            @Override protected void updateItem(String v, boolean empty) {
-                super.updateItem(v, empty);
-                setText(empty || v == null ? null : com.sibim.util.CategoriaCorta.de(v));
-                setTooltip(empty || v == null || v.isBlank() ? null : new javafx.scene.control.Tooltip(v));
-            }
-        });
-        colArea.setCellValueFactory(c ->
-            new SimpleStringProperty(c.getValue().getArea() != null ? c.getValue().getArea() : "—"));
-        com.sibim.util.CeldaArea.instalar(colArea);
-        colFechaAdq.setCellValueFactory(c ->
-            new SimpleStringProperty(FormatUtils.formatDate(c.getValue().getFechaAdquisicion())));
-        colVidaUtil.setCellValueFactory(c ->
-            new SimpleStringProperty(anios(c.getValue().getVidaUtilAnios())));
-        // At 1366 px eleven columns went past the edge and «Valor actual», what the screen is for, was
-        // cut (1-dic-2026): shorter titles, the bar with its percentage in one column, and when it
-        // ends («Le quedan» says it) and the percentage alone, in the table's columns menu.
-        com.sibim.util.ColumnasLegibles.fijas(colRestante, colFechaAdq, colVidaUtil, colValorCompra, colValorActual, colDepBar, colFechaTotal);
-        com.sibim.util.ColumnasLegibles.crecen(colNombre, colArea);
-        colRestante.setCellValueFactory(c ->
-            new SimpleStringProperty(vidaUtilRestante(c.getValue())));
-        colRestante.setCellFactory(DialogUtil.badgeCellFactory(item -> {
-            if (item == null || item.equals("—")) return null;
-            if (item.equals("Cumplida")) return "cell-badge-danger";
-            if (item.endsWith("mes") || item.endsWith("meses") || item.startsWith("Este")) return "cell-badge-warning";
-            try {
-                int anios = Integer.parseInt(item.replaceAll("\\D.*", ""));
-                return anios <= 2 ? "cell-badge-warning" : "cell-badge-success";
-            } catch (NumberFormatException ex) { return null; }
-        }));
-        colValorCompra.setCellValueFactory(c ->
-            new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getValorTotal())));
-        colValorActual.setCellValueFactory(c ->
-            new SimpleStringProperty(FormatUtils.formatCurrency(c.getValue().getValorDepreciadoTotal())));
+        // 3-dic-2026 («A»): ten columns of one line cut the name, the category and the área at
+        // 1366 px («ADAPTADOR MONTURA…», «Comunicación S…») with room to spare in the amounts.
+        // Now five of two lines, as Movimientos and Resguardos: the bien with «category · área»
+        // below, the vida útil with what is left of it, the costo with the day it was bought.
+        // 4-dic-2026, as in Bienes: the icon of its categoría in its color (its name on hover)
+        // and its área after a building; the vida útil after an hourglass; the day it was bought
+        // after a calendar; a drawing in each title.
+        colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
+        CeldaDosLineas.instalar(colNombre, DepreciacionController::bien, true);
+
+        // Sorted by when it is used up: the ones about to end first.
+        colVidaUtil.setCellValueFactory(c -> new SimpleObjectProperty<>(fechaDepreciacionTotal(c.getValue())));
+        colVidaUtil.setComparator(java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
+        CeldaDosLineas.instalar(colVidaUtil, p -> vidaUtil(p, LocalDate.now()).conIconoAbajo("mdi2t-timer-sand"), false);
+
+        colValorCompra.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getValorTotal()));
+        colValorCompra.setComparator(java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()));
+        CeldaDosLineas.instalar(colValorCompra, p -> CeldaDosLineas.Lineas.de(
+            FormatUtils.formatCurrency(p.getValorTotal()),
+            p.getFechaAdquisicion() == null ? null : ResguardosController.fechaCorta(p.getFechaAdquisicion()))
+            .conIconoAbajo("mdi2c-calendar-outline"),
+            false, true);
+
+        colValorActual.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getValorDepreciadoTotal()));
+        colValorActual.setComparator(java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()));
+        CeldaDosLineas.instalar(colValorActual, p -> CeldaDosLineas.Lineas.de(
+            FormatUtils.formatCurrency(p.getValorDepreciadoTotal()), null), false, true);
 
         colDepBar.setCellValueFactory(c ->
             new SimpleIntegerProperty(
                 c.getValue().getPorcentajeDepreciado() != null
                     ? c.getValue().getPorcentajeDepreciado() : 0).asObject());
+        // One guinda bar, as Categorías; the color of the semáforo was in three places at once.
         colDepBar.setCellFactory(col -> new TableCell<>() {
-            private final javafx.scene.control.ProgressBar pb = new javafx.scene.control.ProgressBar(0);
+            private final BarraAvance barra = new BarraAvance(0);
             private final Label cuanto = new Label();
-            private final HBox caja = new HBox(8, pb, cuanto);
+            private final HBox caja = new HBox(8, barra, cuanto);
             {
-                pb.setMaxWidth(Double.MAX_VALUE);
-                pb.setMinWidth(24);
-                pb.setPrefWidth(40);
-                pb.getStyleClass().add("depr-bar-cell");
+                barra.getStyleClass().add("cat-barra");
+                barra.setMinWidth(30);
+                barra.setPrefWidth(120);
+                barra.setMaxWidth(120);
+                HBox.setHgrow(barra, javafx.scene.layout.Priority.ALWAYS);
                 cuanto.getStyleClass().add("depr-bar-texto");
-                cuanto.setMinWidth(38);
-                HBox.setHgrow(pb, javafx.scene.layout.Priority.ALWAYS);
+                cuanto.setMinWidth(42);
+                cuanto.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
                 caja.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                caja.setMinWidth(0);
+                setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             }
             @Override protected void updateItem(Integer item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null) { setGraphic(null); return; }
+                if (empty || item == null) { setGraphic(null); setAccessibleText(null); return; }
                 int pct = item;
-                pb.setProgress(Math.min(pct / 100.0, 1.0));
+                barra.setAvance(pct <= 0 ? 0 : Math.max(0.03, Math.min(pct / 100.0, 1.0)));
                 cuanto.setText(pct + " %");
-                pb.getStyleClass().removeAll("depr-bar-low", "depr-bar-mid", "depr-bar-high", "depr-bar-full");
-                pb.getStyleClass().add(
-                    pct >= 100 ? "depr-bar-full" : pct >= 75 ? "depr-bar-high"
-                               : pct >= 50 ? "depr-bar-mid" : "depr-bar-low");
+                setAccessibleText(pct + " % depreciado");
                 setGraphic(caja);
             }
         });
 
-        colPct.setCellValueFactory(c -> {
-            Integer pct = c.getValue().getPorcentajeDepreciado();
-            // The column says «Depreciado (%)»: «43% depreciado» was cut to «43% depreci…» at 1366 px.
-            return new SimpleStringProperty(pct != null ? pct + "%" : "—");
+        colFechaTotal.setCellValueFactory(c -> new SimpleObjectProperty<>(fechaDepreciacionTotal(c.getValue())));
+        colFechaTotal.setComparator(java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
+        colFechaTotal.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(LocalDate f, boolean empty) {
+                super.updateItem(f, empty);
+                setText(empty ? null : f == null ? "—" : ResguardosController.fechaCorta(f));
+            }
         });
-        // As a number: as text «100%» went after «16%» and before «43%» (18-nov-2026).
-        colPct.setComparator(java.util.Comparator.comparingInt(DepreciacionController::porcentaje));
-        colPct.setCellFactory(DialogUtil.badgeCellFactory(item -> {
-            if ("—".equals(item)) return "cell-badge-success";
-            int pct = Integer.parseInt(item.substring(0, item.indexOf('%')));
-            return pct >= 90 ? "cell-badge-danger" : pct >= 50 ? "cell-badge-warning" : "cell-badge-success";
-        }));
-        colFechaTotal.setCellValueFactory(c -> {
-            Producto p = c.getValue();
-            LocalDate fecha = fechaDepreciacionTotal(p);
-            return new SimpleStringProperty(fecha != null ? FormatUtils.formatDate(fecha) : "—");
-        });
+        com.sibim.util.ConIconos.titulo(colNombre, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(colVidaUtil, "mdi2t-timer-sand");
+        com.sibim.util.ConIconos.titulo(colValorCompra, "mdi2c-currency-usd");
+        com.sibim.util.ConIconos.titulo(colValorActual, "mdi2c-cash");
+        com.sibim.util.ConIconos.titulo(colDepBar, "mdi2c-chart-line");
+        com.sibim.util.ConIconos.titulo(colFechaTotal, "mdi2c-calendar-check-outline");
+        com.sibim.util.ColumnasLegibles.fijas(colVidaUtil, colValorCompra, colValorActual, colDepBar, colFechaTotal);
+        com.sibim.util.ColumnasLegibles.crecen(colNombre);
+        com.sibim.util.MenuDeLaTabla.instalar(table, List.of(),
+            List.of(colVidaUtil, colValorCompra, colValorActual, colDepBar, colFechaTotal),
+            DialogUtil.captureColumnReset(table, null), "Columnas que se ven y Restaurar columnas");
+        llenarLaVentana();
 
         colDepBar.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.<TableColumn<Producto, ?>>of(colDepBar));
@@ -319,16 +302,77 @@ public class DepreciacionController {
         ProductoDetailDialog.show(p, table.getScene(), movimientoService, log);
     }
 
-    /** Años (o meses, si falta menos de uno) que le quedan a un bien antes de
-     *  llegar a su valor residual, contando desde hoy. */
-    private static String vidaUtilRestante(Producto p) {
-        LocalDate fechaTotal = fechaDepreciacionTotal(p);
-        if (fechaTotal == null) return "—";
-        LocalDate hoy = LocalDate.now();
-        if (!fechaTotal.isAfter(hoy)) return "Cumplida";
-        long meses = ChronoUnit.MONTHS.between(hoy, fechaTotal);
-        if (meses == 0) return "Este mes";
-        return meses < 12 ? FormatUtils.plural(meses, "mes", "meses") : anios((int) (meses / 12));
+    /** The bien: the icon of its categoría in its color (its name on hover), its name, and below
+     *  its área after a building (4-dic-2026; it was «Cómputo · Dirección de Cultura»). */
+    static CeldaDosLineas.Lineas bien(Producto p) {
+        return CeldaDosLineas.Lineas.de(p.getNombre(), p.getArea() == null || p.getArea().isBlank() ? null : p.getArea().trim())
+            .conCategoria(p.getCategoriaNombre(), p.getCategoriaColor())
+            .conIconoAbajo("mdi2o-office-building-outline");
+    }
+
+    /** «3 años» and below what is left: «le quedan 2 años», «le queda 1 mes», «la cumple este
+     *  mes», or «cumplida en feb 2024» in a lighter gray (3-dic-2026: «Le quedan» was a column
+     *  of its own in three colors). */
+    static CeldaDosLineas.Lineas vidaUtil(Producto p, LocalDate hoy) {
+        String vida = anios(p.getVidaUtilAnios());
+        LocalDate fin = fechaDepreciacionTotal(p);
+        if (fin == null) return CeldaDosLineas.Lineas.de(vida, null);
+        if (!fin.isAfter(hoy))
+            return CeldaDosLineas.Lineas.de(vida, "cumplida en " + mesYAnio(fin)).marcada(CeldaDosLineas.GRIS);
+        long meses = ChronoUnit.MONTHS.between(hoy, fin);
+        String queda = meses == 0 ? "la cumple este mes"
+            : meses < 12 ? (meses == 1 ? "le queda 1 mes" : "le quedan " + meses + " meses")
+            : (meses < 24 ? "le queda 1 año" : "le quedan " + (meses / 12) + " años");
+        return CeldaDosLineas.Lineas.de(vida, queda);
+    }
+
+    /** «feb 2024». */
+    static String mesYAnio(LocalDate f) {
+        String dia = ResguardosController.fechaCorta(f);
+        return dia.substring(dia.indexOf(' ') + 1);
+    }
+
+    /** As tall as what is left of the window under «Detalle por bien» and the filters: scrolled
+     *  down, the table fills it instead of seven rows, and the wheel moves the page first and then
+     *  the rows (3-dic-2026: one had to scroll the page and then the table). */
+    private void llenarLaVentana() {
+        table.sceneProperty().addListener((o, antes, escena) -> {
+            if (escena == null) return;
+            javafx.scene.Node n = table.getParent();
+            while (n != null && !(n instanceof ScrollPane)) n = n.getParent();
+            if (!(n instanceof ScrollPane pagina)) return;
+            Runnable medir = () -> {
+                double arriba = 0;
+                for (javafx.scene.Node x : new javafx.scene.Node[]{seccionTabla, barraFiltros, chipRow})
+                    if (x != null && x.isManaged()) arriba += x.getLayoutBounds().getHeight() + 20;
+                // 20 of the page's bottom padding and 12 of air above «Detalle por bien».
+                double alto = Math.max(300, pagina.getViewportBounds().getHeight() - arriba - 20 - 12);
+                if (Math.abs(table.getPrefHeight() - alto) > 0.5) table.setPrefHeight(alto);
+            };
+            pagina.viewportBoundsProperty().addListener((oo, a, b) -> medir.run());
+            for (javafx.scene.Node x : new javafx.scene.Node[]{seccionTabla, barraFiltros, chipRow})
+                if (x != null) {
+                    x.layoutBoundsProperty().addListener((oo, a, b) -> medir.run());
+                    x.managedProperty().addListener((oo, a, b) -> medir.run());
+                }
+            medir.run();
+            table.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, e -> {
+                double dy = e.getDeltaY();
+                double sobra = pagina.getContent().getLayoutBounds().getHeight() - pagina.getViewportBounds().getHeight();
+                if (dy == 0 || sobra <= 0) return;
+                boolean bajando = dy < 0;
+                boolean filasArriba = !(table.lookup(".virtual-flow") instanceof javafx.scene.control.skin.VirtualFlow<?> flujo)
+                    || flujo.getPosition() <= 0;
+                boolean paginaAbajo = pagina.getVvalue() >= pagina.getVmax() - 1e-6;
+                boolean paginaArriba = pagina.getVvalue() <= pagina.getVmin() + 1e-6;
+                if ((bajando && !paginaAbajo) || (!bajando && filasArriba && !paginaArriba)) {
+                    double rango = pagina.getVmax() - pagina.getVmin();
+                    pagina.setVvalue(Math.max(pagina.getVmin(), Math.min(pagina.getVmax(),
+                        pagina.getVvalue() - dy / sobra * rango)));
+                    e.consume();
+                }
+            });
+        });
     }
 
     /** «1 año», «3 años» (19-nov-2026: it said «1 años»). */
@@ -382,7 +426,7 @@ public class DepreciacionController {
         table.setItems(FXCollections.observableArrayList(mostrar));
         AnimationUtils.staggerTableRows(table);
         if (lblTotalFiltrado != null)
-            lblTotalFiltrado.setText(mostrar.size() + (mostrar.size() == 1 ? " bien" : " bienes"));
+            lblTotalFiltrado.setText(FormatUtils.plural(mostrar.size(), "bien", "bienes"));
         // The table's placeholder is generic "no data at all" text — without
         // this, filtering (search/área/tarjeta) down to zero results looks
         // identical to a genuinely empty inventory, which is misleading:

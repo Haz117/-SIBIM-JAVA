@@ -21,7 +21,7 @@
                 <Label text="Depreciación de Activos" styleClass="page-title"/>
                 <Label fx:id="helpConcepto" text="?" styleClass="help-badge">
                     <tooltip>
-                        <Tooltip text="¿Cómo funciona? Cada bien pierde valor de forma pareja cada año (depreciación lineal, método de línea recta - SAT México): se resta el mismo monto anual desde su fecha de adquisición hasta llegar a su valor residual al cumplir la vida útil que le asignaste al capturarlo. Sirve para saber cuánto vale hoy cada bien en libros y para planear cuándo conviene darlo de baja o reemplazarlo — revisa la columna &quot;Depreciado el&quot; de la tabla para ver esa fecha por bien."/>
+                        <Tooltip text="¿Cómo funciona? Cada bien pierde valor de forma pareja cada año (depreciación lineal, método de línea recta - SAT México): se resta el mismo monto anual desde su fecha de adquisición hasta llegar a su valor residual al cumplir la vida útil que le asignaste al capturarlo. Sirve para saber cuánto vale hoy cada bien en libros y para planear cuándo conviene darlo de baja o reemplazarlo — en la tabla, &quot;Vida útil&quot; dice cuánto le queda a cada bien y la fecha en que la cumple."/>
                     </tooltip>
                 </Label>
             </HBox>
@@ -54,12 +54,6 @@
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Recalcular depreciación"/></tooltip>
-        </Button>
-        <Button fx:id="btnResetColumns" styleClass="btn-icon-only" contentDisplay="GRAPHIC_ONLY"
-                accessibleText="Restaurar columnas">
-            <graphic><FontIcon iconLiteral="mdi2t-table-refresh" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Restaurar columnas de la tabla a su configuración original (orden, ancho y visibilidad)"
-                              wrapText="true" maxWidth="260"/></tooltip>
         </Button>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
@@ -174,18 +168,16 @@
     </GridPane>
 
     <!-- ══ SECCIÓN TABLA ════════════════════════════════════════════ -->
-    <HBox alignment="CENTER_LEFT" spacing="10">
+    <HBox fx:id="seccionTabla" alignment="CENTER_LEFT" spacing="10">
         <Region styleClass="dash-section-bar"/>
         <Label text="DETALLE POR BIEN" styleClass="dash-section-label"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="lblTotalFiltrado" text="—" styleClass="muted"/>
     </HBox>
 
     <!-- ══ FILTER BAR ════════════════════════════════════════════════ -->
-    <HBox spacing="10" alignment="CENTER_LEFT" styleClass="filter-bar, filter-bar-indigo">
-        <StackPane prefWidth="280">
+    <HBox fx:id="barraFiltros" spacing="10" alignment="CENTER_LEFT" styleClass="filter-bar, filter-bar-indigo">
+        <StackPane prefWidth="320" minWidth="160">
             <TextField fx:id="searchField"
-                       promptText="Buscar por nombre o categoría..."
+                       promptText="Buscar por nombre, categoría o área…"
                        maxWidth="Infinity" styleClass="search-field"/>
             <Button fx:id="btnClearSearch" text="" styleClass="search-clear-btn"
                     StackPane.alignment="CENTER_RIGHT" visible="false"
@@ -194,7 +186,9 @@
                 <tooltip><Tooltip text="Limpiar búsqueda"/></tooltip>
             </Button>
         </StackPane>
-        <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="240"/>
+        <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="240" minWidth="150"/>
+        <!-- «960 bienes»: it was loose at the right, above the bar (3-dic-2026). -->
+        <Label fx:id="lblTotalFiltrado" text="—" styleClass="muted-sm" minWidth="-Infinity"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnClearFilters" text="Limpiar filtros" onAction="#onClearFiltros" styleClass="btn-secondary">
             <tooltip><Tooltip text="Restablecer búsqueda y filtro de área"/></tooltip>
@@ -206,20 +200,18 @@
         <padding><Insets top="0" right="0" bottom="2" left="0"/></padding>
     </HBox>
 
-    <!-- ══ DATA TABLE ═══════════════════════════════════════════════ -->
-    <TableView fx:id="table" prefHeight="360" styleClass="data-table" tableMenuButtonVisible="true">
+    <!-- ══ DATA TABLE ═══════════════════════════════════════════════
+         3-dic-2026 («A»): five columns of two lines instead of ten of one, as Movimientos and
+         Resguardos; as tall as what is left of the window (the controller sets it) instead of
+         seven rows. «Termina el» is in the ⋮, with «Restaurar columnas». -->
+    <TableView fx:id="table" minHeight="300" styleClass="data-table, dep-tabla" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colNombre"      text="Nombre"             prefWidth="190" minWidth="150" sortable="true"/>
-            <TableColumn fx:id="colCategoria"   text="Categoría"          prefWidth="106" minWidth="98" sortable="true"/>
-            <TableColumn fx:id="colArea"        text="Área"               prefWidth="140" minWidth="112" sortable="true"/>
-            <TableColumn fx:id="colFechaAdq"    text="Adquirido"          prefWidth="98" minWidth="96" sortable="true"/>
-            <TableColumn fx:id="colVidaUtil"    text="Vida útil"          prefWidth="80" minWidth="78"  sortable="true"/>
-            <TableColumn fx:id="colRestante"    text="Le quedan"          prefWidth="108" minWidth="106" sortable="true"/>
-            <TableColumn fx:id="colValorCompra" text="Costo"              prefWidth="118" minWidth="116" sortable="true"/>
-            <TableColumn fx:id="colValorActual" text="Valor actual"       prefWidth="118" minWidth="116" sortable="true"/>
-            <TableColumn fx:id="colDepBar"      text="Depreciado"         prefWidth="118" minWidth="104" sortable="true"/>
-            <TableColumn fx:id="colPct"         text="Depreciado (%)"     prefWidth="120" minWidth="135" sortable="true" visible="false"/>
-            <TableColumn fx:id="colFechaTotal"  text="Termina el"         prefWidth="98" minWidth="96" sortable="true" visible="false"/>
+            <TableColumn fx:id="colNombre"      text="Bien"         prefWidth="360" minWidth="220"/>
+            <TableColumn fx:id="colVidaUtil"    text="Vida útil"    prefWidth="170" minWidth="140" maxWidth="230"/>
+            <TableColumn fx:id="colValorCompra" text="Costo"        prefWidth="170" minWidth="150" maxWidth="220"/>
+            <TableColumn fx:id="colValorActual" text="Valor actual" prefWidth="140" minWidth="124" maxWidth="190"/>
+            <TableColumn fx:id="colDepBar"      text="Depreciado"   prefWidth="170" minWidth="130" maxWidth="230"/>
+            <TableColumn fx:id="colFechaTotal"  text="Termina el"   prefWidth="120" minWidth="110" maxWidth="160" visible="false"/>
         </columns>
         <placeholder>
             <VBox alignment="CENTER" spacing="8">

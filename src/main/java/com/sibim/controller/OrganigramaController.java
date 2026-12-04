@@ -248,17 +248,8 @@ public class OrganigramaController {
         orgTree.getChildren().clear();
         String q = filter == null ? "" : filter.toLowerCase();
 
-        Map<String, List<Producto>> rollup = rollupByTopLevelArea();
-        int totalBienes = productosPorArea.values().stream().mapToInt(List::size).sum();
-
-        FlowPane flow = new FlowPane();
-        flow.setHgap(14);
-        flow.setVgap(14);
-        flow.setPadding(new Insets(4, 0, 8, 0));
-
-        Set<String> accessible = SessionManager.getAccessibleAreas();
-
-        for (Map.Entry<String, List<Producto>> entry : rollup.entrySet()) {
+        List<VBox> tarjetas = new ArrayList<>();
+        for (Map.Entry<String, List<Producto>> entry : rollupByTopLevelArea().entrySet()) {
             String areaName = entry.getKey();
             List<Producto> areaProds = entry.getValue();
 
@@ -268,135 +259,24 @@ public class OrganigramaController {
                         || (p.getCodigo() != null && p.getCodigo().toLowerCase().contains(q))))
                 continue;
 
-            long alertas = areaProds.stream()
+            int alertas = (int) areaProds.stream()
                 .filter(p -> p.getEstado() == com.sibim.model.enums.EstadoProducto.VENCIDO)
                 .count();
-
-            VBox card = new VBox(8);
-            card.getStyleClass().add("org-card-view-card");
-            if (alertas >= 3) card.getStyleClass().add("org-card-danger");
-            else if (alertas > 0) card.getStyleClass().add("org-card-warning");
-            card.setOnMouseClicked(e -> dialogs.showAreaProductsDialog(areaName, areaProds, false, searchField.getScene()));
-            AccessibilityUtils.asButton(card, areaName + " — ver bienes");
-
-            // Header row
-            HBox cardHeader = new HBox(8);
-            cardHeader.setAlignment(Pos.CENTER_LEFT);
-            FontIcon bldIcon = new FontIcon("mdi2o-office-building-outline");
-            bldIcon.setIconSize(16);
-            bldIcon.getStyleClass().add("org-section-icon");
-            Label areaLbl = new Label(areaName);
-            areaLbl.getStyleClass().addAll("org-area-name");
-            areaLbl.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(areaLbl, Priority.ALWAYS);
-            cardHeader.getChildren().addAll(bldIcon, areaLbl);
-
-            boolean isMyArea = !SessionManager.isAdmin()
-                && SessionManager.getCurrentUser().getArea() != null
-                && (areaName.equals(SessionManager.getCurrentUser().getArea())
-                    || areaProds.stream().anyMatch(p -> areaName.equals(p.getArea())));
-            if (isMyArea) {
-                Label myBadge = new Label("Tu área");
-                myBadge.getStyleClass().add("org-my-area-badge");
-                cardHeader.getChildren().add(myBadge);
-            }
-
-            // Stats row
-            HBox statsRow = new HBox(10);
-            statsRow.setAlignment(Pos.CENTER_LEFT);
-            Label bienesChip = new Label(FormatUtils.plural(areaProds.size(), "bien", "bienes"));
-            bienesChip.getStyleClass().addAll("org-area-count");
-            Label valorChip = new Label(com.sibim.session.Permisos.pesos(OrganigramaTreeBuilder.valorPatrimonial(areaProds)));
-            valorChip.getStyleClass().add("org-area-valor");
-            statsRow.getChildren().addAll(bienesChip, valorChip);
-
-            // Progress bar (% of total)
-            ProgressBar pb = new ProgressBar(totalBienes > 0 ? (double) areaProds.size() / totalBienes : 0);
-            pb.getStyleClass().addAll("area-bar-pb", "area-bar-pb-1");
-            pb.setMaxWidth(Double.MAX_VALUE);
-
-            // Badges row
-            HBox badgesRow = new HBox(6);
-            badgesRow.setAlignment(Pos.CENTER_LEFT);
-
-            if (alertas > 0) {
-                FontIcon ai = new FontIcon("mdi2a-alert-circle");
-                ai.setIconSize(11);
-                Label alertBadge = new Label(" " + alertas);
-                alertBadge.setGraphic(ai);
-                alertBadge.setContentDisplay(ContentDisplay.LEFT);
-                alertBadge.getStyleClass().addAll("org-alert-badge", "org-alert-badge-clickable");
-                final List<Producto> prodsForAlert = areaProds;
-                alertBadge.setOnMouseClicked(e -> { e.consume(); dialogs.showAreaProductsDialog(areaName, prodsForAlert, true, searchField.getScene()); });
-                AccessibilityUtils.asButton(alertBadge, "Ver bienes con alerta de " + areaName);
-                badgesRow.getChildren().add(alertBadge);
-            }
-
-            // Find resguardos for this top-level area (aggregate parent + children)
-            List<String> children = getChildrenForTopLevel(areaName);
-            List<com.sibim.model.Resguardo> rsgCard = new ArrayList<>(resguardosPorArea.getOrDefault(areaName, List.of()));
-            children.forEach(c -> rsgCard.addAll(resguardosPorArea.getOrDefault(c, List.of())));
-            if (!rsgCard.isEmpty()) {
-                FontIcon ri = new FontIcon("mdi2c-clipboard-account-outline");
-                ri.setIconSize(11);
-                Label rsgBadge = new Label(" " + rsgCard.size());
-                rsgBadge.setGraphic(ri);
-                rsgBadge.setContentDisplay(ContentDisplay.LEFT);
-                rsgBadge.getStyleClass().addAll("org-resguardo-badge", "org-alert-badge-clickable");
-                final List<com.sibim.model.Resguardo> rsgFinal = List.copyOf(rsgCard);
-                rsgBadge.setOnMouseClicked(e -> { e.consume(); dialogs.showResguardosAreaDialog(areaName, rsgFinal, searchField.getScene()); });
-                AccessibilityUtils.asButton(rsgBadge, "Ver resguardos de " + areaName);
-                badgesRow.getChildren().add(rsgBadge);
-            }
-
-            List<Prestamo> prestCard = new ArrayList<>(prestamosPorArea.getOrDefault(areaName, List.of()));
-            children.forEach(c -> prestCard.addAll(prestamosPorArea.getOrDefault(c, List.of())));
-            if (!prestCard.isEmpty()) {
-                FontIcon pi = new FontIcon("mdi2c-clipboard-arrow-right-outline");
-                pi.setIconSize(11);
-                Label prestBadge = new Label(" " + prestCard.size());
-                prestBadge.setGraphic(pi);
-                prestBadge.setContentDisplay(ContentDisplay.LEFT);
-                prestBadge.getStyleClass().addAll("org-prestamo-badge", "org-alert-badge-clickable");
-                final List<Prestamo> prestFinal = List.copyOf(prestCard);
-                prestBadge.setOnMouseClicked(e -> { e.consume(); dialogs.showPrestamosAreaDialog(areaName, prestFinal, searchField.getScene()); });
-                AccessibilityUtils.asButton(prestBadge, "Ver préstamos de " + areaName);
-                badgesRow.getChildren().add(prestBadge);
-            }
-
-            List<Comodato> comodCard = new ArrayList<>(comodatosPorArea.getOrDefault(areaName, List.of()));
-            children.forEach(c -> comodCard.addAll(comodatosPorArea.getOrDefault(c, List.of())));
-            if (!comodCard.isEmpty()) {
-                FontIcon ci = new FontIcon("mdi2h-handshake-outline");
-                ci.setIconSize(11);
-                Label comodBadge = new Label(" " + comodCard.size());
-                comodBadge.setGraphic(ci);
-                comodBadge.setContentDisplay(ContentDisplay.LEFT);
-                comodBadge.getStyleClass().addAll("org-comodato-badge", "org-alert-badge-clickable");
-                final List<Comodato> comodFinal = List.copyOf(comodCard);
-                comodBadge.setOnMouseClicked(e -> { e.consume(); dialogs.showComodatosAreaDialog(areaName, comodFinal, searchField.getScene()); });
-                AccessibilityUtils.asButton(comodBadge, "Ver comodatos de " + areaName);
-                badgesRow.getChildren().add(comodBadge);
-            }
-
-            Tooltip.install(pb, new Tooltip((totalBienes > 0 ? Math.round(100.0 * areaProds.size() / totalBienes) : 0)
-                + " % de los bienes del municipio"));
-            card.getChildren().addAll(cardHeader, statsRow, pb);
-            if (!badgesRow.getChildren().isEmpty()) card.getChildren().add(badgesRow);
-            card.getChildren().add(metricasDe(areaName, areaProds));
-            flow.getChildren().add(card);
+            // «Solo alertas» is on the bar of every view; the cards didn't hear it.
+            if (soloAlertas && alertas == 0) continue;
+            tarjetas.add(tarjeta(areaName, areaProds, alertas));
         }
 
-        if (flow.getChildren().isEmpty()) {
+        if (tarjetas.isEmpty()) {
             FontIcon icon = new FontIcon("mdi2o-office-building-outline");
             icon.setIconSize(44);
             icon.getStyleClass().add("empty-icon-lg");
-            Label msg = new Label(q.isBlank()
-                ? "No hay áreas con bienes registrados"
+            Label msg = new Label(soloAlertas && q.isBlank() ? "Ninguna secretaría tiene alertas"
+                : q.isBlank() ? "No hay áreas con bienes registrados"
                 : "No se encontraron áreas para \"" + filter + "\"");
             msg.getStyleClass().add("empty-state-msg");
-            Label hint = new Label(q.isBlank()
-                ? "Registra bienes con área asignada en la sección Bienes"
+            Label hint = new Label(soloAlertas && q.isBlank() ? "Quita «Solo alertas» para verlas todas"
+                : q.isBlank() ? "Registra bienes con área asignada en la sección Bienes"
                 : "Intenta con otro término de búsqueda");
             hint.getStyleClass().add("empty-state-hint");
             VBox empty = new VBox(10, icon, msg, hint);
@@ -404,10 +284,223 @@ public class OrganigramaController {
             empty.getStyleClass().add("empty-state-pane");
             empty.setPadding(new Insets(48, 24, 48, 24));
             orgTree.getChildren().add(empty);
-        } else {
-            orgTree.getChildren().add(flow);
-            AnimationUtils.staggeredFadeInUp(flow.getChildren(), 220, 40);
+            return;
         }
+
+        // 3-dic-2026: a grid that fills the width, the cards of a row all as tall as the tallest
+        // (the FlowPane left a gap on the right and cards of every height). Three across, fewer
+        // when the window or the text size doesn't leave room.
+        GridPane rejilla = new GridPane();
+        rejilla.setHgap(14);
+        rejilla.setVgap(14);
+        rejilla.setPadding(new Insets(4, 0, 8, 0));
+        int[] columnas = {0};
+        Runnable acomodar = () -> {
+            double ancho = rejilla.getWidth() > 0 ? rejilla.getWidth() : orgTree.getWidth();
+            double minimo = 330 * com.sibim.util.EscalaTexto.factorActual();
+            int n = ancho <= 0 ? 3 : Math.max(1, Math.min(3, (int) ((ancho + 14) / (minimo + 14))));
+            if (n == columnas[0]) return;
+            columnas[0] = n;
+            rejilla.getChildren().clear();
+            rejilla.getColumnConstraints().clear();
+            for (int c = 0; c < n; c++) {
+                ColumnConstraints cc = new ColumnConstraints();
+                cc.setPercentWidth(100.0 / n);
+                cc.setHgrow(Priority.ALWAYS);
+                cc.setFillWidth(true);
+                rejilla.getColumnConstraints().add(cc);
+            }
+            for (int i = 0; i < tarjetas.size(); i++) rejilla.add(tarjetas.get(i), i % n, i / n);
+        };
+        acomodar.run();
+        rejilla.widthProperty().addListener((o, a, b) -> acomodar.run());
+        orgTree.getChildren().add(rejilla);
+        AnimationUtils.staggeredFadeInUp(tarjetas, 220, 40);
+    }
+
+    /** One secretaría (3-dic-2026, «Tarjetas → parejas y sin ligas sueltas»): its name whole, its
+     *  bienes and value, how complete its data is, its counts as the Tabla's badges, its áreas as
+     *  plain words, and «Ver sus bienes». The whole card opens its bienes; the badges open theirs. */
+    private VBox tarjeta(String areaName, List<Producto> areaProds, int alertas) {
+        ResumenSecretaria r = resumenDe(areaName, areaProds);
+        boolean admin = SessionManager.isAdmin();
+
+        VBox card = new VBox(9);
+        card.getStyleClass().add("org-tarjeta");
+        card.setMinWidth(0);
+        card.setMaxHeight(Double.MAX_VALUE);
+        card.setOnMouseClicked(e -> dialogs.showAreaProductsDialog(areaName, areaProds, false, searchField.getScene()));
+        AccessibilityUtils.asButton(card, areaName + ": ver sus bienes");
+
+        // Name, whole (it was cut to «Desarrollo Económico y Tu…»).
+        FontIcon bld = new FontIcon("mdi2o-office-building-outline");
+        bld.setIconSize(16);
+        bld.getStyleClass().add("org-tarjeta-icono");
+        Label nombre = new Label(areaName);
+        nombre.getStyleClass().add("org-tarjeta-nombre");
+        nombre.setWrapText(true);
+        nombre.setMaxWidth(Double.MAX_VALUE);
+        nombre.setMinHeight(Region.USE_PREF_SIZE);
+        HBox.setHgrow(nombre, Priority.ALWAYS);
+        HBox top = new HBox(8, bld, nombre);
+        top.setAlignment(Pos.TOP_LEFT);
+        boolean isMyArea = !admin
+            && SessionManager.getCurrentUser().getArea() != null
+            && (areaName.equals(SessionManager.getCurrentUser().getArea())
+                || areaProds.stream().anyMatch(p -> SessionManager.getCurrentUser().getArea().equals(p.getArea())));
+        if (isMyArea) {
+            Label myBadge = new Label("Tu área");
+            myBadge.getStyleClass().add("org-my-area-badge");
+            myBadge.setMinWidth(Region.USE_PREF_SIZE);
+            top.getChildren().add(myBadge);
+        }
+
+        // Its bienes and its value, each one saying what it is.
+        Label cifra = new Label(FormatUtils.miles(areaProds.size()));
+        cifra.getStyleClass().add("org-tarjeta-cifra");
+        VBox izq = new VBox(1, cifra, leyenda(areaProds.size() == 1 ? "bien" : "bienes"));
+        Label valor = new Label(com.sibim.session.Permisos.pesos(OrganigramaTreeBuilder.valorPatrimonial(areaProds)));
+        valor.getStyleClass().add("org-tarjeta-valor");
+        VBox der = new VBox(1, valor, leyenda("valor patrimonial"));
+        der.setAlignment(Pos.BOTTOM_RIGHT);
+        Region hueco = new Region();
+        HBox.setHgrow(hueco, Priority.ALWAYS);
+        HBox cifras = new HBox(8, izq, hueco, der);
+        cifras.setAlignment(Pos.BOTTOM_LEFT);
+        card.getChildren().addAll(top, cifras);
+
+        if (admin) {
+            // Datos completos, with the same bar as the Tabla's column.
+            Label pct = new Label(r.pctCompletos() + " %");
+            pct.getStyleClass().add("org-tarjeta-pct");
+            HBox cuanto = new HBox(pct);
+            cuanto.setAlignment(Pos.BASELINE_RIGHT);
+            if (!r.faltanDatos().isEmpty()) {
+                List<Producto> faltan = r.faltanDatos();
+                com.sibim.service.CalidadDatosService.Dato dato =
+                    faltan.stream().anyMatch(p -> p.getPrecioCompra() == null || p.getPrecioCompra().signum() == 0) ? com.sibim.service.CalidadDatosService.Dato.PRECIO
+                    : faltan.stream().anyMatch(p -> p.getFechaAdquisicion() == null) ? com.sibim.service.CalidadDatosService.Dato.FECHA
+                    : com.sibim.service.CalidadDatosService.Dato.VIDA_UTIL;
+                Label falta = accion(leyenda(" · faltan " + FormatUtils.miles(faltan.size())),
+                    "Completar los datos de " + areaName,
+                    () -> com.sibim.controller.dialogs.CompletarDatosDialog.show(faltan, dato, () -> loadData(false)));
+                falta.setTooltip(new Tooltip("Abrir Completar datos con los bienes de " + areaName + " a los que les falta"));
+                cuanto.getChildren().add(falta);
+            }
+            Region h2 = new Region();
+            HBox.setHgrow(h2, Priority.ALWAYS);
+            HBox filaDatos = new HBox(leyenda("Datos completos"), h2, cuanto);
+            filaDatos.setAlignment(Pos.BASELINE_LEFT);
+            Region fill = new Region();
+            fill.getStyleClass().add("org-table-fill");
+            StackPane track = new StackPane(fill);
+            track.getStyleClass().add("org-table-track");
+            StackPane.setAlignment(fill, Pos.CENTER_LEFT);
+            fill.maxWidthProperty().bind(track.widthProperty().multiply(r.pctCompletos() / 100.0));
+            Tooltip.install(track, new Tooltip("Con costo, fecha de adquisición y vida útil: lo que la depreciación necesita"));
+            card.getChildren().add(new VBox(4, filaDatos, track));
+        }
+
+        // The Tabla's badges, each with its word; each one opens what it counts.
+        FlowPane insignias = new FlowPane(6, 6);
+        insignias.setAlignment(Pos.CENTER_LEFT);
+        java.util.function.Supplier<javafx.scene.Scene> sc = () -> searchField.getScene();
+        if (admin && enResguardo != null && !r.sinResguardo().isEmpty()) {
+            List<Producto> sin = r.sinResguardo();
+            insignias.getChildren().add(insignia(FormatUtils.miles(sin.size()) + " sin resguardo", "cell-badge-warning",
+                "Ver los bienes de " + areaName + " sin resguardo",
+                () -> dialogs.showAreaProductsDialog(areaName + " — sin resguardo", sin, false, sc.get())));
+        }
+        List<String> children = getChildrenForTopLevel(areaName);
+        List<com.sibim.model.Resguardo> rsgCard = new ArrayList<>(resguardosPorArea.getOrDefault(areaName, List.of()));
+        children.forEach(c -> rsgCard.addAll(resguardosPorArea.getOrDefault(c, List.of())));
+        if (!rsgCard.isEmpty()) {
+            List<com.sibim.model.Resguardo> rsgFinal = List.copyOf(rsgCard);
+            insignias.getChildren().add(insignia(FormatUtils.plural(rsgFinal.size(), "resguardo", "resguardos"), "cell-badge-purple",
+                "Ver los resguardos de " + areaName, () -> dialogs.showResguardosAreaDialog(areaName, rsgFinal, sc.get())));
+        }
+        if (alertas > 0)
+            insignias.getChildren().add(insignia(FormatUtils.plural(alertas, "alerta", "alertas"), "cell-badge-danger",
+                "Ver los bienes con alerta de " + areaName, () -> dialogs.showAreaProductsDialog(areaName, areaProds, true, sc.get())));
+        List<Prestamo> prestCard = new ArrayList<>(prestamosPorArea.getOrDefault(areaName, List.of()));
+        children.forEach(c -> prestCard.addAll(prestamosPorArea.getOrDefault(c, List.of())));
+        if (!prestCard.isEmpty()) {
+            List<Prestamo> prestFinal = List.copyOf(prestCard);
+            insignias.getChildren().add(insignia(FormatUtils.plural(prestFinal.size(), "préstamo", "préstamos"), "cell-badge-blue",
+                "Ver los préstamos de " + areaName, () -> dialogs.showPrestamosAreaDialog(areaName, prestFinal, sc.get())));
+        }
+        List<Comodato> comodCard = new ArrayList<>(comodatosPorArea.getOrDefault(areaName, List.of()));
+        children.forEach(c -> comodCard.addAll(comodatosPorArea.getOrDefault(c, List.of())));
+        if (!comodCard.isEmpty()) {
+            List<Comodato> comodFinal = List.copyOf(comodCard);
+            insignias.getChildren().add(insignia(FormatUtils.plural(comodFinal.size(), "comodato", "comodatos"), "cell-badge-teal",
+                "Ver los comodatos de " + areaName, () -> dialogs.showComodatosAreaDialog(areaName, comodFinal, sc.get())));
+        }
+        if (admin && r.areas() > 0) {
+            Label cuentas = accion(leyenda(r.avanceCorto()), "Ver el avance de las áreas", this::onAvanceAreas);
+            cuentas.setTooltip(new Tooltip("Los tres pasos de cada área: entrar a SIBIM, revisar sus bienes y confirmar etiquetas"));
+            insignias.getChildren().add(cuentas);
+        }
+        if (!insignias.getChildren().isEmpty()) card.getChildren().add(insignias);
+
+        // Its áreas as words: «Sus áreas (4): Mujer 37 · Dirección Jurídica 36 · … · y 1 más».
+        List<Map.Entry<String, Integer>> deps = r.dependencias();
+        javafx.scene.text.TextFlow sus = new javafx.scene.text.TextFlow();
+        if (deps.isEmpty()) {
+            sus.getChildren().add(texto("Sin dependencias", "org-tarjeta-deps-titulo"));
+        } else {
+            StringBuilder lista = new StringBuilder();
+            for (int i = 0; i < Math.min(3, deps.size()); i++) {
+                if (i > 0) lista.append(" · ");
+                lista.append(corto(deps.get(i).getKey())).append(' ').append(FormatUtils.miles(deps.get(i).getValue()));
+            }
+            if (deps.size() > 3) lista.append(" · y ").append(deps.size() - 3).append(" más");
+            sus.getChildren().addAll(texto("Sus áreas (" + deps.size() + "): ", "org-tarjeta-deps-titulo"),
+                texto(lista.toString(), "org-tarjeta-deps"));
+        }
+        VBox caja = new VBox(sus);
+        caja.getStyleClass().add("org-tarjeta-deps-caja");
+        VBox.setVgrow(caja, Priority.ALWAYS);
+        card.getChildren().add(caja);
+
+        Label ver = new Label("Ver sus bienes ›");
+        ver.getStyleClass().add("org-tarjeta-ver");
+        HBox pie = new HBox(ver);
+        pie.setAlignment(Pos.CENTER_RIGHT);
+        card.getChildren().add(pie);
+        return card;
+    }
+
+    private static Label leyenda(String texto) {
+        Label l = new Label(texto);
+        l.getStyleClass().add("org-tarjeta-leyenda");
+        l.setMinWidth(Region.USE_PREF_SIZE);
+        return l;
+    }
+
+    private static javafx.scene.text.Text texto(String s, String clase) {
+        javafx.scene.text.Text t = new javafx.scene.text.Text(s);
+        t.getStyleClass().add(clase);
+        return t;
+    }
+
+    /** Words of a card that do something: they look like the rest until the mouse is on them; their
+     *  click is their own, not the card's. */
+    private static Label accion(Label l, String paraLector, Runnable hacer) {
+        l.getStyleClass().add("org-tarjeta-accion");
+        l.setOnMouseClicked(e -> { e.consume(); hacer.run(); });
+        AccessibilityUtils.asButton(l, paraLector);
+        return l;
+    }
+
+    /** One of the Tabla's badges (same colors), clickable. */
+    private static Label insignia(String texto, String color, String paraLector, Runnable hacer) {
+        Label l = new Label(texto);
+        l.getStyleClass().addAll("cell-badge", color, "org-tarjeta-insignia");
+        l.setMinWidth(Region.USE_PREF_SIZE);
+        l.setOnMouseClicked(e -> { e.consume(); hacer.run(); });
+        AccessibilityUtils.asButton(l, paraLector);
+        return l;
     }
 
     /** An área was dropped on another column of the "Acomodar" board: a
@@ -891,96 +984,6 @@ public class OrganigramaController {
         return ResumenSecretaria.de(areaName, prods, getChildrenForTopLevel(areaName), enResguardo, avancePorArea, productosPorArea);
     }
 
-    /** A link inside a clickable card: its click is its own, not the card's. */
-    private static Hyperlink liga(String texto, Runnable accion) {
-        Hyperlink h = new Hyperlink(texto);
-        h.setPadding(Insets.EMPTY);
-        h.getStyleClass().add("org-card-liga");
-        h.setOnAction(e -> accion.run());
-        h.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_CLICKED, javafx.event.Event::consume);
-        return h;
-    }
-
-    /** Under a card's badges (18-nov-2026, «siento que es muy simple»): how complete its data
-     *  is, what has no resguardo, how its áreas go and its dependencias — each one opens. */
-    private VBox metricasDe(String areaName, List<Producto> areaProds) {
-        ResumenSecretaria r = resumenDe(areaName, areaProds);
-        javafx.scene.Scene escena = searchField.getScene();
-        GridPane g = new GridPane();
-        g.setHgap(8);
-        g.setVgap(5);
-        int fila = 0;
-        if (SessionManager.isAdmin()) {
-            Label lDatos = new Label("Datos completos");
-            lDatos.getStyleClass().add("org-card-metrica");
-            ProgressBar barra = new ProgressBar(r.pctCompletos() / 100.0);
-            barra.getStyleClass().addAll("area-bar-pb", "area-bar-pb-1", "org-card-barra");
-            barra.setPrefWidth(70);
-            Tooltip.install(barra, new Tooltip("Con costo, fecha de adquisición y vida útil: lo que la depreciación necesita"));
-            HBox datos = new HBox(6, barra, new Label(r.pctCompletos() + " %"));
-            datos.setAlignment(Pos.CENTER_LEFT);
-            if (!r.faltanDatos().isEmpty()) {
-                List<Producto> faltan = r.faltanDatos();
-                com.sibim.service.CalidadDatosService.Dato dato =
-                    faltan.stream().anyMatch(p -> p.getPrecioCompra() == null || p.getPrecioCompra().signum() == 0) ? com.sibim.service.CalidadDatosService.Dato.PRECIO
-                    : faltan.stream().anyMatch(p -> p.getFechaAdquisicion() == null) ? com.sibim.service.CalidadDatosService.Dato.FECHA
-                    : com.sibim.service.CalidadDatosService.Dato.VIDA_UTIL;
-                Hyperlink completar = liga("faltan " + String.format("%,d", faltan.size()),
-                    () -> com.sibim.controller.dialogs.CompletarDatosDialog.show(faltan, dato, () -> loadData(false)));
-                completar.setTooltip(new Tooltip("Abrir Completar datos con los bienes de " + areaName + " a los que les falta"));
-                datos.getChildren().add(completar);
-            }
-            g.addRow(fila++, lDatos, datos);
-
-            Label lRes = new Label("Resguardo");
-            lRes.getStyleClass().add("org-card-metrica");
-            Node res;
-            if (enResguardo == null) res = new Label("—");
-            else if (r.sinResguardo().isEmpty()) res = new Label("Todos tienen");
-            else {
-                List<Producto> sin = r.sinResguardo();
-                res = liga(FormatUtils.plural(sin.size(), "bien sin resguardo", "bienes sin resguardo"),
-                    () -> dialogs.showAreaProductsDialog(areaName + " — sin resguardo", sin, false, escena));
-            }
-            g.addRow(fila++, lRes, res);
-
-            Label lAreas = new Label("Sus áreas");
-            lAreas.getStyleClass().add("org-card-metrica");
-            Hyperlink avance = liga(r.avanceEnPalabras(), this::onAvanceAreas);
-            avance.setTooltip(new Tooltip("Los tres pasos de cada área: entrar a SIBIM, revisar sus bienes y confirmar etiquetas"));
-            g.addRow(fila++, lAreas, avance);
-        }
-        if (!r.dependencias().isEmpty()) {
-            Label lDeps = new Label("Dependencias");
-            lDeps.getStyleClass().add("org-card-metrica");
-            FlowPane deps = new FlowPane(8, 2);
-            int mostradas = 0;
-            for (var d : r.dependencias()) {
-                if (mostradas == 3) break;
-                String dep = d.getKey();
-                deps.getChildren().add(liga(corto(dep) + " " + d.getValue(),
-                    () -> dialogs.showAreaProductsDialog(dep, productosPorArea.getOrDefault(dep, List.of()), false, escena)));
-                mostradas++;
-            }
-            if (r.dependencias().size() > 3) {
-                Label mas = new Label("y " + (r.dependencias().size() - 3) + " más");
-                mas.getStyleClass().add("muted-sm");
-                deps.getChildren().add(mas);
-            }
-            GridPane.setValignment(lDeps, javafx.geometry.VPos.TOP);
-            g.addRow(fila++, lDeps, deps);
-        }
-        javafx.scene.layout.ColumnConstraints c0 = new javafx.scene.layout.ColumnConstraints();
-        c0.setMinWidth(Region.USE_PREF_SIZE);
-        javafx.scene.layout.ColumnConstraints c1 = new javafx.scene.layout.ColumnConstraints();
-        c1.setHgrow(Priority.ALWAYS);
-        g.getColumnConstraints().addAll(c0, c1);
-        VBox v = new VBox(g);
-        v.getStyleClass().add("org-card-metricas");
-        if (fila == 0) { v.setVisible(false); v.setManaged(false); }
-        return v;
-    }
-
     /** «Dirección de Catastro» → «Catastro», «Tesorería — Ingresos» → «Ingresos»: the card is narrow. */
     static String corto(String area) {
         String s = area;
@@ -988,7 +991,7 @@ public class OrganigramaController {
         if (raya > 0) s = s.substring(raya + 3);
         for (String quita : List.of("Dirección de ", "Dirección del ", "Secretaría de ", "Coordinación de ", "Instancia Municipal de la ", "Instancia Municipal de "))
             if (s.startsWith(quita)) { s = s.substring(quita.length()); break; }
-        return s.length() > 26 ? s.substring(0, 25) + "…" : s;
+        return s;   // the cards' text wraps now: no need to cut it
     }
 
     private static final double ORG_TABLE_ROW = 54;

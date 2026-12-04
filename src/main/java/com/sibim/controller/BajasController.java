@@ -58,14 +58,17 @@ public class BajasController {
     @FXML private ComboBox<Integer> anioFilter;
     @FXML private TableView<Producto> table;
     @FXML private TableColumn<Producto, LocalDate> colFecha;
-    @FXML private TableColumn<Producto, String> colCodigo, colNombre, colArea, colMotivo, colSolicitud,
-        colDestino, colDictamen, colActa, colValor, colDefinitiva;
+    @FXML private TableColumn<Producto, String> colBien, colCodigo, colArea, colMotivo, colPapeles, colSolicitud,
+        colDestino, colDictamen, colActa, colValor, colDefinitiva, colEstado;
     @FXML private Button btnActa, btnFicha, btnReactivar, btnDefinitiva;
-    @FXML private ToggleButton chipTodas, chipProceso, chipDefinitivas;
     @FXML private javafx.scene.layout.HBox avisoSolicitudes;
     @FXML private Label lblSolicitudes;
     @FXML private Button btnSolicitudes;
-    private final ToggleGroup chips = new ToggleGroup();
+    /** Todas · En proceso · Definitivas with how many each has (4-dic-2026; they were three
+     *  small chips with the number in their text). */
+    @FXML private javafx.scene.layout.HBox pestanas;
+    private com.sibim.util.Pestanas<String> tabs;
+    static final String TODAS = "TODAS", EN_PROCESO = "EN_PROCESO", DEFINITIVAS = "DEFINITIVAS";
 
     private final ProductoService productoService = new ProductoService();
     private final MovimientoService movimientoService = new MovimientoService();
@@ -115,12 +118,17 @@ public class BajasController {
         btnReactivar.setManaged(admin);
         btnDefinitiva.setVisible(admin);
         btnDefinitiva.setManaged(admin);
-        for (ToggleButton chip : List.of(chipTodas, chipProceso, chipDefinitivas)) {
-            chip.setToggleGroup(chips);
-            chip.setOnAction(e -> aplicarFiltros());
-        }
-        // A chip pressed again stays on: one of the three is always the view.
-        chips.selectedToggleProperty().addListener((o, antes, ahora) -> { if (ahora == null && antes != null) antes.setSelected(true); });
+        tabs = new com.sibim.util.Pestanas<>(pestanas);
+        tabs.agregar(TODAS, "mdi2f-format-list-bulleted", "Todas", "Todos los bienes dados de baja",
+                com.sibim.util.Pestanas.Tono.NORMAL)
+            .agregar(EN_PROCESO, "mdi2c-clock-outline", "En proceso",
+                "Dados de baja cuyo destino final (destrucción, donación, subasta…) todavía no se ejecuta",
+                com.sibim.util.Pestanas.Tono.AVISO)
+            .agregar(DEFINITIVAS, "mdi2l-lock-outline", "Definitivas",
+                "El destino final ya se ejecutó con su documento; ya no se pueden reactivar",
+                com.sibim.util.Pestanas.Tono.GRIS);
+        tabs.alCambiar(k -> aplicarFiltros());
+        setupColumnas();
 
         colFecha.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getFechaBaja()));
         colFecha.setCellFactory(col -> new TableCell<>() {
@@ -130,7 +138,6 @@ public class BajasController {
             }
         });
         colCodigo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getCodigo()));
-        colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
         colArea.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getArea()));
         colMotivo.setCellValueFactory(c -> new SimpleStringProperty(motivo(c.getValue())));
         colSolicitud.setCellValueFactory(c -> new SimpleStringProperty(
@@ -145,8 +152,8 @@ public class BajasController {
 
         // Eleven columns on a laptop screen: the long texts take two lines (the row has room
         // for them) and are cut after that, so the whole text is one hover away.
-        List<TableColumn<Producto, String>> dosLineas = List.of(colNombre, colArea, colMotivo);
-        for (TableColumn<Producto, String> col : List.of(colNombre, colArea, colMotivo, colDictamen, colDefinitiva))
+        List<TableColumn<Producto, String>> dosLineas = List.of(colArea);
+        for (TableColumn<Producto, String> col : List.of(colArea, colDictamen, colDefinitiva))
             col.setCellFactory(c -> new TableCell<>() {
                 { if (dosLineas.contains(col)) setWrapText(true); }
                 /** Two lines at most: a long motivo doesn't make its row taller than the rest. */
@@ -172,8 +179,11 @@ public class BajasController {
         table.setPlaceholder(com.sibim.util.EmptyStateUtil.build("mdi2a-archive-arrow-down-outline",
             "No hay bienes dados de baja", "Saldrán aquí, con su acta"));
         com.sibim.util.Esqueleto.conCirculo(table, spinner);
-        colFecha.setSortType(TableColumn.SortType.DESCENDING);
-        table.getSortOrder().setAll(List.of(colFecha));
+        // The newest first (cargar sorts them): a hidden column can't be the table's order.
+        com.sibim.util.MenuDeLaTabla.instalar(table, List.of(),
+            List.of(colMotivo, colPapeles, colValor, colEstado, colFecha, colCodigo, colArea, colSolicitud,
+                colDestino, colDictamen, colActa, colDefinitiva),
+            DialogUtil.captureColumnReset(table, null), "Columnas que se ven y Restaurar columnas");
 
         // Several at once for the baja definitiva: one acta de destrucción covers a lot.
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -192,6 +202,9 @@ public class BajasController {
         });
 
         searchField.textProperty().addListener((o, a, b) -> aplicarFiltros());
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
+        com.sibim.util.ConIconos.campo(areaFilter, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.campo(anioFilter, "mdi2c-calendar-range");
         FiltroArea.conIconos(areaFilter);
         com.sibim.util.FiltroEscribible.instalar(areaFilter, "Todas las áreas");
         areaFilter.valueProperty().addListener((o, a, b) -> aplicarFiltros());
@@ -268,7 +281,9 @@ public class BajasController {
 
     private void cargar() {
         DialogUtil.loadAsync(spinner, rootPane.getScene(),
-            () -> productoService.getAllIncludingBaja().stream().filter(Producto::isDadoDeBaja).toList(),
+            () -> productoService.getAllIncludingBaja().stream().filter(Producto::isDadoDeBaja)
+                .sorted(java.util.Comparator.comparing(Producto::getFechaBaja,
+                    java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))).toList(),
             lista -> {
                 bajas.setAll(lista);
                 Integer anio = anioFilter.getValue();
@@ -309,28 +324,129 @@ public class BajasController {
         lblValor.setText(FormatUtils.formatCurrency(bajas.stream().map(Producto::getValorTotal)
             .reduce(BigDecimal.ZERO, BigDecimal::add)));
         lblSinSolicitud.setText(String.valueOf(bajas.stream().filter(p -> folioSolicitud(p) == null).count()));
-        long definitivas = bajas.stream().filter(Producto::isBajaDefinitiva).count();
-        chipTodas.setText("Todas (" + bajas.size() + ")");
-        chipProceso.setText("En proceso (" + (bajas.size() - definitivas) + ")");
-        chipDefinitivas.setText("Definitivas (" + definitivas + ")");
     }
 
     private void aplicarFiltros() {
         String q = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase();
         String area = areaFilter.getValue();
         Integer anio = anioFilter.getValue();
-        boolean soloProceso = chipProceso.isSelected(), soloDefinitivas = chipDefinitivas.isSelected();
-        filtradas.setPredicate(p -> {
-            if (soloProceso && p.isBajaDefinitiva()) return false;
-            if (soloDefinitivas && !p.isBajaDefinitiva()) return false;
+        java.util.function.Predicate<Producto> sinPestana = p -> {
             if (area != null && !area.equals(p.getArea())) return false;
             if (anio != null && (p.getFechaBaja() == null || p.getFechaBaja().getYear() != anio)) return false;
             if (q.isEmpty()) return true;
             // Every word, without accents (2-dic-2026: «tesoreria» found nothing), and also
             // by número anterior, serie and resguardante, as in Bienes.
             return DialogUtil.coincide(textoDeBusqueda(p), q);
-        });
+        };
+        // Each tab with how many it has with the other filters.
+        List<Producto> base = bajas.stream().filter(sinPestana).toList();
+        long definitivas = base.stream().filter(Producto::isBajaDefinitiva).count();
+        tabs.numero(TODAS, base.size());
+        tabs.numero(EN_PROCESO, (int) (base.size() - definitivas));
+        tabs.numero(DEFINITIVAS, (int) definitivas);
+        String pestana = tabs.elegida();
+        filtradas.setPredicate(p -> sinPestana.test(p) && enPestana(p, pestana));
         lblResultados.setText(FormatUtils.plural(filtradas.size(), "resultado", "resultados"));
+    }
+
+    static boolean enPestana(Producto p, String pestana) {
+        if (EN_PROCESO.equals(pestana)) return !p.isBajaDefinitiva();
+        if (DEFINITIVAS.equals(pestana)) return p.isBajaDefinitiva();
+        return true;
+    }
+
+    // ── Columnas (4-dic-2026, as in Bienes) ──────────────────────────────
+
+    /** The drawing of each motivo of the solicitud de baja. */
+    static String iconoDeMotivo(String motivo) {
+        String m = motivo == null ? "" : java.text.Normalizer.normalize(motivo, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        if (m.contains("inservible") || m.contains("descompuest")) return "mdi2h-hammer-wrench";
+        if (m.contains("obsolet")) return "mdi2t-timer-sand";
+        if (m.contains("desgaste")) return "mdi2r-reload";
+        if (m.contains("robo")) return "mdi2a-alert-octagon-outline";
+        if (m.contains("extravi")) return "mdi2m-map-marker-question-outline";
+        if (m.contains("siniestro")) return "mdi2f-fire";
+        return "mdi2f-file-document-edit-outline";
+    }
+
+    private void setupColumnas() {
+        colBien.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
+        com.sibim.util.CeldaDosLineas.instalar(colBien, p -> com.sibim.util.CeldaDosLineas.Lineas
+            .conCodigo(p.getNombre(), p.getCodigo(), p.getArea())
+            .conCategoria(p.getCategoriaNombre(), p.getCategoriaColor())
+            .conIconoAbajo("mdi2b-barcode"), true);
+        colMotivo.setCellValueFactory(c -> new SimpleStringProperty(motivo(c.getValue())));
+        com.sibim.util.CeldaDosLineas.instalar(colMotivo, p -> com.sibim.util.CeldaDosLineas.Lineas
+            .de(motivo(p).isBlank() ? "Sin motivo" : motivo(p), p.getFechaBaja() == null ? null
+                : ResguardosController.fechaCorta(p.getFechaBaja()))
+            .conIconoArriba(iconoDeMotivo(motivo(p))).conIconoAbajo("mdi2c-calendar-outline"), false);
+        colPapeles.setCellFactory(col -> new TableCell<>() {
+            private final javafx.scene.layout.VBox solicitud = papel("Solicitud");
+            private final javafx.scene.layout.VBox dictamen = papel("Dictamen");
+            private final javafx.scene.layout.VBox acta = papel("Acta");
+            private final javafx.scene.layout.HBox caja = new javafx.scene.layout.HBox(12, solicitud, dictamen, acta);
+            private final Tooltip tip = new Tooltip();
+            { caja.setAlignment(javafx.geometry.Pos.CENTER_LEFT); }
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                setText(null);
+                Producto p = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (p == null) { setGraphic(null); setTooltip(null); setAccessibleText(null); return; }
+                String[] que = { folioSolicitud(p), p.getDictamenBaja(), p.getNumeroActaBaja() };
+                javafx.scene.layout.VBox[] cajas = { solicitud, dictamen, acta };
+                String[] nombres = { "Solicitud", "Dictamen", "Acta" };
+                StringBuilder dice = new StringBuilder();
+                for (int i = 0; i < 3; i++) {
+                    boolean hay = que[i] != null && !que[i].isBlank();
+                    cajas[i].getStyleClass().setAll("baja-papel", hay ? "baja-papel-si" : "baja-papel-no");
+                    ((org.kordamp.ikonli.javafx.FontIcon) cajas[i].getChildren().get(0))
+                        .setIconLiteral(hay ? "mdi2f-file-check-outline" : "mdi2f-file-question-outline");
+                    if (i > 0) dice.append('\n');
+                    dice.append(nombres[i]).append(": ").append(hay ? que[i].trim() : "falta");
+                }
+                tip.setText(dice.toString());
+                setTooltip(tip);
+                setAccessibleText(dice.toString().replace('\n', ','));
+                setGraphic(caja);
+            }
+        });
+        if (!colValor.getStyleClass().contains("col-derecha")) colValor.getStyleClass().add("col-derecha");
+        colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().isBajaDefinitiva() ? "Definitiva" : "En proceso"));
+        colEstado.setCellFactory(col -> new TableCell<>() {
+            private final Label pastilla = new Label();
+            private final Tooltip tip = new Tooltip();
+            { pastilla.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE); tip.setWrapText(true); tip.setMaxWidth(300); }
+            @Override protected void updateItem(String palabra, boolean empty) {
+                super.updateItem(palabra, empty);
+                setText(null);
+                Producto p = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (p == null || palabra == null) { setGraphic(null); setTooltip(null); return; }
+                boolean def = p.isBajaDefinitiva();
+                pastilla.setText(palabra);
+                pastilla.getStyleClass().setAll("label", "cell-badge", def ? "cell-badge-muted" : "cell-badge-warning");
+                com.sibim.util.ConIconos.pastilla(pastilla, def ? "mdi2l-lock-outline" : "mdi2c-clock-outline");
+                tip.setText(def ? "Definitiva: " + definitiva(p)
+                    : "En proceso: falta ejecutar su destino final (destrucción, donación, subasta…)");
+                setTooltip(tip);
+                setGraphic(pastilla);
+            }
+        });
+        com.sibim.util.ConIconos.titulo(colBien, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(colMotivo, "mdi2f-file-document-edit-outline");
+        com.sibim.util.ConIconos.titulo(colPapeles, "mdi2f-file-document-multiple-outline");
+        com.sibim.util.ConIconos.titulo(colValor, "mdi2c-currency-usd");
+        com.sibim.util.ConIconos.titulo(colEstado, "mdi2c-clipboard-check-outline");
+    }
+
+    private static javafx.scene.layout.VBox papel(String nombre) {
+        org.kordamp.ikonli.javafx.FontIcon f = com.sibim.util.ConIconos.icono("mdi2f-file-question-outline", "baja-papel-icono");
+        Label t = new Label(nombre);
+        t.getStyleClass().add("baja-papel-texto");
+        javafx.scene.layout.VBox v = new javafx.scene.layout.VBox(1, f, t);
+        v.setAlignment(javafx.geometry.Pos.CENTER);
+        v.getStyleClass().add("baja-papel");
+        return v;
     }
 
     static String textoDeBusqueda(Producto p) {
@@ -348,7 +464,7 @@ public class BajasController {
         searchField.clear();
         areaFilter.setValue(null);
         anioFilter.setValue(null);
-        chipTodas.setSelected(true);
+        tabs.elegir(TODAS);
         aplicarFiltros();
     }
 

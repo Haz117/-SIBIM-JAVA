@@ -113,18 +113,24 @@ public class DashboardService {
     }
 
     /** Panel ejecutivo (tesorería/presidencia): % del patrimonio ya
-     *  depreciado y qué bienes cumplen su vida útil este año — a diferencia
-     *  de {@link #cargarResumen}, esto recorre el inventario completo (la
-     *  depreciación se calcula en Java por bien, no hay agregado en SQL), así
-     *  que se calcula bajo demanda en vez de cada 30 s. */
+     *  depreciado y qué bienes ya cumplieron su vida útil o la cumplen en los
+     *  próximos 12 meses — a diferencia de {@link #cargarResumen}, esto recorre
+     *  el inventario completo (la depreciación se calcula en Java por bien, no
+     *  hay agregado en SQL), así que se calcula bajo demanda en vez de cada 30 s.
+     *  3-dic-2026: antes listaba solo los que terminaban «este año» (en diciembre
+     *  ya casi todos habían pasado, y los de años anteriores no salían nunca). */
     public ResumenEjecutivo calcularResumenEjecutivo() throws SQLException {
+        return calcularResumenEjecutivo(LocalDate.now());
+    }
+
+    ResumenEjecutivo calcularResumenEjecutivo(LocalDate hoy) throws SQLException {
         List<Producto> activos = productoRepo.findAll(false);
         BigDecimal valorCompraTotal = BigDecimal.ZERO;
         BigDecimal valorDepreciadoTotal = BigDecimal.ZERO;
         int conDatosDepreciacion = 0;
-        int finVidaUtilEsteAnio = 0;
-        List<Producto> bienesFinVidaUtil = new ArrayList<>();
-        int anioActual = LocalDate.now().getYear();
+        List<Producto> yaCumplieron = new ArrayList<>();
+        List<Producto> proximos = new ArrayList<>();
+        LocalDate enUnAnio = hoy.plusMonths(12);
 
         for (Producto p : activos) {
             BigDecimal valorDep = p.getValorDepreciadoTotal();
@@ -133,12 +139,13 @@ public class DashboardService {
             valorCompraTotal = valorCompraTotal.add(p.getValorTotal());
             valorDepreciadoTotal = valorDepreciadoTotal.add(valorDep);
 
-            LocalDate finVidaUtil = p.getFechaAdquisicion().plusYears(p.getVidaUtilAnios());
-            if (finVidaUtil.getYear() == anioActual) {
-                finVidaUtilEsteAnio++;
-                bienesFinVidaUtil.add(p);
-            }
+            LocalDate fin = finVidaUtil(p);
+            if (!fin.isAfter(hoy)) yaCumplieron.add(p);
+            else if (!fin.isAfter(enUnAnio)) proximos.add(p);
         }
+        java.util.Comparator<Producto> porFin = java.util.Comparator.comparing(DashboardService::finVidaUtil);
+        yaCumplieron.sort(porFin);
+        proximos.sort(porFin);
 
         double porcentajeDepreciado = valorCompraTotal.signum() > 0
             ? valorCompraTotal.subtract(valorDepreciadoTotal)
@@ -147,7 +154,12 @@ public class DashboardService {
             : 0.0;
 
         return new ResumenEjecutivo(activos.size(), conDatosDepreciacion, valorCompraTotal,
-            valorDepreciadoTotal, porcentajeDepreciado, finVidaUtilEsteAnio, bienesFinVidaUtil);
+            valorDepreciadoTotal, porcentajeDepreciado, List.copyOf(yaCumplieron), List.copyOf(proximos));
+    }
+
+    /** The day a bien's vida útil ends; only for bienes with depreciation data. */
+    public static LocalDate finVidaUtil(Producto p) {
+        return p.getFechaAdquisicion().plusYears(p.getVidaUtilAnios());
     }
 
     public record ResumenEjecutivo(
@@ -156,8 +168,10 @@ public class DashboardService {
             BigDecimal valorCompraTotal,
             BigDecimal valorDepreciadoTotal,
             double porcentajeDepreciado,
-            int bienesFinVidaUtilEsteAnio,
-            List<Producto> bienesFinVidaUtil) {}
+            /** Their vida útil already ended (oldest first): candidates for baja. */
+            List<Producto> yaCumplieronVidaUtil,
+            /** It ends within the next 12 months (soonest first). */
+            List<Producto> cumplenEn12Meses) {}
 
     public record Resumen(
             ProductoRepository.ProductoStats stats,

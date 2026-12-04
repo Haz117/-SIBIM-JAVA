@@ -8,6 +8,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,13 +23,18 @@ class FilterPresetPanel {
     private final ComboBox<String> areaFilter;
     private final ComboBox<String> resguardanteFilter;
     private final ToggleGroup estadoChipGroup;
+    private final DatePicker desde, hasta;
+    private final java.util.function.BooleanSupplier sinEtiquetar;
+    private final java.util.function.Consumer<Boolean> ponerSinEtiquetar;
     private final Runnable onApply;
     private List<FilterPreset> presets = new ArrayList<>();
 
     FilterPresetPanel(FlowPane presetsBar, HBox presetsHeader,
                       ComboBox<Categoria> categoriaFilter, TextField searchField,
                       ComboBox<String> areaFilter, ComboBox<String> resguardanteFilter,
-                      ToggleGroup estadoChipGroup, Runnable onApply) {
+                      ToggleGroup estadoChipGroup, DatePicker desde, DatePicker hasta,
+                      java.util.function.BooleanSupplier sinEtiquetar,
+                      java.util.function.Consumer<Boolean> ponerSinEtiquetar, Runnable onApply) {
         this.presetsBar        = presetsBar;
         this.presetsHeader     = presetsHeader;
         this.categoriaFilter   = categoriaFilter;
@@ -36,6 +42,10 @@ class FilterPresetPanel {
         this.areaFilter        = areaFilter;
         this.resguardanteFilter = resguardanteFilter;
         this.estadoChipGroup   = estadoChipGroup;
+        this.desde             = desde;
+        this.hasta             = hasta;
+        this.sinEtiquetar      = sinEtiquetar;
+        this.ponerSinEtiquetar = ponerSinEtiquetar;
         this.onApply           = onApply;
     }
 
@@ -67,7 +77,8 @@ class FilterPresetPanel {
         Button del = new Button();
         del.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2c-close"));
         del.getStyleClass().add("preset-chip-delete");
-        del.setTooltip(new Tooltip("Eliminar acceso rápido"));
+        del.setTooltip(new Tooltip("Quitar este filtro guardado"));
+        del.setAccessibleText("Quitar el filtro guardado «" + fp.name() + "»");
         del.setOnAction(e -> {
             presets.remove(fp);
             FilterPresetStore.save(presets);
@@ -81,7 +92,7 @@ class FilterPresetPanel {
     }
 
     private String buildTooltip(FilterPreset fp) {
-        var sb = new StringBuilder("Aplicar filtros guardados:\n");
+        var sb = new StringBuilder("Al abrirlo filtra por:\n");
         if (fp.search() != null && !fp.search().isBlank())
             sb.append("  Búsqueda: ").append(fp.search()).append("\n");
         if (fp.categoriaId() != null) {
@@ -95,7 +106,12 @@ class FilterPresetPanel {
         if (fp.resguardante() != null)
             sb.append("  Resguardante: ").append(fp.resguardante()).append("\n");
         if (fp.estado() != null && !"Todos".equals(fp.estado()))
-            sb.append("  Estado: ").append(fp.estado()).append("\n");
+            sb.append("  Garantía: ").append(fp.estado()).append("\n");
+        LocalDate d = fecha(fp.desde()), h = fecha(fp.hasta());
+        if (d != null || h != null)
+            sb.append("  Registrado").append(d != null ? " desde " + com.sibim.util.FormatUtils.formatDate(d) : "")
+              .append(h != null ? " hasta " + com.sibim.util.FormatUtils.formatDate(h) : "").append("\n");
+        if (Boolean.TRUE.equals(fp.sinEtiquetar())) sb.append("  Sin etiquetar\n");
         return sb.toString().stripTrailing();
     }
 
@@ -110,11 +126,17 @@ class FilterPresetPanel {
         }
         areaFilter.setValue(fp.area());
         if (resguardanteFilter != null) resguardanteFilter.setValue(fp.resguardante());
-        if (estadoChipGroup != null && fp.estado() != null) {
+        // Every filter is set, not only the ones the filtro has: one left from before (a date)
+        // narrowed it without anybody seeing why.
+        if (estadoChipGroup != null) {
+            String estado = fp.estado() != null ? fp.estado() : "Todos";
             estadoChipGroup.getToggles().stream()
-                .filter(t -> fp.estado().equals(ProductosChipsManager.estadoDe(t)))
+                .filter(t -> estado.equals(ProductosChipsManager.estadoDe(t)))
                 .findFirst().ifPresent(estadoChipGroup::selectToggle);
         }
+        if (desde != null) desde.setValue(fecha(fp.desde()));
+        if (hasta != null) hasta.setValue(fecha(fp.hasta()));
+        if (ponerSinEtiquetar != null) ponerSinEtiquetar.accept(Boolean.TRUE.equals(fp.sinEtiquetar()));
         onApply.run();
     }
 
@@ -126,14 +148,23 @@ class FilterPresetPanel {
         String estado = estadoChipGroup != null
             ? ProductosChipsManager.estadoDe(estadoChipGroup.getSelectedToggle()) : "Todos";
         if (presets.size() >= 10 && presets.stream().noneMatch(p -> p.name().equalsIgnoreCase(name))) {
-            NotificacionUtil.advertencia(scene, "Máximo 10 presets — elimina uno antes de guardar otro");
+            NotificacionUtil.advertencia(scene, "Ya tienes 10 filtros guardados: quita uno (con su ×) para guardar otro");
             return;
         }
         presets.removeIf(p -> p.name().equalsIgnoreCase(name));
+        LocalDate d = desde != null ? desde.getValue() : null, h = hasta != null ? hasta.getValue() : null;
         presets.add(new FilterPreset(name, search,
-            cat != null ? cat.getId() : null, area, res, estado));
+            cat != null ? cat.getId() : null, area, res, estado,
+            d != null ? d.toString() : null, h != null ? h.toString() : null,
+            sinEtiquetar != null && sinEtiquetar.getAsBoolean() ? Boolean.TRUE : null));
         FilterPresetStore.save(presets);
         refresh();
         NotificacionUtil.exito(scene, "Filtro \"" + name + "\" guardado");
+    }
+
+    /** A saved date, or null (none, or one this version can't read). */
+    static LocalDate fecha(String iso) {
+        if (iso == null || iso.isBlank()) return null;
+        try { return LocalDate.parse(iso); } catch (java.time.format.DateTimeParseException e) { return null; }
     }
 }

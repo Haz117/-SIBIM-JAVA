@@ -6,10 +6,12 @@ import com.sibim.session.NavigationContext;
 import com.sibim.session.SessionManager;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppColors;
+import com.sibim.util.BarraAvance;
 import com.sibim.util.ConfirmacionUtil;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.EmptyStateUtil;
 import com.sibim.util.FormatUtils;
+import com.sibim.util.MenuDeLaTabla;
 import com.sibim.util.NotificacionUtil;
 import com.sibim.util.SearchUtils;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -28,6 +30,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDateTime;
@@ -42,11 +45,7 @@ public class CategoriasController {
     @FXML private VBox rootPane;
     @FXML private TextField searchField;
     @FXML private TableView<Categoria> table;
-    @FXML private Button btnResetColumns;
-    @FXML private TableColumn<Categoria, String> colNombre;
-    @FXML private TableColumn<Categoria, String> colDescripcion;
-    @FXML private TableColumn<Categoria, String> colColor;
-    @FXML private TableColumn<Categoria, String> colIcono;
+    @FXML private TableColumn<Categoria, String> colCategoria;
     @FXML private TableColumn<Categoria, Integer> colProductos;
     @FXML private Label lblTotal;
     @FXML private Button btnNueva;
@@ -54,7 +53,6 @@ public class CategoriasController {
     @FXML private Button btnDeleteCat;
     @FXML private Button btnClearSearch;
     @FXML private ProgressIndicator spinner;
-    @FXML private Label helpCategorias;
     @FXML private VBox  statCardTotal;
     @FXML private VBox  statCardClasificados;
     @FXML private VBox  statCardTop;
@@ -66,10 +64,13 @@ public class CategoriasController {
     @FXML private Label helpStatTop;
     @FXML private VBox resumenBox;
     @FXML private Button btnToggleResumen;
-    @FXML private Label helpResumen;
 
     private static final Preferences STICKY =
         Preferences.userRoot().node("sibim/filters/categorias");
+    /** Widths and sort of the table of two columns (3-dic-2026); the five of before don't apply. */
+    private static final Preferences STICKY_TABLA =
+        Preferences.userRoot().node("sibim/filters/categorias-tabla-2");
+    private static final String SIN_COLOR = "#4338CA";
 
     private final CategoriaService categoriaService = new CategoriaService();
     private ObservableList<Categoria> allData = FXCollections.observableArrayList();
@@ -79,7 +80,7 @@ public class CategoriasController {
     @FXML
     public void initialize() {
         setupTable();
-        for (Label badge : new Label[]{ helpCategorias, helpStatTotal, helpStatClasificados, helpStatTop, helpResumen }) {
+        for (Label badge : new Label[]{ helpStatTotal, helpStatClasificados, helpStatTop }) {
             if (badge != null) DialogUtil.enableClickToShowTooltip(badge);
         }
         if (btnToggleResumen != null && resumenBox != null)
@@ -191,81 +192,153 @@ public class CategoriasController {
         Platform.runLater(() -> { if (searchField != null) searchField.requestFocus(); });
     }
 
+    /** 3-dic-2026 («A»): one column «Categoría» (the icon in its color, the name and its
+     *  partida under it) and «Bienes» with a bar, instead of Color · Ícono · Nombre ·
+     *  Descripción · Bienes: the color was said in words and the description repeated the
+     *  partida in 17 of 18. The table is as tall as its rows. */
     private void setupTable() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         skeletonPulse = AnimationUtils.buildSkeletonPlaceholder(table);
-        colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
-        colNombre.setCellFactory(DialogUtil.highlightCellFactory(
-            () -> searchField != null ? searchField.getText() : ""));
-        colDescripcion.setCellValueFactory(c ->
-            new SimpleStringProperty(c.getValue().getDescripcion() != null ? c.getValue().getDescripcion() : ""));
-        colColor.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getColor()));
-        colColor.setCellFactory(col -> new TableCell<>() {
-            private final javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(9);
-            private final Label hex = new Label();
-            private final javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, dot, hex);
-            { box.setAlignment(javafx.geometry.Pos.CENTER_LEFT); hex.getStyleClass().add("cat-hex-label"); }
-            @Override protected void updateItem(String color, boolean empty) {
-                super.updateItem(color, empty);
-                if (empty || color == null) { setGraphic(null); setText(null); return; }
-                try { dot.setFill(javafx.scene.paint.Color.web(color)); } catch (Exception e) { dot.setFill(javafx.scene.paint.Color.GRAY); }
-                dot.setEffect(new javafx.scene.effect.DropShadow(4, 0, 1, javafx.scene.paint.Color.color(0,0,0,0.18)));
-                // A name people say ("Azul oscuro"), not "#1D4ED8"; the code stays in the tooltip.
-                hex.setText(nombreColor(color));
-                setTooltip(new Tooltip(color));
-                setGraphic(box); setText(null);
-            }
-        });
-        // Same vector icon the category gets in Bienes, in its own color — the
-        // stored emoji rendered as monochrome, often unrecognizable glyphs.
-        colIcono.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
-        colIcono.setCellFactory(col -> new TableCell<>() {
-            { setContentDisplay(ContentDisplay.GRAPHIC_ONLY); setAlignment(javafx.geometry.Pos.CENTER); }
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                Categoria c = empty || getTableRow() == null ? null : getTableRow().getItem();
-                if (c == null) { setGraphic(null); return; }
-                org.kordamp.ikonli.javafx.FontIcon ico = com.sibim.util.CategoriaIcons.iconFor(c.getNombre());
-                ico.setIconSize(18);
-                // Inline style: a table-cell icon rule in styles.css outranks setIconColor(),
-                // and this is a user-picked DB color (same exception as the swatch).
-                String color = c.getColor() != null && c.getColor().matches("#[0-9A-Fa-f]{3,8}")
-                    ? com.sibim.util.AppColors.legibleSobreBlanco(c.getColor()) : "#4338CA";
-                String base = ico.getStyle() == null ? "" : ico.getStyle();   // keeps ikonli's own icon-font style
-                ico.setStyle(base + (base.isBlank() || base.endsWith(";") ? "" : ";") + "-fx-icon-color: " + color + ";");
-                setGraphic(ico);
-            }
-        });
+        colCategoria.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
+        colCategoria.setCellFactory(col -> new CeldaCategoria());
         colProductos.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("totalProductos"));
-        colProductos.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(Integer item, boolean empty) {
-                super.updateItem(item, empty);
-                getStyleClass().removeAll("cat-count-active", "cell-muted", "org-area-count-clickable");
-                Tooltip.uninstall(this, null);
-                setOnMouseClicked(null);
-                setCursor(null);
-                if (empty || item == null) { setText(null); return; }
-                setText(FormatUtils.miles(item));
-                if (item > 0) {
-                    getStyleClass().addAll("cat-count-active", "org-area-count-clickable");
-                    setCursor(javafx.scene.Cursor.HAND);
-                    Tooltip.install(this, new Tooltip("Ver " + FormatUtils.plural(item, "el bien", "los bienes") + " de esta categoría"));
-                    setOnMouseClicked(e -> {
-                        Categoria cat = getTableView().getItems().get(getIndex());
-                        NavigationContext.setPendingCategoryFilter(cat.getNombre());
-                        MainController mc = MainController.getInstance();
-                        if (mc != null) mc.navigateTo("productos");
-                    });
-                } else {
-                    getStyleClass().add("cell-muted");
-                }
-            }
-        });
-        com.sibim.util.ColumnasLegibles.fijas(colColor, colIcono, colProductos);
-        com.sibim.util.ColumnasLegibles.crecen(colNombre, colDescripcion);
-        DialogUtil.setupColumnReset(table, btnResetColumns, STICKY);
-        DialogUtil.persistTableSort(table, STICKY, "sort");
-        DialogUtil.persistColumnWidths(table, STICKY, "colW");
+        colProductos.setCellFactory(col -> new CeldaBienes());
+        Runnable restaurarColumnas = DialogUtil.captureColumnReset(table, STICKY_TABLA);
+        DialogUtil.persistTableSort(table, STICKY_TABLA, "sort");
+        DialogUtil.persistColumnWidths(table, STICKY_TABLA, "colW");
+        MenuDeLaTabla.instalar(table, List.of(), List.of(), restaurarColumnas,
+            "Restaurar columnas: su ancho y su orden como al principio");
+        table.needsLayoutProperty().addListener((o, antes, ahora) -> { if (!ahora) medirAlto(); });
+    }
+
+    /** «Partida 511 · 1.2.4.1.1.511»; «CONAC 1.2.4.8» when the code doesn't end in a partida. */
+    static String partida(String codigoConac) {
+        if (codigoConac == null || codigoConac.isBlank()) return "Sin partida";
+        String k = codigoConac.trim();
+        String ultimo = k.substring(k.lastIndexOf('.') + 1);
+        return ultimo.matches("\\d{3}") ? "Partida " + ultimo + " · " + k : "CONAC " + k;
+    }
+
+    /** A description that says something of its own, not «Partida 5xx del clasificador CONAC (…)». */
+    static boolean descripcionPropia(String descripcion) {
+        return descripcion != null && !descripcion.isBlank()
+            && !descripcion.trim().matches("(?s)Partida \\d+ del clasificador.*");
+    }
+
+    private static String colorDe(Categoria c) {
+        return c.getColor() != null && c.getColor().matches("#[0-9A-Fa-f]{6}") ? c.getColor() : SIN_COLOR;
+    }
+
+    private Categoria categoriaDe(TableCell<Categoria, ?> celda, boolean empty) {
+        int i = celda.getIndex();
+        return empty || i < 0 || i >= celda.getTableView().getItems().size() ? null : celda.getTableView().getItems().get(i);
+    }
+
+    /** The icon on a square of its color, the name, and under it the partida (or what its own
+     *  description says). */
+    private final class CeldaCategoria extends TableCell<Categoria, String> {
+        private final StackPane chip = new StackPane();
+        private final Label nombre = new Label();
+        private final Label sub = new Label();
+        private final HBox caja;
+        CeldaCategoria() {
+            chip.getStyleClass().add("cat-chip");
+            chip.setMinSize(30, 30); chip.setPrefSize(30, 30); chip.setMaxSize(30, 30);
+            nombre.getStyleClass().add("cat-nombre");
+            sub.getStyleClass().add("cat-partida");
+            VBox textos = new VBox(1, nombre, sub);
+            textos.setMinWidth(0);
+            HBox.setHgrow(textos, javafx.scene.layout.Priority.ALWAYS);
+            caja = new HBox(11, chip, textos);
+            caja.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            caja.setMinWidth(0);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        }
+        @Override protected void updateItem(String item, boolean empty) {
+            super.updateItem(item, empty);
+            Categoria c = categoriaDe(this, empty);
+            if (c == null) { setGraphic(null); setTooltip(null); return; }
+            String color = colorDe(c);
+            // Inline: a user-picked DB color (same exception as the swatch of the dialog).
+            chip.setStyle("-fx-background-color: " + color + "1F;");
+            FontIcon ico = com.sibim.util.CategoriaIcons.iconFor(c.getNombre());
+            ico.setIconSize(17);
+            String base = ico.getStyle() == null ? "" : ico.getStyle();   // keeps ikonli's own icon-font style
+            ico.setStyle(base + (base.isBlank() || base.endsWith(";") ? "" : ";")
+                + "-fx-icon-color: " + AppColors.legibleSobreBlanco(color) + ";");
+            chip.getChildren().setAll(ico);
+            nombre.setText(c.getNombre());
+            boolean propia = descripcionPropia(c.getDescripcion());
+            sub.setText(partida(c.getCodigoConac()) + (propia ? " · " + c.getDescripcion().trim() : ""));
+            Tooltip tip = new Tooltip(c.getNombre() + "\n" + partida(c.getCodigoConac())
+                + (propia ? "\n\n" + c.getDescripcion().trim() : ""));
+            tip.setWrapText(true);
+            tip.setMaxWidth(380);
+            setTooltip(tip);
+            setGraphic(caja);
+        }
+    }
+
+    /** How many, and a bar against the category with the most: which ones weigh, at a glance.
+     *  A click on them opens those bienes in Bienes. */
+    private final class CeldaBienes extends TableCell<Categoria, Integer> {
+        private final Label numero = new Label();
+        private final BarraAvance barra = new BarraAvance(0);
+        private final HBox caja = new HBox(10, numero, barra);
+        private final Tooltip tip = new Tooltip();
+        CeldaBienes() {
+            numero.getStyleClass().add("cat-num");
+            numero.setMinWidth(46);
+            numero.setPrefWidth(46);
+            numero.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+            barra.getStyleClass().add("cat-barra");
+            barra.setMinWidth(30);
+            barra.setPrefWidth(220);
+            barra.setMaxWidth(220);
+            HBox.setHgrow(barra, javafx.scene.layout.Priority.SOMETIMES);
+            caja.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            caja.setMinWidth(0);
+            caja.setOnMouseClicked(e -> {
+                Categoria cat = categoriaDe(this, isEmpty());
+                if (cat == null || cat.getTotalProductos() <= 0 || e.getClickCount() != 1) return;
+                NavigationContext.setPendingCategoryFilter(cat.getNombre());
+                MainController mc = MainController.getInstance();
+                if (mc != null) mc.navigateTo("productos");
+            });
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        }
+        @Override protected void updateItem(Integer item, boolean empty) {
+            super.updateItem(item, empty);
+            if (empty || item == null) { setGraphic(null); return; }
+            numero.setText(FormatUtils.miles(item));
+            numero.getStyleClass().remove("cell-muted");
+            if (item == 0) numero.getStyleClass().add("cell-muted");
+            int mas = allData.stream().mapToInt(Categoria::getTotalProductos).max().orElse(0);
+            barra.setAvance(item <= 0 || mas <= 0 ? 0 : Math.max(0.02, item / (double) mas));
+            caja.setCursor(item > 0 ? javafx.scene.Cursor.HAND : null);
+            if (item > 0) {
+                tip.setText("Ver " + FormatUtils.plural(item, "el bien", "los bienes") + " de esta categoría");
+                Tooltip.install(caja, tip);
+            } else Tooltip.uninstall(caja, tip);
+            setGraphic(caja);
+        }
+    }
+
+    /** As tall as its rows (18 fit at 1366×768 with the summary hidden): before, with few
+     *  rows, the lower half was a white box. Measured after each layout, so it follows the
+     *  height chosen in «Filas» and the text size. */
+    private void medirAlto() {
+        if (!(table.lookup(".column-header-background") instanceof javafx.scene.layout.Region titulos)) return;
+        if (!(table.lookup(".virtual-flow") instanceof javafx.scene.control.skin.VirtualFlow<?> flow)) return;
+        int n = table.getItems().size();
+        IndexedCell<?> primera = flow.getFirstVisibleCell();
+        double fila = primera != null ? primera.getHeight() : 0;
+        double alto = n == 0 || fila <= 0 ? 260
+            : Math.ceil(table.getInsets().getTop() + titulos.getHeight() + n * fila + table.getInsets().getBottom()) + 2;
+        if (Math.abs(table.getPrefHeight() - alto) > 0.5) {
+            table.setPrefHeight(alto);
+            table.setMaxHeight(alto);
+        }
     }
 
     private void stopSkeleton() {
@@ -318,10 +391,11 @@ public class CategoriasController {
     }
 
     private void applyFilter(String query) {
-        String q = query == null ? "" : query.toLowerCase();
+        String q = query == null ? "" : query.toLowerCase().trim();
         List<Categoria> filtered = allData.stream()
             .filter(c -> q.isBlank()
                 || c.getNombre().toLowerCase().contains(q)
+                || partida(c.getCodigoConac()).toLowerCase().contains(q)
                 || (c.getDescripcion() != null && c.getDescripcion().toLowerCase().contains(q)))
             .toList();
         if (!q.isBlank() && filtered.isEmpty() && !allData.isEmpty()) {
@@ -331,7 +405,13 @@ public class CategoriasController {
         }
         table.getItems().setAll(filtered);
         AnimationUtils.staggerTableRows(table);
-        AnimationUtils.animateCount(lblTotal, filtered.size(), 350, v -> v + (v == 1 ? " categoría" : " categorías"));
+        lblTotal.setText(cuenta(filtered));
+    }
+
+    /** «18 categorías · 2,981 bienes», of what the search leaves. */
+    static String cuenta(List<Categoria> cats) {
+        int bienes = cats.stream().mapToInt(Categoria::getTotalProductos).sum();
+        return FormatUtils.plural(cats.size(), "categoría", "categorías") + " · " + FormatUtils.plural(bienes, "bien", "bienes");
     }
 
     @FXML private void onRefresh() { loadData(); }

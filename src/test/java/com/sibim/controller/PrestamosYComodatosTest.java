@@ -109,7 +109,7 @@ class PrestamosYComodatosTest {
         LocalDate hoy = LocalDate.of(2026, 12, 2);
         Prestamo p = prestamo("PRS-1", bien("b1", "TES/1", "A", null, null), Prestamo.ESTADO_ACTIVO);
         p.setFechaDevolucionPrevista(hoy.plusDays(3));
-        assertEquals("Activo · se devuelve en 3 días", PrestamosController.estadoLegible(p, hoy));
+        assertEquals("Prestado · se devuelve en 3 días", PrestamosController.estadoLegible(p, hoy));
         p.setFechaDevolucionPrevista(hoy.minusDays(1));
         assertEquals("Vencido hace 1 día", PrestamosController.estadoLegible(p, hoy));
         p.setEstado(Prestamo.ESTADO_DEVUELTO); p.setFechaDevolucionReal(hoy);
@@ -146,5 +146,77 @@ class PrestamosYComodatosTest {
     void laColumnaBienLlevaElCodigoPrimero() {
         assertEquals("TES/58 · LIBRERO", PrestamosController.bienConCodigo("TES/58", "LIBRERO"));
         assertEquals("LIBRERO", PrestamosController.bienConCodigo(null, "LIBRERO"));
+    }
+
+    /** 3-dic-2026 («A»): each row in two lines; what the second one says. */
+    @Test
+    void cadaRenglonEnDosLineas() {
+        LocalDate hoy = LocalDate.of(2026, 12, 3);
+        Prestamo p = prestamo("PRS-1", bien("b1", "RMP/70", "A", null, null), Prestamo.ESTADO_ACTIVO);
+        p.setFechaDevolucionPrevista(LocalDate.of(2026, 12, 15));
+        com.sibim.util.CeldaDosLineas.Lineas l = PrestamosController.seDevuelve(p, hoy);
+        assertEquals("15 dic 2026", l.arriba());
+        assertEquals("faltan 12 días", l.abajo());
+        assertNull(l.marca());
+        p.setFechaDevolucionPrevista(LocalDate.of(2026, 12, 4));
+        assertEquals("falta 1 día", PrestamosController.seDevuelve(p, hoy).abajo());
+        p.setFechaDevolucionPrevista(LocalDate.of(2026, 12, 2));
+        l = PrestamosController.seDevuelve(p, hoy);
+        assertEquals("venció ayer", l.abajo());
+        assertEquals(com.sibim.util.CeldaDosLineas.TARDE, l.marca(), "lo vencido, en ámbar");
+        p.setFechaDevolucionPrevista(LocalDate.of(2026, 11, 30));
+        assertEquals("venció hace 3 días", PrestamosController.seDevuelve(p, hoy).abajo());
+        p.setEstado(Prestamo.ESTADO_DEVUELTO);
+        p.setFechaDevolucionReal(LocalDate.of(2026, 11, 14));
+        assertEquals("devuelto el 14 nov", PrestamosController.seDevuelve(p, hoy).abajo());
+        assertEquals("Devuelto", PrestamosController.estadoDe(p).palabra());
+
+        Producto b = bien("b2", "MM/32", "A", null, null);
+        Prestamo vencido = prestamo("PRS-2", b, Prestamo.ESTADO_VENCIDO);
+        assertEquals("Vencido", PrestamosController.estadoDe(vencido).palabra());
+        assertEquals("Prestado", PrestamosController.estadoDe(prestamo("PRS-3", b, Prestamo.ESTADO_ACTIVO)).palabra());
+        assertEquals("2 prestados · 1 vencido · 1 devuelto", PrestamosController.totales(List.of(
+            prestamo("PRS-3", b, Prestamo.ESTADO_ACTIVO), prestamo("PRS-4", b, Prestamo.ESTADO_ACTIVO), vencido, p)));
+        assertEquals("Sin préstamos", PrestamosController.totales(List.of()));
+
+        Comodato c = new Comodato();
+        c.setEstado(Comodato.ESTADO_VIGENTE);
+        c.setFechaInicio(LocalDate.of(2026, 10, 1));
+        c.setFechaFin(LocalDate.of(2027, 2, 28));
+        l = ComodatosController.periodo(c, hoy);
+        assertEquals("1 oct 2026 – 28 feb 2027", l.arriba());
+        assertEquals("faltan 87 días", l.abajo());
+        c.setFechaFin(LocalDate.of(2026, 11, 30));
+        assertEquals("venció hace 3 días", ComodatosController.periodo(c, hoy).abajo());
+        c.setEstado(Comodato.ESTADO_CONCLUIDO);
+        c.setFechaDevolucionReal(LocalDate.of(2026, 10, 31));
+        assertEquals("devuelto el 31 oct", ComodatosController.periodo(c, hoy).abajo());
+        assertEquals("Concluido", ComodatosController.estadoDe(c).palabra());
+        assertEquals("2 concluidos", ComodatosController.totales(List.of(c, c)));
+        c.setContactoNombre("ROSA DEMO");
+        c.setContactoCargo("PRESIDENTA DEL COMISARIADO");
+        assertEquals("ROSA DEMO · PRESIDENTA DEL COMISARIADO", ComodatosController.contacto(c));
+
+        com.sibim.model.ActaEntregaRecepcion acta = new com.sibim.model.ActaEntregaRecepcion();
+        acta.setAlcance(com.sibim.model.ActaEntregaRecepcion.PERSONA);
+        acta.setAdminSaliente("ANA EJEMPLO");
+        acta.setArea("Despacho de Presidencia");
+        acta.setMotivo("Renuncia");
+        l = ActasController.queSeEntrega(acta);
+        assertEquals("Los bienes de ANA EJEMPLO", l.arriba());
+        assertEquals("Despacho de Presidencia · Renuncia", l.abajo());
+        assertEquals("mdi2a-account-arrow-right-outline", l.icono(), "quien entrega sus bienes");
+        acta.setAlcance(com.sibim.model.ActaEntregaRecepcion.AREA);
+        acta.setArea("Rastro Municipal");
+        acta.setMotivo("Cambio de titular");
+        l = ActasController.queSeEntrega(acta);
+        assertEquals("Rastro Municipal", l.arriba());
+        assertEquals("El área completa · Cambio de titular", l.abajo());
+        acta.setAlcance(com.sibim.model.ActaEntregaRecepcion.MUNICIPIO);
+        acta.setMotivo(null);
+        assertEquals("Todo el municipio", ActasController.queSeEntrega(acta).arriba());
+
+        assertEquals("Se ven 3 · 5 prestados", BaseDocumentController.cuenta("5 prestados", 3, true, 0));
+        assertEquals("2 marcados de 7", BaseDocumentController.cuenta("7 actas", 7, false, 2));
     }
 }

@@ -20,8 +20,14 @@ record ProductosFilterState(
         LocalDate desdeReg,
         LocalDate hastaReg,
         int currentPage,
-        int pageSize
+        int pageSize,
+        ProductoFiltro.Pendiente pendiente
 ) {
+    ProductosFilterState(String busqueda, String catId, String area, String resguardante, EstadoProducto estado,
+                         boolean soloSinEtiquetar, LocalDate desdeReg, LocalDate hastaReg, int currentPage, int pageSize) {
+        this(busqueda, catId, area, resguardante, estado, soloSinEtiquetar, desdeReg, hastaReg, currentPage, pageSize, null);
+    }
+
     /** Offset de paginación calculado a partir de página actual y tamaño. */
     int offset() {
         return currentPage * pageSize;
@@ -36,12 +42,19 @@ record ProductosFilterState(
                 || estado != null
                 || soloSinEtiquetar
                 || desdeReg != null
-                || hastaReg != null;
+                || hastaReg != null
+                || pendiente != null;
+    }
+
+    /** The same filters on another tab (null is «Todos»). */
+    ProductosFilterState conPendiente(ProductoFiltro.Pendiente p) {
+        return new ProductosFilterState(busqueda, catId, area, resguardante, estado, soloSinEtiquetar,
+                desdeReg, hastaReg, currentPage, pageSize, p);
     }
 
     /** Converts this snapshot to a {@link ProductoFiltro} for repository queries. */
     ProductoFiltro toFiltro() {
         return new ProductoFiltro(busqueda, catId, area, resguardante, estado,
-                false, soloSinEtiquetar, desdeReg, hastaReg);
+                false, soloSinEtiquetar, desdeReg, hastaReg, pendiente);
     }
 }

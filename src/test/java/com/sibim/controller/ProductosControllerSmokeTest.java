@@ -140,6 +140,87 @@ class ProductosControllerSmokeTest extends ControllerSmokeTestBase {
             "a la derecha, dentro de la caja: " + x + " en " + caja);
     }
 
+    private static String numero(javafx.scene.control.ToggleButton t) {
+        return ((javafx.scene.control.Label) t.getGraphic().lookup(".pestana-numero")).getText();
+    }
+
+    /** 4-dic-2026, Bienes «A»: tabs with what each one is missing and how many. The demo has no
+     *  resguardos, so «Sin resguardo» is not offered; its bienes have no photos and no estado. */
+    @Test
+    void pestanas_conSuNumero_ySiempreUnaElegida() throws Exception {
+        TableView<Producto> t = tabla();
+        HBox pestanas = lookup("#pestanas").queryAs(HBox.class);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> pestanas.getChildren().stream()
+            .anyMatch(n -> n.isVisible() && !numero((javafx.scene.control.ToggleButton) n).isEmpty()));
+        java.util.List<javafx.scene.control.ToggleButton> vistas = pestanas.getChildren().stream().filter(Node::isVisible)
+            .map(javafx.scene.control.ToggleButton.class::cast).toList();
+        assertEquals(java.util.List.of("Todos", "Sin foto", "Sin costo", "En mal estado"),
+            vistas.stream().map(javafx.scene.control.ToggleButton::getText).toList());
+        javafx.scene.control.ToggleButton todos = vistas.get(0), sinFoto = vistas.get(1), malo = vistas.get(3);
+        assertTrue(todos.isSelected());
+        assertEquals(numero(todos), numero(sinFoto), "el demo no tiene fotos");
+        assertEquals("0", numero(malo));
+
+        interact(malo::fire);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> t.getItems().isEmpty());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(lookup(n -> n instanceof javafx.scene.control.Label l && "Ninguno está en mal estado".equals(l.getText()))
+            .tryQuery().isPresent(), "una pestaña vacía es buena noticia");
+
+        interact(malo::fire);   // clicking the tab already chosen does not leave none
+        assertTrue(malo.isSelected());
+
+        interact(todos::fire);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> !t.getItems().isEmpty());
+        assertEquals(numero(todos), numero(sinFoto), "cambiar de pestaña no cambia los números");
+    }
+
+    /** The second row of filters is folded; its button says how many of them are in use, and
+     *  «Sin etiquetar» there and the card above are the same filter. */
+    @Test
+    void masFiltros_diceCuantosHay_ySinEtiquetarIgualQueLaTarjeta() throws Exception {
+        tabla();
+        javafx.scene.control.Button boton = lookup("#btnToggleFiltros").queryButton();
+        javafx.scene.layout.FlowPane fila = lookup("#filterBar").queryAs(javafx.scene.layout.FlowPane.class);
+        javafx.scene.control.CheckBox chk = lookup("#chkSinEtiquetar").queryAs(javafx.scene.control.CheckBox.class);
+        Node tarjeta = lookup("#cardSinEtiquetar").query();
+        if (fila.isVisible()) interact(boton::fire);
+        assertEquals("Más filtros", boton.getText());
+
+        interact(() -> chk.setSelected(true));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> "Más filtros (1)".equals(boton.getText()));
+        assertTrue(tarjeta.getStyleClass().contains("rich-stat-card-alert-active"));
+
+        interact(boton::fire);
+        assertTrue(fila.isVisible());
+        assertEquals("Menos filtros", boton.getText());
+
+        interact(() -> tarjeta.getOnMouseClicked().handle(null));   // the card turns it off
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(chk.isSelected());
+        assertFalse(tarjeta.getStyleClass().contains("rich-stat-card-alert-active"));
+
+        interact(boton::fire);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> "Más filtros".equals(boton.getText()));
+        assertFalse(fila.isVisible());
+    }
+
+    /** At 1366 px the bottom bar had «Selecciona un bien para…» cut; now it says which one. */
+    @Test
+    void pistaDeAbajo_diceCualEstaElegido() throws Exception {
+        TableView<Producto> t = tabla();
+        javafx.scene.control.Label pista = lookup("#lblPista").queryAs(javafx.scene.control.Label.class);
+        assertEquals("Elige un bien", pista.getText());
+        interact(() -> t.getSelectionModel().select(0));
+        Producto p = t.getItems().get(0);
+        assertEquals(p.getCodigo().trim() + " · " + p.getNombre().trim(), pista.getText());
+        interact(() -> {
+            t.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+            t.getSelectionModel().selectRange(0, 3);
+        });
+        assertEquals("3 elegidos", pista.getText());
+    }
+
     /** 19-nov-2026: «Más» had 14 options for reviewing the data in a row; now under three titles,
      *  which are not options. */
     @Test

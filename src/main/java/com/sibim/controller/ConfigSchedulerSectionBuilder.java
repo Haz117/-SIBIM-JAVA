@@ -34,14 +34,19 @@ class ConfigSchedulerSectionBuilder {
         schedCard.getStyleClass().add("card");
         schedCard.setPadding(new Insets(18));
 
-        Label title = new Label("Reportes Programados");
+        Label title = new Label("Reportes programados");
         title.getStyleClass().add("card-section-title");
         FontIcon titleIcon = new FontIcon("mdi2c-clock-outline");
         titleIcon.setIconSize(18);
         HBox titleRow = new HBox(8, titleIcon, title);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
-        CheckBox chkHabilitado = new CheckBox("Activar reportes programados");
+        CheckBox chkHabilitado = new CheckBox("Generar los reportes solos");
+        Label queHace = new Label("El día que toca, la primera computadora de Patrimonio que abra SIBIM después de las "
+            + "6 de la mañana guarda los PDF en la carpeta. Si en esa computadora la carpeta no existe, van a "
+            + "Documentos › SIBIM › Reportes programados.");
+        queHace.getStyleClass().add("muted-sm");
+        queHace.setWrapText(true);
         chkHabilitado.setSelected("true".equals(cfg.getOrDefault("reportes_habilitado", "false")));
 
         GridPane grid = new GridPane();
@@ -49,13 +54,24 @@ class ConfigSchedulerSectionBuilder {
         grid.setVgap(8);
 
         Label lFrec = new Label("Frecuencia");
+        // Saved as DIARIO/SEMANAL/MENSUAL; read as words.
         ComboBox<String> cbFrecuencia = new ComboBox<>();
         cbFrecuencia.getItems().addAll("DIARIO", "SEMANAL", "MENSUAL");
+        cbFrecuencia.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(String v) {
+                return v == null ? "" : switch (v) {
+                    case "DIARIO" -> "Cada día";
+                    case "SEMANAL" -> "Cada semana";
+                    default -> "Cada mes";
+                };
+            }
+            @Override public String fromString(String t) { return t; }
+        });
         cbFrecuencia.setValue(cfg.getOrDefault("reportes_frecuencia", "MENSUAL"));
 
         Label lCarpeta = new Label("Carpeta destino");
         TextField tfCarpeta = new TextField(cfg.getOrDefault("reportes_carpeta", ""));
-        tfCarpeta.setPromptText("/ruta/a/carpeta");
+        tfCarpeta.setPromptText("Vacía: Documentos › SIBIM › Reportes programados");
         GridPane.setHgrow(tfCarpeta, Priority.ALWAYS);
         Button btnExaminar = new Button("Examinar…");
         btnExaminar.getStyleClass().add("btn-secondary");
@@ -80,7 +96,9 @@ class ConfigSchedulerSectionBuilder {
         HBox tiposRow = new HBox(14, chkInventario, chkMovimientos, chkAlertas);
 
         String ultimaEjec = cfg.getOrDefault("reportes_ultima_ejecucion", "");
-        Label lblUltima = new Label("Último reporte generado: " + (ultimaEjec.isBlank() ? "Nunca" : ultimaEjec));
+        java.time.LocalDate ultima = com.sibim.service.SchedulerService.parseFecha(ultimaEjec);
+        Label lblUltima = new Label("Últimos reportes: " + (ultima == null ? "todavía ninguno"
+            : ultima.format(com.sibim.service.SchedulerService.FECHA)));
         lblUltima.getStyleClass().add("muted-sm");
 
         grid.add(lFrec,    0, 0); grid.add(cbFrecuencia, 1, 0);
@@ -111,7 +129,35 @@ class ConfigSchedulerSectionBuilder {
                e -> NotificacionUtil.error(scene, "No se pudo guardar la configuración de reportes"));
         });
 
-        schedCard.getChildren().addAll(titleRow, chkHabilitado, grid, lblUltima, btnGuardarSched);
+        // To see what will come out, and where, without waiting for the day.
+        Button btnAhora = new Button("Generar ahora");
+        btnAhora.getStyleClass().add("btn-secondary");
+        btnAhora.setGraphic(new FontIcon("mdi2f-file-pdf-box"));
+        btnAhora.setContentDisplay(ContentDisplay.LEFT);
+        btnAhora.setOnAction(ev -> {
+            javafx.scene.Scene scene = schedCard.getScene();
+            List<String> tipos = new ArrayList<>();
+            if (chkInventario.isSelected())  tipos.add("INVENTARIO");
+            if (chkMovimientos.isSelected()) tipos.add("MOVIMIENTOS");
+            if (chkAlertas.isSelected())     tipos.add("ALERTAS");
+            String frec = cbFrecuencia.getValue(), carpeta = tfCarpeta.getText();
+            DialogUtil.runAsyncWithProgress(scene, "Generando los reportes…",
+                () -> com.sibim.service.SchedulerService.generar(String.join(",", tipos), carpeta, frec, java.time.LocalDate.now()),
+                g -> {
+                    if (g.archivos().isEmpty()) {
+                        NotificacionUtil.error(scene, "No se pudo generar ningún reporte");
+                        return;
+                    }
+                    NotificacionUtil.exito(scene, com.sibim.util.FormatUtils.plural(g.archivos().size(), "reporte", "reportes")
+                        + " en " + g.carpeta());
+                    com.sibim.util.ArchivoUtil.abrir(g.carpeta(), scene);
+                },
+                e -> NotificacionUtil.error(scene, "No se pudieron generar los reportes"));
+        });
+        HBox botones = new HBox(10, btnGuardarSched, btnAhora);
+        botones.setAlignment(Pos.CENTER_LEFT);
+
+        schedCard.getChildren().addAll(titleRow, chkHabilitado, queHace, grid, lblUltima, botones);
         rootVBox.getChildren().add(schedCard);
         AnimationUtils.fadeInUp(schedCard, 320, 455);
     }

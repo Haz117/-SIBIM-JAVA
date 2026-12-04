@@ -89,34 +89,10 @@ public class SchedulerService {
             if (!config.reclamar(ultimaKey, hoy.toString())) return;   // another PC is doing it
 
             log.info("Generando reportes programados (frecuencia={}, tipos={})", frecuencia, tipos);
-            ReporteService reporteService = new ReporteService();
-            File destDir = carpeta.isBlank() ? null : new File(carpeta);
-
-            for (String tipo : tipos.split(",")) {
-                tipo = tipo.trim().toUpperCase();
-                try {
-                    File pdf = switch (tipo) {
-                        case "INVENTARIO"  -> reporteService.exportInventarioPdf(null, null);
-                        case "MOVIMIENTOS" -> reporteService.exportMovimientosPdf(
-                                                 hoy.minusMonths(1), hoy);
-                        case "ALERTAS"     -> reporteService.exportAlertasPdf();
-                        default            -> null;
-                    };
-                    if (pdf != null && destDir != null && destDir.isDirectory()) {
-                        String nombre = tipo.toLowerCase() + "_" + hoy + ".pdf";
-                        Files.copy(pdf.toPath(),
-                                   new File(destDir, nombre).toPath(),
-                                   StandardCopyOption.REPLACE_EXISTING);
-                        log.info("Reporte {} copiado a {}", nombre, destDir);
-                    }
-                } catch (Exception e) {
-                    log.error("Error generando reporte programado de tipo {}", tipo, e);
-                }
-            }
-
-            log.info("Reportes programados completados para {}", hoy);
+            Generados g = generar(tipos, carpeta, frecuencia, hoy);
+            log.info("Reportes programados completados para {}: {} en {}", hoy, g.archivos().size(), g.carpeta());
             TrayService.notify("Reportes generados",
-                "Reportes del " + hoy + " guardados en " + (carpeta.isBlank() ? "carpeta temporal" : carpeta));
+                g.archivos().size() + " reportes del " + hoy.format(FECHA) + " en " + g.carpeta());
         } catch (Exception e) {
             log.error("Error en SchedulerService.tick()", e);
         }
@@ -127,6 +103,15 @@ public class SchedulerService {
      *  only when the monthly reports ran). */
     private void enviarAvisos(LocalDate hoy) {
         try {
+            // Garantías por vencer — daily, here and only here (Alertas sent one each time it was opened).
+            try {
+                java.util.List<com.sibim.model.Producto> garantias =
+                    new com.sibim.repository.ProductoRepository().findVencidosProximos(30);
+                if (!garantias.isEmpty()) new EmailService().enviarAlertas(garantias);
+            } catch (Exception e) {
+                log.error("Error al revisar garantías para email", e);
+            }
+
             // Préstamos vencidos/próximos — daily email reminder
             try {
                 PrestamoRepository prestamoRepo = new PrestamoRepository();
@@ -146,7 +131,11 @@ public class SchedulerService {
                     com.sibim.repository.MovimientoRepository movRepo  = new com.sibim.repository.MovimientoRepository();
                     PrestamoRepository prestamoRepo2 = new PrestamoRepository();
 
-                    java.util.List<com.sibim.model.Producto> proximasRev = prodRepo.findProximasRevisiones(30);
+                    // The «Próxima revisión» of the bienes and the tasks of their fichas.
+                    java.util.Map<String, com.sibim.model.Producto> porId = new java.util.HashMap<>();
+                    for (com.sibim.model.Producto p : prodRepo.findAll(false)) porId.put(p.getId(), p);
+                    java.util.List<com.sibim.model.Producto> proximasRev = MantenimientoService.juntas(
+                        prodRepo.findProximasRevisiones(30), new MantenimientoService().comoRevisiones(30, porId));
                     java.util.List<Prestamo> prestVencidos               = prestamoRepo2.findVencidos();
                     java.util.List<Prestamo> prestActivos                = prestamoRepo2.findActivos();
                     java.util.List<com.sibim.model.Resguardo> rsgActivos = rsgRepo.findAll().stream()
@@ -164,6 +153,62 @@ public class SchedulerService {
         }
     }
 
+    public static final java.time.format.DateTimeFormatter FECHA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** Where the scheduled reports went, and which. */
+    public record Generados(File carpeta, java.util.List<File> archivos) {}
+
+    /** Where they go when the folder is empty or doesn't exist on this PC: the folder is kept in the
+     *  database, the same for every PC, and a PC without it (another drive, another user) made the
+     *  reports and kept them nowhere, marking the day as done (3-dic-2026). */
+    public static File carpetaPorOmision() {
+        return new File(new File(System.getProperty("user.home"), "Documents"), "SIBIM" + File.separator + "Reportes programados");
+    }
+
+    static File carpetaDestino(String carpeta) {
+        File elegida = carpeta == null || carpeta.isBlank() ? null : new File(carpeta.strip());
+        if (elegida != null && elegida.isDirectory()) return elegida;
+        File r = carpetaPorOmision();
+        r.mkdirs();
+        return r;
+    }
+
+    /** The period of the Movimientos report: the one since the last report. */
+    static LocalDate desdeMovimientos(String frecuencia, LocalDate hoy) {
+        return switch (frecuencia == null ? "" : frecuencia.toUpperCase()) {
+            case "DIARIO"  -> hoy.minusDays(1);
+            case "SEMANAL" -> hoy.minusWeeks(1);
+            default        -> hoy.minusMonths(1);
+        };
+    }
+
+    /** Makes the reports of {@code tipos} («INVENTARIO,MOVIMIENTOS,ALERTAS») into the folder; also
+     *  from «Generar ahora» in Configuración. One that fails doesn't stop the others. */
+    public static Generados generar(String tipos, String carpeta, String frecuencia, LocalDate hoy) {
+        File destDir = carpetaDestino(carpeta);
+        ReporteService reporteService = new ReporteService();
+        java.util.List<File> hechos = new java.util.ArrayList<>();
+        for (String tipo : (tipos == null || tipos.isBlank() ? "INVENTARIO" : tipos).split(",")) {
+            tipo = tipo.trim().toUpperCase();
+            try {
+                File pdf = switch (tipo) {
+                    case "INVENTARIO"  -> reporteService.exportInventarioPdf(null, null);
+                    case "MOVIMIENTOS" -> reporteService.exportMovimientosPdf(desdeMovimientos(frecuencia, hoy), hoy);
+                    case "ALERTAS"     -> reporteService.exportAlertasPdf();
+                    default            -> null;
+                };
+                if (pdf == null) continue;
+                File destino = new File(destDir, tipo.toLowerCase() + "_" + hoy + ".pdf");
+                Files.copy(pdf.toPath(), destino.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                hechos.add(destino);
+                log.info("Reporte {} copiado a {}", destino.getName(), destDir);
+            } catch (Exception e) {
+                log.error("Error generando reporte programado de tipo {}", tipo, e);
+            }
+        }
+        return new Generados(destDir, hechos);
+    }
+
     static boolean esTiempoDeEjecutar(String frecuencia, LocalDate hoy, LocalDate ultima) {
         if (ultima == null) return true;
         return switch (frecuencia.toUpperCase()) {
@@ -173,6 +218,9 @@ public class SchedulerService {
             default         -> false;
         };
     }
+
+    /** The date of the last reports, as saved (ISO), or null. */
+    public static LocalDate parseFecha(String s) { return parseDate(s); }
 
     static LocalDate parseDate(String s) {
         try { return s != null && !s.isBlank() ? LocalDate.parse(s) : null; }

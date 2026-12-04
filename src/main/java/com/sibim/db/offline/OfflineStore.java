@@ -9,16 +9,10 @@ import com.sibim.model.Producto;
 import com.sibim.model.Usuario;
 import com.sibim.model.enums.TipoMovimiento;
 import com.sibim.model.enums.UnidadMedida;
-import com.sibim.util.ProductoUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.io.BufferedReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -1419,6 +1413,7 @@ public final class OfflineStore {
         if (p != null) {
             m.setProductoNombre(p.getNombre());
             m.setCategoriaColor(p.getCategoriaColor());
+            m.setCategoriaNombre(p.getCategoriaNombre());
         }
         return m;
     }

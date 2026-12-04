@@ -1,6 +1,5 @@
 package com.sibim.controller;
 
-import com.sibim.config.Areas;
 import com.sibim.controller.dialogs.AreaResguardosDialog;
 import com.sibim.controller.dialogs.ConteoFisicoDialog;
 import com.sibim.controller.dialogs.ImportacionBienesDialog;
@@ -18,6 +17,7 @@ import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
 import com.sibim.session.NavigationContext;
 import com.sibim.session.SessionManager;
+import com.sibim.repository.ProductoFiltro;
 import com.sibim.repository.ProductoRepository;
 import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AnimationUtils;
@@ -38,6 +38,7 @@ import javafx.scene.image.Image;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,15 +76,14 @@ public class ProductosController {
     @FXML private HBox statusChipsBar;
     @FXML private Button btnClearFilters;
     @FXML private TableView<Producto> table;
-    @FXML private TableColumn<Producto, String> colFoto;
     @FXML private TableColumn<Producto, String> colNombre;
     @FXML private TableColumn<Producto, String> colCodigo;
     @FXML private TableColumn<Producto, String> colCategoria;
     @FXML private TableColumn<Producto, String> colArea;
     @FXML private TableColumn<Producto, String> colResguardante;
-    @FXML private Button btnResetColumns;
     @FXML private TableColumn<Producto, Integer> colStock;
-    @FXML private TableColumn<Producto, String> colValor;
+    @FXML private TableColumn<Producto, BigDecimal> colValor;
+    @FXML private TableColumn<Producto, String> colEstadoFisico;
     @FXML private TableColumn<Producto, String> colEstado;
     @FXML private Label lblTotal;
     @FXML private Label lblTotalAll;
@@ -129,16 +129,20 @@ public class ProductosController {
     @FXML private VBox cardAlertas;
     @FXML private VBox cardSinEtiquetar;
     @FXML private Label helpAlertas;
-    @FXML private Label helpResguardante;
     @FXML private Label helpTotal;
     @FXML private Label helpValor;
     @FXML private Label helpChips;
     @FXML private Label helpPresets;
-    @FXML private Label helpColumnas;
     @FXML private Label helpFechaReg;
     @FXML private Label helpResumen;
     @FXML private DatePicker desdeRegFilter;
     @FXML private DatePicker hastaRegFilter;
+    /** «Sin etiquetar» inside «Más filtros», the same filter as the card of the summary. */
+    @FXML private CheckBox chkSinEtiquetar;
+    /** The tabs over the table: Todos, Sin resguardo, Sin foto, Sin costo, En mal estado. */
+    @FXML private HBox pestanas;
+    /** Bottom bar: which bien the buttons act on. */
+    @FXML private Label lblPista;
 
     private final ProductoService productoService = new ProductoService();
     private final CategoriaService categoriaService = new CategoriaService();
@@ -181,19 +185,33 @@ public class ProductosController {
     private ProductosDataLoader dataLoader;
     private ProductosTableManager tableManager;
 
+    // ── The tabs (4-dic-2026, «A») ──
+    /** The tab chosen; null is «Todos». */
+    private ProductoFiltro.Pendiente pendiente;
+    /** The numbers of the tabs for the filters on screen (the tab left aside); null until counted. */
+    private ProductoRepository.Pendientes pendientes;
+    /** The bienes of the page in a resguardo in force; null when it can't be known (the demo). */
+    private java.util.Set<String> enResguardo;
+    /** The tabs, by what each looks for («Todos» under null). */
+    private com.sibim.util.Pestanas<ProductoFiltro.Pendiente> tabs;
+    /** A filter changed while a load was in flight: the one after it counts the tabs again. */
+    private boolean contarPendiente = false;
+    /** Setting «Sin etiquetar» from the card or a filtro guardado, not from its box. */
+    private boolean poniendoSinEtiquetar = false;
+    private static final String MAS_FILTROS_ABIERTO = "bienes.masFiltros.abierto";
+
     @FXML
     public void initialize() {
         canEdit = SessionManager.isAdmin() || SessionManager.isSecretario() || SessionManager.isDireccion();
         canManage = SessionManager.isAdmin();
-        if (btnToggleFiltros != null && filterBar != null)
-            // Folded on a low screen, where they left the table few rows; the chips say what is active.
-            DialogUtil.makeCollapsible("bienes.filtros.colapsado", btnToggleFiltros, filterBar, true);
+        setupMasFiltros();
         if (btnToggleResumen != null && resumenBox != null)
             DialogUtil.makeCollapsible("bienes.resumen.colapsado", btnToggleResumen, resumenBox,
                 "Mostrar resumen", "Ocultar resumen");
         bulkBarManager = new ProductosBulkBar(bulkBar, lblBulkCount, btnBulkArea,
             btnBulkResguardante, btnBulkMarcarEtiquetado, btnComparar, btnBulkDatos, () -> canEdit);
         setupTable();
+        setupPestanas();
         setupFilters();
         setupStatusChips();
         chipsManager = new ProductosChipsManager(
@@ -205,12 +223,12 @@ public class ProductosController {
             this::applyFilters, this::onCardSinEtiquetar
         );
         presetPanel = new FilterPresetPanel(presetsBar, presetsHeader, categoriaFilter,
-            searchField, areaFilter, resguardanteFilter, estadoChipGroup, this::applyFilters);
+            searchField, areaFilter, resguardanteFilter, estadoChipGroup, desdeRegFilter, hastaRegFilter,
+            () -> filterSinEtiquetar, this::ponerSinEtiquetar, () -> { currentPage = 0; applyFilters(); });
         presetPanel.load();
         // What the bienes are worth is not shown to a dirección.
         if (!com.sibim.session.Permisos.veValores()) {
             if (statCardValor != null) { statCardValor.setVisible(false); statCardValor.setManaged(false); }
-            if (colValor != null) table.getColumns().remove(colValor);
         }
         // Movements are Patrimonio's alone; the áreas no longer request transfers here.
         if (btnMovimiento != null) {
@@ -252,12 +270,16 @@ public class ProductosController {
         // count that silently adjusts stock.
         if (btnNuevoBien    != null) { btnNuevoBien.setVisible(canManage);    btnNuevoBien.setManaged(canManage); }
         if (btnConteoFisico != null) btnConteoFisico.setVisible(canManage);
-        if (lblPistaAcciones != null) {
-            // On a narrow screen the search needs its room more.
-            lblPistaAcciones.visibleProperty().bind(table.getSelectionModel().selectedItemProperty().isNull()
-                .and(rootPane.widthProperty().greaterThan(1380)));
-            lblPistaAcciones.managedProperty().bind(lblPistaAcciones.visibleProperty());
-        }
+        if (lblPista != null)
+            table.getSelectionModel().getSelectedItems().addListener(
+                (javafx.collections.ListChangeListener<Producto>) c -> actualizarPista());
+        if (chkSinEtiquetar != null)
+            chkSinEtiquetar.selectedProperty().addListener((o, antes, si) -> {
+                if (poniendoSinEtiquetar || si == filterSinEtiquetar) return;
+                ponerSinEtiquetar(si);
+                currentPage = 0;
+                applyFilters();
+            });
         // Patrimonio's: they change the accounting values and whose name a bien is in.
         boolean revisa = com.sibim.session.Permisos.editaFichaCompleta();
         for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnCostosDistintos, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, btnEtiquetasArea, sepRevisarDatos,
@@ -317,12 +339,10 @@ public class ProductosController {
         }
         Platform.runLater(() -> searchField.requestFocus());
         if (helpAlertas      != null) DialogUtil.enableClickToShowTooltip(helpAlertas);
-        if (helpResguardante != null) DialogUtil.enableClickToShowTooltip(helpResguardante);
         if (helpTotal        != null) DialogUtil.enableClickToShowTooltip(helpTotal);
         if (helpValor        != null) DialogUtil.enableClickToShowTooltip(helpValor);
         if (helpChips    != null) DialogUtil.enableClickToShowTooltip(helpChips);
         if (helpPresets  != null) DialogUtil.enableClickToShowTooltip(helpPresets);
-        if (helpColumnas != null) DialogUtil.enableClickToShowTooltip(helpColumnas);
         if (helpFechaReg != null) DialogUtil.enableClickToShowTooltip(helpFechaReg);
         if (helpResumen  != null) DialogUtil.enableClickToShowTooltip(helpResumen);
     }
@@ -330,9 +350,12 @@ public class ProductosController {
     // ── Table setup ──────────────────────────────────────────────────────────
 
     private void setupTable() {
+        // What the bienes are worth is not shown to a dirección: out before «Restaurar columnas»
+        // takes the table's columns, or it would bring it back.
+        if (!com.sibim.session.Permisos.veValores()) table.getColumns().remove(colValor);
         tableManager = new ProductosTableManager(
-            table, colFoto, colNombre, colCodigo, colCategoria, colArea,
-            colStock, colValor, colEstado,
+            table, colNombre, colCodigo, colCategoria, colArea, colResguardante,
+            colStock, colValor, colEstadoFisico, colEstado, () -> enResguardo,
             pageSizeBox, lblTotal, lblPage, btnPrev, btnNext,
             btnMovimiento, btnQr, btnEditar, btnEliminar, btnExportarSeleccion,
             THUMBNAIL_CACHE, log, canEdit, () -> canEdit,
@@ -340,18 +363,23 @@ public class ProductosController {
             this::showProductDetail, this::showMovimientoTimeline,
             this::exportarEtiquetasQr, this::exportarEtiquetaFisica,
             id -> id.equals(pendingHighlightId) || iluminados.contains(id), bulkBarManager,
-            () -> { pageSize = pageSizeBox.getValue(); currentPage = 0; loadPage(); },
+            () -> { pageSize = pageSizeBox.getValue(); currentPage = 0; loadPage(false); },
             reporteService, movimientoService);
         tableManager.setOnClearFilters(this::onClearFilters);
         var sinSeleccion = javafx.beans.binding.Bindings.isEmpty(table.getSelectionModel().getSelectedItems());
         if (btnFicha != null) btnFicha.disableProperty().bind(sinSeleccion);
         if (btnEtiqueta != null) btnEtiqueta.disableProperty().bind(sinSeleccion);
+        // Captured now, before the saved column preferences are applied, so it restores the FXML defaults.
+        Runnable restaurarColumnas = DialogUtil.captureColumnReset(table, null);
         tableManager.setup();
         agregarCambiarDatosAlMenu();
-        ProductosColumnSetup.configureResguardante(colResguardante);
         com.sibim.util.ColumnasLegibles.crecen(colNombre, colArea, colResguardante);
-        // Captured now, before the saved column preferences are applied, so it restores the FXML defaults.
-        DialogUtil.setupColumnReset(table, btnResetColumns, null);
+        // The table's ⋮: which columns show and «Restaurar columnas» (it was an icon without a name), as Movimientos.
+        List<TableColumn<Producto, ?>> opcionales = new java.util.ArrayList<>(List.of(colCodigo, colCategoria,
+            colResguardante, colArea, colStock, colValor, colEstadoFisico, colEstado));
+        if (!com.sibim.session.Permisos.veValores()) opcionales.remove(colValor);
+        com.sibim.util.MenuDeLaTabla.instalar(table, List.of(), opcionales, restaurarColumnas,
+            "Columnas que se ven y Restaurar columnas");
         // expose empty-state refs set up inside TableManager
         emptyStateMsg         = tableManager.emptyStateMsg;
         emptyStateHint        = tableManager.emptyStateHint;
@@ -469,21 +497,19 @@ public class ProductosController {
         spinner.setVisible(true); spinner.setManaged(true);
 
         ProductosFilterState snap = snapshotFilters();
-        dataLoader.loadData(
-            snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
-            snap.estado(), snap.soloSinEtiquetar(),
-            snap.pageSize(), snap.offset(),
-            snap.desdeReg(), snap.hastaReg(),
+        contarPendiente = false;
+        dataLoader.loadData(snap.toFiltro(), snap.pageSize(), snap.offset(),
             result -> {
                 loading.set(false);
                 if (tableManager.skeletonPulse != null) { tableManager.skeletonPulse.stop(); tableManager.skeletonPulse = null; }
                 table.setPlaceholder(emptyStatePlaceholder);
                 refreshResguardanteOptions(result.resguardantes());
                 totalFiltered = result.count();
+                enResguardo = result.enResguardo();
+                ponerPendientes(result.pendientes());
                 filteredData.setAll(result.pageData());
                 updateTablePage();
-                chipsManager.refresh(snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
-                    snap.estado(), snap.desdeReg(), snap.hastaReg());
+                despuesDeCargar(snap);
                 updateStats(result.stats());
                 spinner.setVisible(false); spinner.setManaged(false);
                 if (recargaPendiente) { recargaPendiente = false; loadData(); return; }
@@ -521,27 +547,28 @@ public class ProductosController {
             });
     }
 
-    /** Loads a single page in the background using current filter state. */
-    private void loadPage() {
+    /** Loads a single page in the background using current filter state.
+     *  @param contar whether a filter changed, so the numbers of the tabs are counted again
+     *                (not when only the page or the tab changes: they stay the same) */
+    private void loadPage(boolean contar) {
         if (!listo) return;
-        if (!loading.compareAndSet(false, true)) { recargaPendiente = true; return; }
+        if (!loading.compareAndSet(false, true)) { recargaPendiente = true; contarPendiente |= contar; return; }
         if (dataLoader == null) dataLoader = new ProductosDataLoader(productoService);
         spinner.setVisible(true); spinner.setManaged(true);
 
         ProductosFilterState snap = snapshotFilters();
+        boolean cuenta = contar || contarPendiente || pendientes == null;
+        contarPendiente = false;
 
-        dataLoader.loadPage(
-            snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
-            snap.estado(), snap.soloSinEtiquetar(),
-            snap.pageSize(), snap.offset(),
-            snap.desdeReg(), snap.hastaReg(),
+        dataLoader.loadPage(snap.toFiltro(), snap.pageSize(), snap.offset(), cuenta,
             result -> {
                 loading.set(false);
                 totalFiltered = result.count();
+                enResguardo = result.enResguardo();
+                if (result.pendientes() != null) ponerPendientes(result.pendientes());
                 filteredData.setAll(result.page());
                 updateTablePage();
-                chipsManager.refresh(snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
-                    snap.estado(), snap.desdeReg(), snap.hastaReg());
+                despuesDeCargar(snap);
                 spinner.setVisible(false); spinner.setManaged(false);
                 if (recargaPendiente) { recargaPendiente = false; loadData(); return; }
                 if (refreshing) { NotificacionUtil.info(table.getScene(), "Lista actualizada"); refreshing = false; }
@@ -551,8 +578,122 @@ public class ProductosController {
                 recargaPendiente = false;
                 spinner.setVisible(false); spinner.setManaged(false);
                 NotificacionUtil.errorConAccion(table.getScene(),
-                    "No se pudo cargar los bienes. Verifica la conexión.", "Reintentar", () -> loadPage());
+                    "No se pudo cargar los bienes. Verifica la conexión.", "Reintentar", () -> loadPage(true));
             });
+    }
+
+    /** What every load leaves on screen besides the rows: the chips, «Limpiar», the empty table's
+     *  words, the count of «Más filtros» and the hint of the bottom bar. */
+    private void despuesDeCargar(ProductosFilterState snap) {
+        chipsManager.refresh(snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
+            snap.estado(), snap.desdeReg(), snap.hastaReg());
+        vacioDeLaPestana(snap);
+        textoMasFiltros();
+        actualizarPista();
+    }
+
+    // ── The tabs: what needs attending to (4-dic-2026, «A») ───────────────────────────────
+
+    private void setupPestanas() {
+        if (pestanas == null) return;
+        tabs = new com.sibim.util.Pestanas<>(pestanas);
+        com.sibim.util.Pestanas.Tono aviso = com.sibim.util.Pestanas.Tono.AVISO;
+        tabs.agregar(null, "mdi2p-package-variant-closed", "Todos",
+            "Todos los bienes de la búsqueda y los filtros", null);
+        tabs.agregar(ProductoFiltro.Pendiente.SIN_RESGUARDO, "mdi2f-file-alert-outline", "Sin resguardo",
+            "Los que no están en un resguardo vigente: nadie ha firmado por ellos", aviso);
+        tabs.agregar(ProductoFiltro.Pendiente.SIN_FOTO, "mdi2c-camera-off", "Sin foto",
+            "Los que todavía no tienen foto", aviso);
+        // What the bienes are worth is not shown to a dirección.
+        if (com.sibim.session.Permisos.veValores())
+            tabs.agregar(ProductoFiltro.Pendiente.SIN_COSTO, "mdi2c-cash-remove", "Sin costo",
+                "Los que no tienen su costo de adquisición, o tienen $1.00 (se escribió para no dejarlo vacío)", aviso);
+        tabs.agregar(ProductoFiltro.Pendiente.MAL_ESTADO, "mdi2a-alert-circle-outline", "En mal estado",
+            "Estado físico Malo o Deficiente: para revisarlos o pedir su baja", aviso);
+        tabs.alCambiar(que -> {
+            if (que == pendiente) return;
+            pendiente = que;
+            currentPage = 0;
+            loadPage(false);
+        });
+    }
+
+    /** The numbers of the tabs; «Sin resguardo» goes away when it can't be known (the demo). */
+    private void ponerPendientes(ProductoRepository.Pendientes p) {
+        if (p == null) return;
+        pendientes = p;
+        if (tabs == null) return;
+        tabs.numero(null, p.de(null));
+        for (ProductoFiltro.Pendiente que : ProductoFiltro.Pendiente.values()) tabs.numero(que, p.de(que));
+    }
+
+    /** A tab with nothing in it is good news: «Todos tienen su foto». */
+    private void vacioDeLaPestana(ProductosFilterState snap) {
+        if (pendiente == null || totalFiltered > 0 || emptyStateMsg == null) return;
+        String todos = switch (pendiente) {
+            case SIN_RESGUARDO -> "todos están en un resguardo";
+            case SIN_FOTO -> "todos tienen su foto";
+            case SIN_COSTO -> "todos tienen su costo";
+            case MAL_ESTADO -> "ninguno está en mal estado";
+        };
+        boolean filtrado = snap.conPendiente(null).hasActiveFilters();
+        emptyStateMsg.setText(filtrado ? "De estos bienes, " + todos
+            : Character.toUpperCase(todos.charAt(0)) + todos.substring(1));
+        if (emptyStateHint != null) { emptyStateHint.setVisible(false); emptyStateHint.setManaged(false); }
+    }
+
+    /** Bottom bar: «Elige un bien», the número and name of the one selected (at 1366 px the
+     *  número is what fits), or how many. */
+    private void actualizarPista() {
+        if (lblPista == null) return;
+        List<Producto> sel = table.getSelectionModel().getSelectedItems();
+        lblPista.getStyleClass().remove("bienes-pista-elegido");
+        lblPista.setTooltip(null);
+        if (sel.isEmpty()) {
+            lblPista.setText("Elige un bien");
+        } else if (sel.size() == 1 && sel.get(0) != null) {
+            Producto p = sel.get(0);
+            String nombre = p.getNombre() == null ? "" : p.getNombre().trim();
+            String codigo = p.getCodigo() == null ? "" : p.getCodigo().trim();
+            lblPista.setText(codigo.isEmpty() ? nombre : nombre.isEmpty() ? codigo : codigo + " · " + nombre);
+            lblPista.setTooltip(new Tooltip(lblPista.getText()));
+            lblPista.getStyleClass().add("bienes-pista-elegido");
+        } else {
+            lblPista.setText(FormatUtils.plural(sel.size(), "elegido", "elegidos"));
+            lblPista.getStyleClass().add("bienes-pista-elegido");
+        }
+    }
+
+    // ── «Más filtros»: fechas de registro, garantía, sin etiquetar, guardar el filtro ────────
+
+    /** Folded unless opened: the one row of filters is what is used all day. The button says how
+     *  many of its filters are on while folded. */
+    private void setupMasFiltros() {
+        if (btnToggleFiltros == null || filterBar == null) return;
+        java.util.prefs.Preferences prefs = java.util.prefs.Preferences.userNodeForPackage(DialogUtil.class);
+        boolean abierto = prefs.getBoolean(MAS_FILTROS_ABIERTO, false);
+        filterBar.setVisible(abierto);
+        filterBar.setManaged(abierto);
+        FontIcon icono = new FontIcon("mdi2f-filter-variant");
+        icono.getStyleClass().add("btn-icon");
+        btnToggleFiltros.setGraphic(icono);
+        btnToggleFiltros.setOnAction(e -> {
+            boolean abrir = !filterBar.isVisible();
+            filterBar.setVisible(abrir);
+            filterBar.setManaged(abrir);
+            prefs.putBoolean(MAS_FILTROS_ABIERTO, abrir);
+            textoMasFiltros();
+        });
+        textoMasFiltros();
+    }
+
+    private void textoMasFiltros() {
+        if (btnToggleFiltros == null || filterBar == null) return;
+        if (filterBar.isVisible()) { btnToggleFiltros.setText("Menos filtros"); return; }
+        int n = (desdeRegFilter != null && desdeRegFilter.getValue() != null) || (hastaRegFilter != null && hastaRegFilter.getValue() != null) ? 1 : 0;
+        if (!"Todos".equals(getSelectedEstado())) n++;
+        if (filterSinEtiquetar) n++;
+        btnToggleFiltros.setText(n == 0 ? "Más filtros" : "Más filtros (" + n + ")");
     }
 
     private void refreshResguardanteOptions(List<String> options) {
@@ -591,12 +732,12 @@ public class ProductosController {
         LocalDate desdeReg = desdeRegFilter != null ? desdeRegFilter.getValue() : null;
         LocalDate hastaReg = hastaRegFilter != null ? hastaRegFilter.getValue() : null;
         return new ProductosFilterState(busqueda, catId, area, resguardante, estado,
-                filterSinEtiquetar, desdeReg, hastaReg, currentPage, pageSize);
+                filterSinEtiquetar, desdeReg, hastaReg, currentPage, pageSize, pendiente);
     }
 
     private void applyFilters() {
         currentPage = 0;
-        loadPage();
+        loadPage(true);
     }
 
     private void updateTablePage() {
@@ -605,11 +746,10 @@ public class ProductosController {
 
     // ── FXML action handlers ─────────────────────────────────────────────────
 
-    @FXML private void onPrev() { if (currentPage > 0) { currentPage--; loadPage(); } }
-    @FXML private void onNext() { currentPage++; loadPage(); }
+    @FXML private void onPrev() { if (currentPage > 0) { currentPage--; loadPage(false); } }
+    @FXML private void onNext() { currentPage++; loadPage(false); }
     @FXML private void onRefresh() { refreshing = true; loadData(); }
 
-    @FXML private Label lblPistaAcciones;
     @FXML private MenuItem btnCompletarDatos;
     @FXML private MenuItem btnCompletarGrupos;
     @FXML private MenuItem btnCompletarFactura;
@@ -929,19 +1069,14 @@ public class ProductosController {
 
     @FXML
     private void onConteoFisico() {
-        // Scoped to whatever is currently filtered/visible in the table
-        // (búsqueda, categoría, área, estado); with one área it opens right on it.
+        // Scoped to whatever is currently filtered/visible in the table (búsqueda, categoría,
+        // área, garantía, fechas, sin etiquetar and the tab); with one área it opens right on it.
         // Read filter values on the FX thread before spawning the background task
-        String busqueda = searchField.getText().toLowerCase().strip();
-        String catId = categoriaFilter.getValue() != null
-            ? categoriaFilter.getValue().getId() : null;
-        String area = areaFilter.getValue() != null ? areaFilter.getValue() : null;
-        String resguardante = resguardanteFilter.getValue();
-        EstadoProducto estado = ProductosChipsManager.parseEstado(getSelectedEstado());
+        ProductoFiltro filtro = snapshotFilters().toFiltro();
 
         Task<List<Producto>> task = new Task<>() {
             @Override protected List<Producto> call() throws Exception {
-                return productoService.getAllFiltrado(busqueda, catId, area, resguardante, estado);
+                return productoService.getAllFiltrado(filtro);
             }
             @Override protected void succeeded() {
                 List<Producto> aContar = getValue();
@@ -986,23 +1121,22 @@ public class ProductosController {
             estadoChipGroup.getToggles().stream()
                 .filter(t -> "Todos".equals(((ToggleButton) t).getText()))
                 .findFirst().ifPresent(t -> t.setSelected(true));
-        if (filterSinEtiquetar) {
-            filterSinEtiquetar = false;
-            if (cardSinEtiquetar != null)
-                cardSinEtiquetar.getStyleClass().remove("rich-stat-card-alert-active");
-        }
+        ponerSinEtiquetar(false);
+        // Back to «Todos» without a load of its own: the one below brings it.
+        pendiente = null;
+        if (tabs != null) tabs.elegir(null);
         currentPage = 0;
         applyFilters();
     }
 
     @FXML
-    private void onFiltroFechaReg() { currentPage = 0; loadPage(); }
+    private void onFiltroFechaReg() { currentPage = 0; loadPage(true); }
 
     @FXML
     private void onLimpiarFechaReg() {
         if (desdeRegFilter != null) desdeRegFilter.setValue(null);
         if (hastaRegFilter != null) hastaRegFilter.setValue(null);
-        currentPage = 0; loadPage();
+        currentPage = 0; loadPage(true);
     }
 
     @FXML
@@ -1216,8 +1350,7 @@ public class ProductosController {
                 }
                 ProductosFilterState snap = snapshotFilters();
                 if (dataLoader == null) dataLoader = new ProductosDataLoader(productoService);
-                dataLoader.loadPage(snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
-                    snap.estado(), snap.soloSinEtiquetar(), totalFiltered, 0, snap.desdeReg(), snap.hastaReg(),
+                dataLoader.loadPage(snap.toFiltro(), totalFiltered, 0, false,
                     res -> accion.accept(res.page()),
                     ex -> NotificacionUtil.error(table.getScene(), "No se pudieron cargar los bienes del filtro"));
                 return;
@@ -1387,12 +1520,23 @@ public class ProductosController {
             () -> { refreshing = true; loadData(); }, this::onBulkMarcarEtiquetado));
     }
 
-    private void onCardSinEtiquetar() {
-        filterSinEtiquetar = !filterSinEtiquetar;
+    /** From a filtro guardado, the card or its box in «Más filtros»: the card and the box marked
+     *  as it is, without filtering yet. */
+    private void ponerSinEtiquetar(boolean si) {
+        filterSinEtiquetar = si;
         if (cardSinEtiquetar != null) {
-            if (filterSinEtiquetar) cardSinEtiquetar.getStyleClass().add("rich-stat-card-alert-active");
-            else                    cardSinEtiquetar.getStyleClass().remove("rich-stat-card-alert-active");
+            cardSinEtiquetar.getStyleClass().remove("rich-stat-card-alert-active");
+            if (si) cardSinEtiquetar.getStyleClass().add("rich-stat-card-alert-active");
         }
+        if (chkSinEtiquetar != null && chkSinEtiquetar.isSelected() != si) {
+            poniendoSinEtiquetar = true;
+            try { chkSinEtiquetar.setSelected(si); }
+            finally { poniendoSinEtiquetar = false; }
+        }
+    }
+
+    private void onCardSinEtiquetar() {
+        ponerSinEtiquetar(!filterSinEtiquetar);
         currentPage = 0;
         applyFilters();
     }

@@ -95,6 +95,24 @@ public class MovimientoService {
         return movimientoRepo.countFiltrado(desde, hasta, query, tipo, categoriaNombre, area);
     }
 
+    /** {@link #getPaginated} in one tab of the list ({@code recepcion} null = «Todos»). */
+    public List<Movimiento> getPaginated(LocalDate desde, LocalDate hasta, String query, String tipo,
+            String categoriaNombre, String area, MovimientoRepository.Recepcion recepcion,
+            int limit, int offset) throws SQLException {
+        return movimientoRepo.findPaginated(desde, hasta, query, tipo, categoriaNombre, area, recepcion, limit, offset);
+    }
+
+    public int countFiltrado(LocalDate desde, LocalDate hasta, String query, String tipo,
+            String categoriaNombre, String area, MovimientoRepository.Recepcion recepcion) throws SQLException {
+        return movimientoRepo.countFiltrado(desde, hasta, query, tipo, categoriaNombre, area, recepcion);
+    }
+
+    /** «Todos», «Por recibir» and «Recibidos» with the other filters. */
+    public int[] contarPestanas(LocalDate desde, LocalDate hasta, String query, String tipo,
+            String categoriaNombre, String area) throws SQLException {
+        return movimientoRepo.contarPestanas(desde, hasta, query, tipo, categoriaNombre, area);
+    }
+
     public MovimientoRepository.MovimientoStats getStats(LocalDate desde, LocalDate hasta) throws SQLException {
         return movimientoRepo.findStats(desde, hasta);
     }
@@ -205,6 +223,7 @@ public class MovimientoService {
         m.setProductoId(productoId);
         m.setProductoNombre(producto.getNombre());
         m.setCategoriaColor(producto.getCategoriaColor());
+        m.setCategoriaNombre(producto.getCategoriaNombre());
         m.setTipo(tipo);
         m.setCantidad(cantidad);
         m.setStockAnterior(producto.getStockActual());

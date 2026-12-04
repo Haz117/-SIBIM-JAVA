@@ -139,36 +139,87 @@ public final class FichaPersona {
         if (mc != null) mc.navigateToView("productos");
     }
 
+    /** A name in a cell of its own making (Bienes, 4-dic-2026: with the person's initials):
+     *  a click on it opens that person, as {@link #columnaDeNombre}. */
+    static void alClicAbre(Label nombre) {
+        nombre.setTooltip(new Tooltip("Ver a esta persona: sus resguardos, su PDF y sus bienes"));
+        alClicAbre(nombre, new PauseTransition(Duration.millis(ESPERA_DOBLE_CLIC_MS)), FichaPersona::abrir);
+    }
+
+    /** The table's double click is "ver detalle", also on top of the name: a lone click has
+     *  to wait a moment to know it is one. */
+    private static void alClicAbre(Label nombre, PauseTransition espera, BiConsumer<String, Scene> alAbrir) {
+        nombre.setOnMouseClicked(e -> {
+            if (e.getButton() != MouseButton.PRIMARY) return;
+            if (e.getClickCount() > 1) { espera.stop(); return; }
+            e.consume();
+            String quien = nombre.getText();
+            espera.setOnFinished(f -> alAbrir.accept(quien, nombre.getScene()));
+            espera.playFromStart();
+        });
+    }
+
     /** A column of names: a click on the name opens that person; anywhere else in the
      *  cell selects the row as always. */
     static <S> void columnaDeNombre(TableColumn<S, String> col) {
         columnaDeNombre(col, FichaPersona::abrir);
     }
 
+    /** The same, with a second line under the name (Resguardos: the cargo, 3-dic-2026). */
+    static <S> void columnaDeNombre(TableColumn<S, String> col, java.util.function.Function<S, String> abajo) {
+        columnaDeNombre(col, FichaPersona::abrir, abajo);
+    }
+
     static <S> void columnaDeNombre(TableColumn<S, String> col, BiConsumer<String, Scene> alAbrir) {
+        columnaDeNombre(col, alAbrir, null);
+    }
+
+    private static <S> void columnaDeNombre(TableColumn<S, String> col, BiConsumer<String, Scene> alAbrir,
+                                            java.util.function.Function<S, String> abajo) {
         col.setCellFactory(c -> new TableCell<>() {
             private final Label nombre = new Label();
-            // The table's double click is "ver detalle", also on top of the name: a lone
-            // click has to wait a moment to know it is one.
+            private final Label sub = new Label();
+            // 4-dic-2026, as in Bienes: the person's initials in a pink circle, and the cargo
+            // after a briefcase.
+            private final com.sibim.util.ConIconos.Chip chip = new com.sibim.util.ConIconos.Chip();
+            private final org.kordamp.ikonli.javafx.FontIcon maletin =
+                com.sibim.util.ConIconos.icono("mdi2b-briefcase-outline", "dl-icono-abajo");
+            private final javafx.scene.layout.HBox linea2 = new javafx.scene.layout.HBox(4, maletin, sub);
+            private final javafx.scene.layout.VBox dos = new javafx.scene.layout.VBox(1, nombre, linea2);
+            private final javafx.scene.layout.HBox conChip = new javafx.scene.layout.HBox(10, chip, dos);
             private final PauseTransition espera = new PauseTransition(Duration.millis(ESPERA_DOBLE_CLIC_MS));
             {
                 nombre.getStyleClass().add("celda-persona");
                 nombre.setTooltip(new Tooltip("Ver a esta persona: sus resguardos, su PDF y sus bienes"));
-                nombre.maxWidthProperty().bind(widthProperty().subtract(16));
-                nombre.setOnMouseClicked(e -> {
-                    if (e.getButton() != MouseButton.PRIMARY) return;
-                    if (e.getClickCount() > 1) { espera.stop(); return; }
-                    e.consume();
-                    String quien = nombre.getText();
-                    espera.setOnFinished(f -> alAbrir.accept(quien, getScene()));
-                    espera.playFromStart();
-                });
+                // With a second line, the circle and its gap (42 px) come first.
+                nombre.maxWidthProperty().bind(widthProperty().subtract(abajo != null ? 58 : 16));
+                sub.getStyleClass().add("celda-persona-sub");
+                sub.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
+                sub.setMinWidth(0);
+                sub.maxWidthProperty().bind(widthProperty().subtract(76));
+                linea2.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                linea2.setMinWidth(0);
+                dos.setMinWidth(0);
+                dos.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                conChip.setMinWidth(0);
+                conChip.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                alClicAbre(nombre, espera, alAbrir);
             }
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
                 boolean hay = !empty && v != null && !v.isBlank() && !"—".equals(v);
                 nombre.setText(hay ? v : "");
-                setGraphic(hay ? nombre : null);
+                if (abajo != null && hay) {
+                    int i = getIndex();
+                    S fila = i >= 0 && i < getTableView().getItems().size() ? getTableView().getItems().get(i) : null;
+                    String texto = fila == null ? null : abajo.apply(fila);
+                    boolean conCargo = texto != null && !texto.isBlank();
+                    // A blank that still takes its line: every row as tall as the others.
+                    sub.setText(conCargo ? texto : "\u00A0");
+                    maletin.setVisible(conCargo);
+                    chip.iniciales(v, false);
+                }
+                setGraphic(hay ? (abajo != null ? conChip : nombre) : null);
                 setText(hay || empty ? null : "—");
             }
         });

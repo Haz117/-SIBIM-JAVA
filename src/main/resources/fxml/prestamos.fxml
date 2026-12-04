@@ -19,19 +19,30 @@
             <Label text="Registro de bienes prestados entre áreas con fecha de devolución" styleClass="page-subtitle"/>
         </VBox>
         <ProgressIndicator fx:id="spinner" prefWidth="22" prefHeight="22" visible="false" managed="false"/>
-        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost"
+        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost, cede-primero"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar lista de préstamos desde la base de datos"/></tooltip>
         </Button>
+        <!-- 3-dic-2026 («A»): up here as in Resguardos; it was an icon alone at the end of the filters. -->
+        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary, cede-primero"
+                    contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2d-download" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="La lista como se ve; si marcas varios préstamos, solo esos" wrapText="true" maxWidth="260"/></tooltip>
+            <items>
+                <MenuItem text="Excel" onAction="#onExportarExcel">
+                    <graphic><FontIcon iconLiteral="mdi2m-microsoft-excel"/></graphic>
+                </MenuItem>
+                <MenuItem text="CSV" onAction="#onExportarCsv">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline"/></graphic>
+                </MenuItem>
+            </items>
+        </MenuButton>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Muestra u oculta las tarjetas de resumen para dar más espacio a la tabla" wrapText="true" maxWidth="240"/></tooltip>
         </Button>
-        <Label fx:id="helpResumen" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Oculta las tarjetas de resumen para darle más espacio a la tabla — se puede volver a mostrar con el mismo botón." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Button fx:id="btnSolicitudes" text="Solicitudes" onAction="#onSolicitudes" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2t-timer-sand" styleClass="btn-icon"/></graphic>
@@ -54,10 +65,10 @@
                 <StackPane styleClass="rich-stat-icon-badge, rich-stat-icon-badge-teal">
                     <FontIcon iconLiteral="mdi2c-cube-send" styleClass="rich-stat-icon"/>
                 </StackPane>
-                <Label text="ACTIVOS" styleClass="rich-stat-label" HBox.hgrow="ALWAYS"/>
+                <Label text="PRESTADOS" styleClass="rich-stat-label" HBox.hgrow="ALWAYS"/>
             </HBox>
             <Label fx:id="lblStatActivos" text="—" styleClass="rich-stat-value"/>
-            <Label text="préstamos en curso" styleClass="rich-stat-hint"/>
+            <Label text="en su plazo, sin vencer" styleClass="rich-stat-hint"/>
         </VBox>
         <VBox fx:id="statCardVencidos" styleClass="rich-stat-card, rich-stat-amber"
               HBox.hgrow="ALWAYS" spacing="5" alignment="CENTER_LEFT">
@@ -98,27 +109,35 @@
     </HBox>
     </VBox>
 
-    <!-- ══ TOOLBAR ════════════════════════════════════════════════════ -->
-    <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-emerald">
-        <TextField fx:id="searchField" promptText="Folio, código o persona…" minWidth="210"
-                   styleClass="search-field" HBox.hgrow="ALWAYS"/>
-        <ComboBox fx:id="estadoFilter" prefWidth="112" minWidth="-Infinity"/>
-        <ToggleButton fx:id="btnKanban" text="Vista Kanban" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
-            <graphic><FontIcon iconLiteral="mdi2v-view-column-outline" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Ver préstamos por columnas de estado (Activos / Vencidos / Devueltos)" wrapText="true" maxWidth="240"/></tooltip>
-        </ToggleButton>
-    </HBox>
+    <!-- ══ FILTERS (3-dic-2026, «A», as Resguardos): search, estado, área, periodo and «Vista
+         Kanban» with its name in one row; «Entre fechas…» opens the two dates in a second. ══ -->
+    <VBox spacing="8" styleClass="filter-bar, filter-bar-emerald">
+        <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10">
+            <TextField fx:id="searchField" promptText="Folio, bien o persona…" styleClass="search-field"
+                       prefWidth="300" minWidth="140" maxWidth="420" HBox.hgrow="SOMETIMES"/>
+            <ComboBox fx:id="estadoFilter" prefWidth="160" minWidth="-Infinity"/>
+            <ToggleButton fx:id="btnKanban" text="Vista Kanban" styleClass="btn-secondary" minWidth="-Infinity"
+                          contentDisplay="LEFT" graphicTextGap="6">
+                <graphic><FontIcon iconLiteral="mdi2v-view-column-outline" styleClass="btn-icon"/></graphic>
+                <tooltip><Tooltip text="Ver préstamos por columnas de estado (Prestados / Vencidos / Devueltos)" wrapText="true" maxWidth="240"/></tooltip>
+            </ToggleButton>
+        </HBox>
+        <HBox fx:id="fechasBox" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false"/>
+    </VBox>
 
-    <!-- ══ TABLE ══════════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table">
+    <!-- ══ TABS: Todos · Prestados · Vencidos · Devueltos with how many (4-dic-2026); they
+         are the estado list, which is no longer shown ══ -->
+    <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
+
+    <!-- ══ TABLE: two lines a row; «Columnas» and «Restaurar columnas» in its ⋮ ══ -->
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table, doc-tabla" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colNumero"       text="Folio"         prefWidth="140" minWidth="132"/>
-            <TableColumn fx:id="colBien"         text="Bien"          prefWidth="240"/>
-            <TableColumn fx:id="colAreaOrigen"   text="Área origen"   prefWidth="150"/>
-            <TableColumn fx:id="colAreaDestino"  text="Área destino"  prefWidth="150"/>
-            <TableColumn fx:id="colResponsable"  text="Responsable"   prefWidth="170"/>
-            <TableColumn fx:id="colFechaPrevista" text="Se devuelve" prefWidth="104" minWidth="96"/>
-            <TableColumn fx:id="colEstado"       text="Estado"        prefWidth="112" minWidth="104"/>
+            <TableColumn fx:id="colBien"          text="Bien"        prefWidth="300" minWidth="200"/>
+            <TableColumn fx:id="colAreaDestino"   text="Prestado a"  prefWidth="240" minWidth="150" maxWidth="340"/>
+            <TableColumn fx:id="colResponsable"   text="Responsable" prefWidth="230" minWidth="150" maxWidth="320"/>
+            <TableColumn fx:id="colFechaPrevista" text="Se devuelve" prefWidth="150" minWidth="130" maxWidth="190"/>
+            <TableColumn fx:id="colNumero"        text="Folio"       prefWidth="160" minWidth="150" maxWidth="190"/>
+            <TableColumn fx:id="colEstado"        text="Estado"      prefWidth="116" minWidth="108" maxWidth="140"/>
         </columns>
         <placeholder>
             <Label text="No hay préstamos registrados. Las filas en amarillo indican préstamos vencidos."
@@ -132,7 +151,8 @@
     <!-- ══ What to do with the selected one: below, as in Resguardos (the filter bar
          had them among the filters and, at 1366 px, cut the search and the área) ══ -->
     <HBox alignment="CENTER_LEFT" spacing="8" styleClass="bottom-action-bar">
-        <Label text="Selecciona uno o varios préstamos: aquí se activa lo que puedes hacer con ellos" styleClass="muted-sm"/>
+        <!-- «5 prestados · 1 vencido · 1 devuelto»: it was «7 registros» loose above the table. -->
+        <Label fx:id="lblCuenta" styleClass="muted-sm" minWidth="-Infinity"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnExportarPdf" text="PDF" onAction="#onExportarPdf" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="8">

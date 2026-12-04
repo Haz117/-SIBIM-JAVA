@@ -469,6 +469,9 @@ final class DemoSemilla {
         // Estado inicial del seed: TRANSFERENCIAs quedan PENDIENTE para poder
         // demostrar el flujo de aprobación; el resto queda APROBADO.
         MOVIMIENTOS.forEach(m -> {
+            // Its bien's categoría, for the icon of each row (4-dic-2026).
+            PRODUCTOS.stream().filter(p -> p.getId().equals(m.getProductoId())).findFirst()
+                .ifPresent(p -> m.setCategoriaNombre(p.getCategoriaNombre()));
             if (m.getEstado() == null)
                 m.setEstado(m.getTipo() == TipoMovimiento.TRANSFERENCIA
                     ? Movimiento.ESTADO_PENDIENTE : Movimiento.ESTADO_APROBADO);

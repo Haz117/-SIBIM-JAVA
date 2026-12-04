@@ -31,7 +31,8 @@ class AuditoriaControllerSmokeTest extends ControllerSmokeTestBase {
 
     @Test
     void nodosClavePresentes() {
-        assertNotNull(lookup("#table").query(),          "table debe existir");
+        assertNotNull(lookup("#lista").query(),          "la historia por día debe existir");
+        assertNotNull(lookup("#panel").query(),          "el panel de qué cambió debe existir");
         assertNotNull(lookup("#searchField").query(),    "searchField debe existir");
         assertNotNull(lookup("#btnRefresh").query(),     "btnRefresh debe existir");
         assertNotNull(lookup("#paginationBar").query(),  "paginationBar debe existir");

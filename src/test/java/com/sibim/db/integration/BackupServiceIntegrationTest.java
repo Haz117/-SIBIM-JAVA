@@ -100,6 +100,28 @@ class BackupServiceIntegrationTest extends IntegrationTestBase {
             "la bitácora nunca se borra al restaurar");
     }
 
+    /** 3-dic-2026: before replacing, the restore says what the backup holds against what there is now. */
+    @Test
+    void contenido_diceDeCuandoEsYCuantoTrae_sinTocarLaBase() throws Exception {
+        File archivo = tmp.resolve("respaldo.sibim").toFile();
+        service.backup(archivo, PASSWORD);
+        try (Connection c = getConnection(); Statement st = c.createStatement()) {
+            st.execute("INSERT INTO products (id, nombre, codigo, categoria_id, area, unidad) "
+                + "VALUES ('prod-2', 'Silla', 'SGM/02', 'cat-1', 'Secretaría General Municipal', 'pieza')");
+        }
+
+        BackupService.Contenido respaldo = service.contenido(archivo, PASSWORD);
+        BackupService.Contenido hoy = service.actual();
+
+        assertEquals(1, respaldo.bienes());
+        assertEquals(2, hoy.bienes());
+        assertNotNull(respaldo.exportadoEn());
+        assertTrue(respaldo.exportadoEn().isAfter(java.time.LocalDateTime.now().minusMinutes(5)));
+        assertEquals(1, count("products WHERE id = 'prod-2'"), "contarlo no restaura nada");
+        assertThrows(com.sibim.service.BackupEncryption.WrongPasswordException.class,
+            () -> service.contenido(archivo, "otra".toCharArray()));
+    }
+
     /** V34: a número used is never handed out again, not even after going back to an older backup. */
     @Test
     void losNumerosUsados_seRespaldan_yRestaurarNoOlvidaLosNuevos() throws Exception {

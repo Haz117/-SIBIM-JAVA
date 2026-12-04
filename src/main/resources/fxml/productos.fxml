@@ -25,6 +25,40 @@
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar lista (F5)"/></tooltip>
         </Button>
+        <!-- Next to Actualizar, as in Movimientos and Resguardos (3-dic-2026, «A»). -->
+        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary"
+                    contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2d-download-outline" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Exportar los bienes de la lista filtrada, o solo los seleccionados (Ctrl+clic o Shift+clic para elegir varios)" wrapText="true" maxWidth="260"/></tooltip>
+            <items>
+                <MenuItem text="Lista filtrada — CSV" onAction="#onExportCsv">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
+                </MenuItem>
+                <MenuItem text="Lista filtrada — Excel" onAction="#onExportExcel">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
+                </MenuItem>
+                <SeparatorMenuItem/>
+                <Menu fx:id="btnExportarSeleccion" text="Solo los seleccionados" disable="true">
+                    <items>
+                        <MenuItem text="Ficha técnica (PDF)" onAction="#onExportSeleccionFicha">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-pdf-box" styleClass="report-export-icon-pdf"/></graphic>
+                        </MenuItem>
+                        <MenuItem text="Solicitud de baja (PDF)" onAction="#onExportSolicitudBaja">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-remove-outline" styleClass="report-export-icon-pdf"/></graphic>
+                        </MenuItem>
+                        <MenuItem text="Dictamen técnico de baja (PDF)" onAction="#onExportDictamenBaja">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-certificate-outline" styleClass="report-export-icon-pdf"/></graphic>
+                        </MenuItem>
+                        <MenuItem text="CSV" onAction="#onExportSeleccionCsv">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
+                        </MenuItem>
+                        <MenuItem text="Excel" onAction="#onExportSeleccionExcel">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
+                        </MenuItem>
+                    </items>
+                </Menu>
+            </items>
+        </MenuButton>
         <!-- What is used now and then lives here, so the header keeps only what is used all day. -->
         <MenuButton fx:id="btnMasBienes" text="Más" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2d-dots-horizontal" styleClass="btn-icon"/></graphic>
@@ -194,13 +228,18 @@
     </HBox>
     </VBox>
 
-    <!-- ══ BUSCAR Y FILTRAR ════════════════════════════════════════ -->
+    <!-- ══ BUSCAR Y FILTRAR: one card, every field with its icon (3-dic-2026, «A»: «fácil de ver,
+         de entender y con íconos»). What is used now and then (fechas, garantía, sin etiquetar,
+         guardar el filtro) is behind «Más filtros». ══ -->
+    <VBox spacing="8" styleClass="filter-bar, filter-bar-indigo">
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <!-- One row, not two with their titles: two more bienes in sight on a laptop (1-dic-2026). Search stays in this row so collapsing the filters never hides it. -->
-        <StackPane prefWidth="520" maxWidth="640" HBox.hgrow="ALWAYS">
+        <StackPane prefWidth="330" minWidth="170" maxWidth="460" HBox.hgrow="SOMETIMES">
             <TextField fx:id="searchField"
-                       promptText="Buscar por nombre, código, número anterior, factura, serie, marca, resguardante…"
-                       maxWidth="Infinity" styleClass="search-field"/>
+                       promptText="Nombre, número, serie, factura o persona…"
+                       maxWidth="Infinity" styleClass="search-field, campo-con-icono"/>
+            <FontIcon iconLiteral="mdi2m-magnify" styleClass="campo-icono" mouseTransparent="true" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin><Insets left="13"/></StackPane.margin>
+            </FontIcon>
             <Button fx:id="btnClearSearch" text="" styleClass="search-clear-btn"
                     StackPane.alignment="CENTER_RIGHT" visible="false"
                     accessibleText="Limpiar búsqueda">
@@ -208,91 +247,68 @@
                 <tooltip><Tooltip text="Limpiar búsqueda"/></tooltip>
             </Button>
         </StackPane>
-        <Label fx:id="lblPistaAcciones" text="Selecciona un bien: abajo se activa lo que puedes hacer con él" styleClass="muted-sm"/>
+        <StackPane minWidth="-Infinity">
+            <ComboBox fx:id="categoriaFilter" promptText="Categoría" prefWidth="170" minWidth="-Infinity" styleClass="campo-con-icono"/>
+            <FontIcon iconLiteral="mdi2s-shape-outline" styleClass="campo-icono" mouseTransparent="true" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin><Insets left="11"/></StackPane.margin>
+            </FontIcon>
+        </StackPane>
+        <StackPane minWidth="-Infinity">
+            <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="190" minWidth="-Infinity" styleClass="campo-con-icono"/>
+            <FontIcon iconLiteral="mdi2o-office-building-outline" styleClass="campo-icono" mouseTransparent="true" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin><Insets left="11"/></StackPane.margin>
+            </FontIcon>
+        </StackPane>
+        <StackPane minWidth="-Infinity">
+            <ComboBox fx:id="resguardanteFilter" promptText="Resguardante" prefWidth="175" minWidth="-Infinity" styleClass="campo-con-icono">
+                <tooltip><Tooltip text="Resguardante: la persona que firmó por el bien y lo tiene a su cargo"/></tooltip>
+            </ComboBox>
+            <FontIcon iconLiteral="mdi2a-account-outline" styleClass="campo-icono" mouseTransparent="true" StackPane.alignment="CENTER_LEFT">
+                <StackPane.margin><Insets left="11"/></StackPane.margin>
+            </FontIcon>
+        </StackPane>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="helpColumnas" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="▸ Columnas: usa el botón ⋮ (arriba a la derecha de la tabla) o clic derecho en el encabezado para mostrar u ocultar columnas. Con 'Restaurar columnas' vuelven a como venían." wrapText="true" maxWidth="310"/></tooltip>
-        </Label>
-        <Button fx:id="btnToggleFiltros" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
-            <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
+        <Button fx:id="btnClearFilters" text="Limpiar" onAction="#onClearFilters"
+                styleClass="btn-secondary" visible="false" managed="false" minWidth="-Infinity"
+                contentDisplay="LEFT" graphicTextGap="6">
+            <graphic><FontIcon iconLiteral="mdi2f-filter-remove-outline" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Quitar todos los filtros activos"/></tooltip>
         </Button>
-        <Button fx:id="btnResetColumns" text="Restaurar columnas" styleClass="btn-secondary"
-                contentDisplay="GRAPHIC_ONLY" accessibleText="Restaurar columnas">
-            <graphic><FontIcon iconLiteral="mdi2t-table-refresh" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Regresa las columnas a como venían: cuáles se ven, su orden y su ancho" wrapText="true" maxWidth="260"/></tooltip>
+        <Button fx:id="btnToggleFiltros" styleClass="btn-secondary" minWidth="-Infinity" contentDisplay="LEFT" graphicTextGap="6">
+            <tooltip><Tooltip text="Fechas de registro, garantía, sin etiquetar y guardar el filtro" wrapText="true" maxWidth="260"/></tooltip>
         </Button>
-        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary"
-                    contentDisplay="LEFT" graphicTextGap="8">
-            <graphic><FontIcon iconLiteral="mdi2d-download-outline" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Exportar los bienes de la lista filtrada, o solo los seleccionados (Ctrl+clic o Shift+clic para elegir varios)" wrapText="true" maxWidth="260"/></tooltip>
-            <items>
-                <MenuItem text="Lista filtrada — CSV" onAction="#onExportCsv">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
-                </MenuItem>
-                <MenuItem text="Lista filtrada — Excel" onAction="#onExportExcel">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
-                </MenuItem>
-                <SeparatorMenuItem/>
-                <Menu fx:id="btnExportarSeleccion" text="Solo los seleccionados" disable="true">
-                    <items>
-                        <MenuItem text="Ficha técnica (PDF)" onAction="#onExportSeleccionFicha">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-pdf-box" styleClass="report-export-icon-pdf"/></graphic>
-                        </MenuItem>
-                        <MenuItem text="Solicitud de baja (PDF)" onAction="#onExportSolicitudBaja">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-remove-outline" styleClass="report-export-icon-pdf"/></graphic>
-                        </MenuItem>
-                        <MenuItem text="Dictamen técnico de baja (PDF)" onAction="#onExportDictamenBaja">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-certificate-outline" styleClass="report-export-icon-pdf"/></graphic>
-                        </MenuItem>
-                        <MenuItem text="CSV" onAction="#onExportSeleccionCsv">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
-                        </MenuItem>
-                        <MenuItem text="Excel" onAction="#onExportSeleccionExcel">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
-                        </MenuItem>
-                    </items>
-                </Menu>
-            </items>
-        </MenuButton>
     </HBox>
 
-    <!-- ══ FILTER BAR (collapsible) ════════════════════════════════════════════════ -->
-    <FlowPane fx:id="filterBar" hgap="10" vgap="8" alignment="CENTER_LEFT" styleClass="filter-bar, filter-bar-indigo">
-        <ComboBox fx:id="categoriaFilter" promptText="Todas las categorías" prefWidth="165"/>
-        <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="190"/>
-        <ComboBox fx:id="resguardanteFilter" promptText="Resguardante..." prefWidth="165"/>
-        <Label fx:id="helpResguardante" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Resguardante: persona responsable de la custodia del bien. Filtrar por encargado."/></tooltip>
-        </Label>
-        <Separator orientation="VERTICAL"/>
+    <!-- ══ MÁS FILTROS (folded until opened) ════════════════════════════════════════ -->
+    <FlowPane fx:id="filterBar" hgap="10" vgap="8" alignment="CENTER_LEFT">
         <!-- The whole range wraps as one: the row break used to leave "Registrado desde"
              at the end of one line and "hasta" on the next. -->
         <HBox spacing="8" alignment="CENTER_LEFT">
+            <FontIcon iconLiteral="mdi2c-calendar-range" styleClass="campo-icono"/>
             <Label text="Registrado:" styleClass="form-label"/>
             <DatePicker fx:id="desdeRegFilter" prefWidth="130" promptText="Desde" onAction="#onFiltroFechaReg"/>
             <DatePicker fx:id="hastaRegFilter" prefWidth="130" promptText="Hasta" onAction="#onFiltroFechaReg"/>
             <Button onAction="#onLimpiarFechaReg" styleClass="btn-secondary"
-                    prefWidth="28" prefHeight="28">
+                    prefWidth="28" prefHeight="28" accessibleText="Limpiar fechas de registro">
                 <graphic><FontIcon iconLiteral="mdi2c-close" styleClass="btn-icon"/></graphic>
                 <tooltip><Tooltip text="Limpiar filtro de fechas de registro"/></tooltip>
             </Button>
+            <Label fx:id="helpFechaReg" text="?" styleClass="help-badge">
+                <tooltip><Tooltip text="Filtra por la fecha en que el bien fue registrado en el sistema (no la fecha de compra). Deja un campo vacío para no acotar ese extremo del rango." wrapText="true" maxWidth="260"/></tooltip>
+            </Label>
         </HBox>
-        <Label fx:id="helpFechaReg" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Filtra por la fecha en que el bien fue registrado en el sistema (no la fecha de compra). Deja un campo vacío para no acotar ese extremo del rango." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Separator orientation="VERTICAL"/>
-        <!-- Status filter chips (populated by controller) -->
+        <!-- Garantía chips (populated by controller) -->
         <HBox fx:id="statusChipsBar" spacing="5" alignment="CENTER_LEFT"/>
         <Label fx:id="helpChips" text="?" styleClass="help-badge">
             <tooltip><Tooltip text="Filtra por la garantía del bien:&#10;• Sin vencer — garantía vigente, o sin garantía registrada&#10;• Vencida — la garantía ya venció&#10;&#10;Se combina con el resto de filtros activos." wrapText="true" maxWidth="280"/></tooltip>
         </Label>
         <Separator orientation="VERTICAL"/>
-        <Button fx:id="btnClearFilters" text="Limpiar filtros" onAction="#onClearFilters"
-                styleClass="btn-secondary" visible="false" managed="false"
-                contentDisplay="LEFT" graphicTextGap="8">
-            <graphic><FontIcon iconLiteral="mdi2c-close" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Quitar todos los filtros activos"/></tooltip>
-        </Button>
+        <CheckBox fx:id="chkSinEtiquetar" text="Sin etiquetar" graphicTextGap="6">
+            <graphic><FontIcon iconLiteral="mdi2t-tag-off-outline" styleClass="campo-icono"/></graphic>
+            <tooltip><Tooltip text="Solo los bienes que todavía no tienen su etiqueta física pegada"/></tooltip>
+        </CheckBox>
+        <Separator orientation="VERTICAL"/>
         <Button fx:id="btnGuardarPreset" text="Guardar filtro" onAction="#onGuardarPreset"
                 styleClass="btn-secondary" visible="false" managed="false"
                 contentDisplay="LEFT" graphicTextGap="6">
@@ -300,6 +316,7 @@
             <tooltip><Tooltip text="Guardar la combinación de filtros actual como acceso rápido"/></tooltip>
         </Button>
     </FlowPane>
+    </VBox>
 
     <!-- ══ ACTIVE FILTER CHIPS ══════════════════════════════════════ -->
     <FlowPane fx:id="activeChipsBar" hgap="6" vgap="4" alignment="CENTER_LEFT"
@@ -317,22 +334,25 @@
     <FlowPane fx:id="presetsBar" hgap="6" vgap="6" alignment="CENTER_LEFT"
               styleClass="preset-bar" visible="false" managed="false"/>
 
+    <!-- ══ PESTAÑAS: what needs attending to, each with its drawing and its number (4-dic-2026,
+         «A»); filled by the controller. ══ -->
+    <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
+
     <!-- ══ DATA TABLE ════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table" tableMenuButtonVisible="true">
-        <!-- Minimum widths fit real content (a full código, a category badge, an área
-             name) so a narrow window scrolls sideways instead of turning every cell into "…".
-             The name asks for the most (17-nov-2026: at 1366 it got 160 px, «Archivero metálico…»):
-             ColumnasLegibles shares the width by what each column asks for. -->
+    <!-- 4-dic-2026, «A»: the bien with its photo and the icon of its categoría, the categoría as a
+         pill, who holds it with their initials and área, the costo, the estado físico with its
+         drawing; each title with its icon. Código, Área, Cant. and Garantía are in the ⋮. -->
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table, bienes-tabla" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colFoto"      text="Foto"             prefWidth="62"  minWidth="62" maxWidth="62"  sortable="false" resizable="false"/>
-            <TableColumn fx:id="colNombre"    text="Nombre"          prefWidth="420" maxWidth="640" sortable="true" minWidth="260"/>
-            <TableColumn fx:id="colCodigo"    text="Código"          prefWidth="120" sortable="true" minWidth="100"/>
-            <TableColumn fx:id="colCategoria" text="Categoría"       prefWidth="170" sortable="true" minWidth="150"/>
-            <TableColumn fx:id="colArea"      text="Área / Dirección" prefWidth="210" maxWidth="330" sortable="true" minWidth="150"/>
-            <TableColumn fx:id="colResguardante" text="Resguardante" prefWidth="190" maxWidth="300" sortable="true" minWidth="130"/>
-            <TableColumn fx:id="colStock"     text="Cant."              prefWidth="64"  sortable="true" minWidth="60" visible="false"/>
-            <TableColumn fx:id="colValor"     text="Valor Unit."     prefWidth="115" minWidth="100" sortable="true"/>
-            <TableColumn fx:id="colEstado"    text="Garantía"          prefWidth="110" sortable="true" minWidth="100" visible="false"/>
+            <TableColumn fx:id="colNombre"    text="Bien"            prefWidth="430" maxWidth="760" sortable="true" minWidth="280"/>
+            <TableColumn fx:id="colCodigo"    text="Código"          prefWidth="120" sortable="true" minWidth="100" visible="false"/>
+            <TableColumn fx:id="colCategoria" text="Categoría"       prefWidth="165" maxWidth="240" sortable="true" minWidth="130"/>
+            <TableColumn fx:id="colResguardante" text="Quién lo tiene" prefWidth="290" maxWidth="440" sortable="true" minWidth="200"/>
+            <TableColumn fx:id="colArea"      text="Área / Dirección" prefWidth="210" maxWidth="330" sortable="true" minWidth="150" visible="false"/>
+            <TableColumn fx:id="colStock"     text="Cant."           prefWidth="64"  sortable="true" minWidth="60" visible="false"/>
+            <TableColumn fx:id="colValor"     text="Costo"           prefWidth="125" minWidth="110" sortable="true"/>
+            <TableColumn fx:id="colEstadoFisico" text="Estado"       prefWidth="122" minWidth="110" sortable="true"/>
+            <TableColumn fx:id="colEstado"    text="Garantía"        prefWidth="110" sortable="true" minWidth="100" visible="false"/>
         </columns>
         <placeholder>
             <VBox alignment="CENTER" spacing="8">
@@ -402,9 +422,13 @@
     <!-- ══ BOTTOM ACTION BAR ══════════════════════════════════════════ -->
     <!-- 8 px between items: with 12 the buttons lost their names at 1280 px. -->
     <HBox alignment="CENTER_LEFT" spacing="8" styleClass="bottom-action-bar">
-        <Label fx:id="lblTotal" text="0 resultados" styleClass="muted"/>
-        <Label fx:id="lblTotalAll" text="" styleClass="muted"/>
-        <Region HBox.hgrow="ALWAYS"/>
+        <!-- The count is in the tabs («Todos 2,981»); here, which bien the buttons act on. -->
+        <Label fx:id="lblTotal" text="0 resultados" styleClass="muted" visible="false" managed="false"/>
+        <Label fx:id="lblTotalAll" text="" styleClass="muted" visible="false" managed="false"/>
+        <HBox fx:id="pistaBox" spacing="7" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" minWidth="0" styleClass="bienes-pista">
+            <FontIcon iconLiteral="mdi2c-cube-outline" styleClass="bienes-pista-icono"/>
+            <Label fx:id="lblPista" text="Elige un bien" minWidth="0" textOverrun="ELLIPSIS" styleClass="bienes-pista-texto"/>
+        </HBox>
         <Button fx:id="btnMovimiento" text="Transferir" onAction="#onTransferir" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2d-drag-variant" styleClass="btn-icon"/></graphic>

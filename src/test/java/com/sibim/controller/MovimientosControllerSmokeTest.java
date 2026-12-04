@@ -98,4 +98,66 @@ class MovimientosControllerSmokeTest extends ApplicationTest {
                 () -> !table().getItems().isEmpty());
         }
     }
+
+    /** 3-dic-2026 (the «A» she chose): the filters in one row, the periodo as a list whose
+     *  «Entre fechas…» opens the two dates, no «Quién» column (it goes under the hour) and
+     *  every row as tall as the others. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void filtrosEnUnRenglon_yRenglonesParejos() throws Exception {
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> !table().getItems().isEmpty());
+        javafx.scene.Node barra = lookup("#filterBar").query();
+        assertInstanceOf(javafx.scene.layout.HBox.class, barra, "los filtros en un solo renglón");
+
+        javafx.scene.control.ComboBox<String> periodo = lookup("#periodoFilter").queryComboBox();
+        javafx.scene.Node fechas = lookup("#fechasBox").query();
+        assertFalse(fechas.isVisible(), "sin «Entre fechas…» no se ven Desde y Hasta");
+        try {
+            interact(() -> periodo.setValue(MovimientosController.ENTRE_FECHAS));
+            assertTrue(fechas.isVisible(), "«Entre fechas…» enseña Desde y Hasta");
+            interact(() -> periodo.setValue(MovimientosController.HOY));
+            assertFalse(fechas.isVisible());
+            assertEquals(java.time.LocalDate.now(), lookup("#desdeFilter").queryAs(javafx.scene.control.DatePicker.class).getValue());
+        } finally {
+            interact(() -> periodo.setValue(MovimientosController.TODO_EL_HISTORIAL));
+            WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> !table().getItems().isEmpty());
+        }
+
+        assertTrue(table().getColumns().stream().noneMatch(c -> "Quién".equals(c.getText())));
+        WaitForAsyncUtils.waitForFxEvents();
+        java.util.List<Double> altos = lookup(".table-row-cell").queryAll().stream()
+            .filter(n -> ((javafx.scene.control.TableRow<?>) n).getItem() != null)
+            .map(n -> n.getBoundsInParent().getHeight()).toList();
+        assertFalse(altos.isEmpty());
+        double min = altos.stream().mapToDouble(Double::doubleValue).min().orElseThrow();
+        double max = altos.stream().mapToDouble(Double::doubleValue).max().orElseThrow();
+        assertTrue(max - min < 1, "renglones de distinto alto: " + altos);
+        // Estado says a word on every row.
+        for (javafx.scene.Node n : lookup(".table-cell .cell-badge").queryAll())
+            assertFalse(((Label) n).getText().isBlank());
+    }
+
+    /** The table's ⋮ holds what the row of buttons above it had: «Agregar o quitar piezas» and
+     *  «Restaurar columnas», with the columns to show. */
+    @Test
+    void elMenuDeLaTabla_tieneLoQueEstabaArriba() throws Exception {
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> !table().getItems().isEmpty());
+        javafx.scene.Node esquina = lookup(".show-hide-columns-button").query();
+        assertNotNull(esquina);
+        clickOn(esquina);
+        WaitForAsyncUtils.waitForFxEvents();
+        java.util.List<String> textos = javafx.stage.Window.getWindows().stream()
+            .filter(w -> w instanceof javafx.scene.control.ContextMenu && w.isShowing())
+            .flatMap(w -> ((javafx.scene.control.ContextMenu) w).getItems().stream())
+            .map(javafx.scene.control.MenuItem::getText).filter(java.util.Objects::nonNull).toList();
+        try {
+            assertTrue(textos.stream().anyMatch(t -> t.startsWith("Agregar o quitar piezas")), textos.toString());
+            assertTrue(textos.contains("Restaurar columnas"), textos.toString());
+            assertTrue(textos.contains("Columnas que se ven"), textos.toString());
+        } finally {
+            interact(() -> javafx.stage.Window.getWindows().stream()
+                .filter(w -> w instanceof javafx.scene.control.ContextMenu).toList()
+                .forEach(javafx.stage.Window::hide));
+        }
+    }
 }

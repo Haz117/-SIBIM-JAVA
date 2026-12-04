@@ -5,6 +5,7 @@ import com.sibim.service.ActaService;
 import com.sibim.session.SessionManager;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppColors;
+import com.sibim.util.CeldaDosLineas;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
@@ -35,10 +36,9 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
     @FXML private TableColumn<ActaEntregaRecepcion, String> colDe;
     @FXML private TableColumn<ActaEntregaRecepcion, String> colSaliente;
     @FXML private TableColumn<ActaEntregaRecepcion, String> colEntrante;
-    @FXML private TableColumn<ActaEntregaRecepcion, String> colFecha;
-    @FXML private TableColumn<ActaEntregaRecepcion, String> colBienes;
-    @FXML private TableColumn<ActaEntregaRecepcion, String> colValor;
+    @FXML private TableColumn<ActaEntregaRecepcion, Number> colBienes;
     @FXML private Button btnNueva;
+    @FXML private Region espacioCuenta;
 
     private final ActaService service = new ActaService();
     private List<ActaEntregaRecepcion> allData = List.of();
@@ -47,25 +47,57 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
 
     @Override
     protected void setupColumns() {
+        // 3-dic-2026 («A», as Resguardos): two lines a row. What is handed over, in words and
+        // with a drawing, with the motivo below; who hands over and who receives, each with
+        // the cargo; how many bienes with their value; the folio with its date.
+        colDe.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().deQue()));
+        CeldaDosLineas.instalar(colDe, ActasController::queSeEntrega, true);
+        colSaliente.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAdminSaliente()));
+        FichaPersona.columnaDeNombre(colSaliente, ActaEntregaRecepcion::getCargoSaliente);
+        colEntrante.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAdminEntrante()));
+        FichaPersona.columnaDeNombre(colEntrante, ActaEntregaRecepcion::getCargoEntrante);
+        // 4-dic-2026, as in Bienes: the bienes with their package and their value with its cash,
+        // the folio's date with its calendar, and a drawing in each title.
+        colBienes.setCellValueFactory(c -> new javafx.beans.property.SimpleIntegerProperty(c.getValue().getTotalBienes()));
+        CeldaDosLineas.instalar(colBienes, a -> CeldaDosLineas.Lineas.de(
+            FormatUtils.plural(a.getTotalBienes(), "bien", "bienes"), FormatUtils.formatCurrency(a.getValorTotal()))
+            .conIconoArriba("mdi2p-package-variant").conIconoAbajo("mdi2c-cash"), false);
         colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
-        if (colDe != null) colDe.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().deQue()));
-        colSaliente.setCellValueFactory(c -> {
-            String s = c.getValue().getAdminSaliente();
-            String cargo = c.getValue().getCargoSaliente();
-            return new SimpleStringProperty(cargo != null && !cargo.isBlank() ? s + " · " + cargo : s);
-        });
-        colEntrante.setCellValueFactory(c -> {
-            String s = c.getValue().getAdminEntrante();
-            String cargo = c.getValue().getCargoEntrante();
-            return new SimpleStringProperty(cargo != null && !cargo.isBlank() ? s + " · " + cargo : s);
-        });
-        colFecha.setCellValueFactory(c -> new SimpleStringProperty(
-            c.getValue().getFechaEntrega() != null
-                ? FormatUtils.formatDate(c.getValue().getFechaEntrega()) : "—"));
-        colBienes.setCellValueFactory(c -> new SimpleStringProperty(
-            String.valueOf(c.getValue().getTotalBienes())));
-        colValor.setCellValueFactory(c -> new SimpleStringProperty(
-            FormatUtils.formatCurrency(c.getValue().getValorTotal())));
+        CeldaDosLineas.instalar(colNumero, a -> CeldaDosLineas.Lineas.de(a.getNumero(),
+            a.getFechaEntrega() == null ? null : ResguardosController.fechaCorta(a.getFechaEntrega()))
+            .conIconoAbajo("mdi2c-calendar-outline"), false);
+        com.sibim.util.ConIconos.titulo(colDe, "mdi2f-file-swap-outline");
+        com.sibim.util.ConIconos.titulo(colSaliente, "mdi2a-account-arrow-right-outline");
+        com.sibim.util.ConIconos.titulo(colEntrante, "mdi2a-account-arrow-left-outline");
+        com.sibim.util.ConIconos.titulo(colBienes, "mdi2p-package-variant");
+        com.sibim.util.ConIconos.titulo(colNumero, "mdi2f-file-document-outline");
+    }
+
+    static final String TODAS = "Todas";
+
+    /** «Los bienes de ANA EJEMPLO» / «Despacho de Presidencia · Renuncia»; «Rastro Municipal» /
+     *  «El área completa · Cambio de titular»; «Todo el municipio» / «Cambio de administración».
+     *  It was «De ANA EJEMPLO», «Rastro Municipal» and «Todo el municipio» in one column, without
+     *  saying which kind of acta nor why. */
+    static CeldaDosLineas.Lineas queSeEntrega(ActaEntregaRecepcion a) {
+        String motivo = a.getMotivo() == null || a.getMotivo().isBlank() ? null : a.getMotivo().trim();
+        return switch (a.getAlcance()) {
+            case ActaEntregaRecepcion.PERSONA -> CeldaDosLineas.Lineas.de("Los bienes de " + a.getAdminSaliente(),
+                juntos(a.getArea(), motivo)).conIcono("mdi2a-account-arrow-right-outline");
+            case ActaEntregaRecepcion.AREA -> CeldaDosLineas.Lineas.de(a.getArea() != null ? a.getArea() : "Un área",
+                juntos("El área completa", motivo)).conIcono("mdi2o-office-building-outline");
+            default -> CeldaDosLineas.Lineas.de("Todo el municipio",
+                motivo != null ? motivo : "Todo el inventario").conIcono("mdi2b-bank-outline");
+        };
+    }
+
+    private static String juntos(String a, String b) {
+        boolean hayA = a != null && !a.isBlank(), hayB = b != null && !b.isBlank();
+        return hayA && hayB ? a.trim() + " · " + b : hayA ? a.trim() : hayB ? b : null;
+    }
+
+    @Override protected String totalesEnPalabras() {
+        return allData.isEmpty() ? "Sin actas" : FormatUtils.plural(allData.size(), "acta", "actas");
     }
 
     @Override
@@ -75,8 +107,20 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
             btnNueva.setVisible(false); btnNueva.setManaged(false);
         }
 
-        setupDateFilterBar(null, null);
+        setupFiltros("Por la fecha de entrega", espacioCuenta, lblCuenta);
         setupSearchListener();
+        // Which kind of acta, each with the drawing of its column «Qué se entrega» (4-dic-2026).
+        pestana(TODAS, "mdi2f-format-list-bulleted", "Todas", "Todas las actas",
+            com.sibim.util.Pestanas.Tono.NORMAL, a -> true);
+        pestana(ActaEntregaRecepcion.PERSONA, "mdi2a-account-arrow-right-outline", "De una persona",
+            "Los bienes de alguien que deja su puesto", com.sibim.util.Pestanas.Tono.NORMAL,
+            a -> ActaEntregaRecepcion.PERSONA.equals(a.getAlcance()));
+        pestana(ActaEntregaRecepcion.AREA, "mdi2o-office-building-outline", "De un área",
+            "Un área completa que cambia de titular", com.sibim.util.Pestanas.Tono.NORMAL,
+            a -> ActaEntregaRecepcion.AREA.equals(a.getAlcance()));
+        pestana(ActaEntregaRecepcion.MUNICIPIO, "mdi2b-bank-outline", "Del municipio",
+            "Todo el inventario, al cambiar la administración", com.sibim.util.Pestanas.Tono.NORMAL,
+            a -> ActaEntregaRecepcion.MUNICIPIO.equals(a.getAlcance()));
 
         table.setOnKeyPressed(ev -> {
             if (ev.getCode() == KeyCode.ESCAPE) {
@@ -179,6 +223,7 @@ public class ActasController extends BaseDocumentController<ActaEntregaRecepcion
                 return true;
             })
             .toList();
+        filtered = enLaPestana(filtered);
         data.setAll(filtered);
         updateCount(filtered.size(), allData.size());
         saveFilterPrefs(q, desde, hasta);

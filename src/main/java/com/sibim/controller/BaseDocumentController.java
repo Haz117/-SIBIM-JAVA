@@ -17,7 +17,6 @@ import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -63,8 +62,18 @@ public abstract class BaseDocumentController<T> {
     @FXML protected TextField     searchField;
     @FXML protected HBox          filterBar;
 
+    /** «Entre fechas…» opens the two dates here, in a second row of the filters. */
+    @FXML protected HBox          fechasBox;
+    /** The count in words («5 prestados · 1 vencido»); without it, «7 registros» above the table. */
+    @FXML protected Label         lblCuenta;
+    /** Where the tabs go, over the table (4-dic-2026); a screen without them has none. */
+    @FXML protected HBox          pestanas;
+
     protected DatePicker dpDesde, dpHasta;
     protected Label lblCount;
+    /** «Todo el historial», hoy, 7 días, este mes or «Entre fechas…» (see setupFiltros). */
+    protected ComboBox<String> periodoFilter;
+    private boolean poniendoFechas, restaurando;
 
     private int lastFiltered = 0;
     private int lastTotal    = 0;
@@ -154,7 +163,7 @@ public abstract class BaseDocumentController<T> {
         lblCount.getStyleClass().add("table-count-label");
         lblCount.setVisible(false);
         lblCount.managedProperty().bind(lblCount.visibleProperty());   // hidden = no empty gap above the table
-        if (rootPane != null) {
+        if (rootPane != null && lblCuenta == null) {
             VBox.setMargin(lblCount, new Insets(0, 0, 2, 4));
             int idx = rootPane.getChildren().indexOf(table);
             if (idx >= 0) rootPane.getChildren().add(idx, lblCount);
@@ -190,6 +199,7 @@ public abstract class BaseDocumentController<T> {
                 && !searchField.getText().isBlank()) return true;
         if (dpDesde != null && dpDesde.getValue() != null) return true;
         if (dpHasta != null && dpHasta.getValue() != null) return true;
+        if (tabs != null && !java.util.Objects.equals(tabs.elegida(), primeraPestana)) return true;
         return areaElegida() != null;
     }
 
@@ -198,6 +208,59 @@ public abstract class BaseDocumentController<T> {
         if (dpDesde != null) dpDesde.setValue(null);
         if (dpHasta != null) dpHasta.setValue(null);
         if (cbArea != null) cbArea.setValue(null);
+        if (periodoFilter != null) periodoFilter.setValue(MovimientosController.TODO_EL_HISTORIAL);
+        if (tabs != null && !java.util.Objects.equals(tabs.elegida(), primeraPestana)) {
+            tabs.elegir(primeraPestana);
+            alCambiarPestana(primeraPestana);
+        }
+    }
+
+    // ── Pestañas (4-dic-2026, as in Bienes) ───────────────────────────────
+
+    private com.sibim.util.Pestanas<String> tabs;
+    private String primeraPestana;
+    private final java.util.Map<String, java.util.function.Predicate<T>> cumplePestana = new java.util.LinkedHashMap<>();
+
+    /** One tab over the table: its drawing, its name, what it means on hover and which rows
+     *  it has. The first one added is chosen at the start. */
+    protected void pestana(String clave, String icono, String nombre, String ayuda,
+                           com.sibim.util.Pestanas.Tono tono, java.util.function.Predicate<T> cumple) {
+        if (pestanas == null) return;
+        if (tabs == null) {
+            tabs = new com.sibim.util.Pestanas<>(pestanas);
+            tabs.alCambiar(this::alCambiarPestana);
+            primeraPestana = clave;
+        }
+        tabs.agregar(clave, icono, nombre, ayuda, tono);
+        cumplePestana.put(clave, cumple);
+    }
+
+    protected String pestanaElegida() { return tabs == null ? null : tabs.elegida(); }
+
+    /** Puts a tab without reloading (the estado list of Préstamos chose it). */
+    protected void elegirPestana(String clave) { if (tabs != null) tabs.elegir(clave); }
+
+    /** Another tab was clicked: it is remembered and the list filtered again. A screen whose
+     *  tabs are its estado list (Préstamos, Comodatos) sets the list instead. */
+    protected void alCambiarPestana(String clave) {
+        if (!restaurando) getFilterPrefsNode().put("pestana", clave == null ? "" : clave);
+        applyFilter();
+    }
+
+    /** For applyFilter: the rows already filtered by everything else give each tab its number;
+     *  the ones of the chosen tab are returned. */
+    protected List<T> enLaPestana(List<T> sinPestana) {
+        if (tabs == null) return sinPestana;
+        for (var e : cumplePestana.entrySet())
+            tabs.numero(e.getKey(), (int) sinPestana.stream().filter(e.getValue()).count());
+        java.util.function.Predicate<T> cumple = cumplePestana.get(tabs.elegida());
+        return cumple == null ? sinPestana : sinPestana.stream().filter(cumple).toList();
+    }
+
+    /** For a test: the number each tab shows. */
+    String numeroDePestana(String clave) {
+        if (tabs == null || tabs.pestana(clave) == null) return null;
+        return ((Label) tabs.pestana(clave).getGraphic().lookup(".pestana-numero")).getText();
     }
 
     // ── Filtro por área ────────────────────────────────────────────────────
@@ -206,7 +269,7 @@ public abstract class BaseDocumentController<T> {
     private ComboBox<String> cbArea;
 
     /** The áreas a row belongs to (a préstamo has two). A screen that returns any
-     *  gets an área filter next to the dates (see setupDateFilterBar). */
+     *  gets an área filter in its row (see setupFiltros). */
     protected List<String> areasDe(T item) { return List.of(); }
 
     /** Whether this screen offers the área filter. */
@@ -224,6 +287,12 @@ public abstract class BaseDocumentController<T> {
         return area == null || areasDe(item).contains(area);
     }
 
+    /** The área filter, made once; for a screen that lays out its filters itself (Resguardos). */
+    protected ComboBox<String> filtroDeArea() {
+        if (cbArea == null) cbArea = crearFiltroArea();
+        return cbArea;
+    }
+
     private ComboBox<String> crearFiltroArea() {
         ComboBox<String> cb = new ComboBox<>();
         FiltroArea.configurar(cb);
@@ -233,7 +302,24 @@ public abstract class BaseDocumentController<T> {
         return cb;
     }
 
+    /** Everything there is, in words, for the count below: «5 prestados · 1 vencido · 1 devuelto». */
+    protected String totalesEnPalabras() {
+        return FormatUtils.plural(lastTotal, "registro", "registros");
+    }
+
+    /** «320 vigentes · 36 cancelados»; with a filter, how many are seen first; with several
+     *  marked, how many. */
+    static String cuenta(String totales, int seVen, boolean filtrado, int marcados) {
+        if (marcados > 1) return FormatUtils.plural(marcados, "marcado", "marcados") + " de " + FormatUtils.miles(seVen);
+        return filtrado ? "Se ven " + FormatUtils.miles(seVen) + " · " + totales : totales;
+    }
+
     private void updateCountDisplay() {
+        if (lblCuenta != null) {
+            lblCuenta.setText(cuenta(totalesEnPalabras(), lastFiltered, isFilterActive(),
+                table.getSelectionModel().getSelectedItems().size()));
+            return;
+        }
         if (lblCount == null) return;
         int sel = table.getSelectionModel().getSelectedItems().size();
         if (lastTotal == 0 && sel == 0) { lblCount.setVisible(false); return; }
@@ -370,29 +456,19 @@ public abstract class BaseDocumentController<T> {
             });
     }
 
-    // ── Column visibility picker ──────────────────────────────────────────────
+    // ── The table's ⋮ ──────────────────────────────────────────────────────
 
+    /** The columns to show and «Restaurar columnas» in the table's ⋮ (3-dic-2026, «A», as
+     *  Movimientos and Resguardos): they were a «Columnas» button at the end of the filter
+     *  row. Every column but the first may be hidden. Needs {@code tableMenuButtonVisible}. */
     protected void setupColumnVisibilityButton() {
-        if (filterBar == null) return;
-        List<TableColumn<T, ?>> nameable = table.getColumns().stream()
+        List<TableColumn<T, ?>> opcionales = table.getColumns().stream()
             .filter(c -> c.getText() != null && !c.getText().isBlank())
+            .skip(1)
             .toList();
-        if (nameable.isEmpty()) return;
-        // With its name, as «Exportar» beside it: an icon alone said nothing (17-nov-2026).
-        MenuButton btnCols = new MenuButton("Columnas");
-        btnCols.setGraphic(new FontIcon("mdi2t-table-column"));
-        btnCols.getStyleClass().add("btn-ghost");
-        btnCols.setTooltip(new Tooltip("Mostrar / ocultar columnas"));
-        for (TableColumn<T, ?> col : nameable) {
-            CheckMenuItem mi = new CheckMenuItem(col.getText());
-            mi.setSelected(col.isVisible());
-            col.visibleProperty().addListener((obs, o, n) -> mi.setSelected(n));
-            mi.selectedProperty().addListener((obs, o, n) -> col.setVisible(n));
-            btnCols.getItems().add(mi);
-        }
-        Separator vs = new Separator();
-        vs.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        filterBar.getChildren().addAll(vs, btnCols);
+        Runnable restaurar = DialogUtil.captureColumnReset(table, null);
+        com.sibim.util.MenuDeLaTabla.instalar(table, List.of(), opcionales, restaurar,
+            "Columnas que se ven y Restaurar columnas");
     }
 
     // ── Filter infrastructure ─────────────────────────────────────────────────
@@ -402,63 +478,72 @@ public abstract class BaseDocumentController<T> {
         return Preferences.userRoot().node("sibim/filters/" + name);
     }
 
-    protected void setupDateFilterBar(ListExporter excelFn, ListExporter csvFn) {
-        // Never so narrow that "Desde" reads "Des": the search box gives way first.
-        dpDesde = new DatePicker(); dpDesde.setPromptText("Desde"); dpDesde.setPrefWidth(130); dpDesde.setMinWidth(112);
+    /** The filters in one row after the search (3-dic-2026, «A», as Movimientos): the área
+     *  when the screen has it, the periodo, then {@code despues} («Vista Kanban», «Ver
+     *  cancelados»). «Entre fechas…» opens «Entre … y …» in {@link #fechasBox}. Before:
+     *  «Desde / Hasta», a lone ⊗, «Exportar» and «Columnas» in the same row cut the search.
+     *  @param porLaFecha the periodo's tooltip («Por la fecha del préstamo») */
+    protected void setupFiltros(String porLaFecha, javafx.scene.Node... despues) {
+        dpDesde = new DatePicker(); dpDesde.setPromptText("Desde"); dpDesde.setPrefWidth(150);
         dpDesde.setConverter(FormatUtils.datePickerConverter());
-        dpHasta = new DatePicker(); dpHasta.setPromptText("Hasta"); dpHasta.setPrefWidth(130); dpHasta.setMinWidth(112);
+        dpHasta = new DatePicker(); dpHasta.setPromptText("Hasta"); dpHasta.setPrefWidth(150);
         dpHasta.setConverter(FormatUtils.datePickerConverter());
-        dpDesde.valueProperty().addListener((obs, o, n) -> applyFilter());
-        dpHasta.valueProperty().addListener((obs, o, n) -> applyFilter());
-        Button btnLimpiar = new Button();
-        btnLimpiar.setGraphic(new FontIcon("mdi2c-close-circle-outline"));
-        btnLimpiar.getStyleClass().add("btn-ghost");
-        // Only an icon: the tooltip is also its name for a screen reader.
-        btnLimpiar.setTooltip(new Tooltip("Limpiar fechas y área"));
-        btnLimpiar.setOnAction(e -> {
-            dpDesde.setValue(null); dpHasta.setValue(null);
-            if (cbArea != null) cbArea.setValue(null);
-        });
-        if (filterBar != null) {
-            if (filtraPorArea()) {
-                cbArea = crearFiltroArea();
-                Separator va = new Separator();
-                va.setOrientation(javafx.geometry.Orientation.VERTICAL);
-                va.visibleProperty().bind(cbArea.visibleProperty());
-                va.managedProperty().bind(cbArea.managedProperty());
-                filterBar.getChildren().addAll(va, cbArea);
-            }
-            btnLimpiar.setTooltip(new Tooltip(cbArea != null && cbArea.isVisible()
-                ? "Quitar el filtro de área y de fechas" : "Limpiar filtros de fecha"));
-            Separator vs = new Separator();
-            vs.setOrientation(javafx.geometry.Orientation.VERTICAL);
-            filterBar.getChildren().addAll(vs, dpDesde, dpHasta, btnLimpiar);
-            if (excelFn != null || csvFn != null) {
-                Separator vs2 = new Separator();
-                vs2.setOrientation(javafx.geometry.Orientation.VERTICAL);
-                MenuButton btnExp = new MenuButton("Exportar");
-                btnExp.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-                btnExp.setGraphic(new FontIcon("mdi2d-download"));
-                btnExp.getStyleClass().add("btn-secondary");
-                btnExp.setTooltip(new Tooltip("Exportar lista actual"));
-                if (excelFn != null) {
-                    MenuItem miExcel = new MenuItem("Exportar Excel");
-                    miExcel.setGraphic(new FontIcon("mdi2m-microsoft-excel"));
-                    miExcel.setOnAction(e -> doListExport(excelFn, "No se pudo exportar el Excel"));
-                    btnExp.getItems().add(miExcel);
-                }
-                if (csvFn != null) {
-                    MenuItem miCsv = new MenuItem("Exportar CSV");
-                    miCsv.setGraphic(new FontIcon("mdi2f-file-delimited-outline"));
-                    miCsv.setOnAction(e -> doListExport(csvFn, "No se pudo exportar el CSV"));
-                    btnExp.getItems().add(miCsv);
-                }
-                filterBar.getChildren().addAll(vs2, btnExp);
-            }
+        dpDesde.valueProperty().addListener((o, a, b) -> { if (!poniendoFechas) applyFilter(); });
+        dpHasta.valueProperty().addListener((o, a, b) -> { if (!poniendoFechas) applyFilter(); });
+        if (fechasBox != null) fechasBox.getChildren().setAll(new Label("Entre"), dpDesde, new Label("y"), dpHasta);
+
+        periodoFilter = new ComboBox<>();
+        periodoFilter.getItems().setAll(MovimientosController.TODO_EL_HISTORIAL, MovimientosController.HOY,
+            MovimientosController.SIETE_DIAS, MovimientosController.ESTE_MES, MovimientosController.ENTRE_FECHAS);
+        periodoFilter.setValue(MovimientosController.TODO_EL_HISTORIAL);
+        periodoFilter.setPrefWidth(170);
+        periodoFilter.setMinWidth(Region.USE_PREF_SIZE);
+        periodoFilter.setTooltip(new Tooltip(porLaFecha));
+        periodoFilter.valueProperty().addListener((o, a, b) -> elegirPeriodo(b));
+
+        if (filterBar == null) return;
+        if (filtraPorArea()) {
+            ComboBox<String> area = filtroDeArea();
+            area.setPrefWidth(200);
+            area.setMinWidth(Region.USE_PREF_SIZE);
+            filterBar.getChildren().add(area);
+            com.sibim.util.ConIconos.campo(area, "mdi2o-office-building-outline");
+        }
+        filterBar.getChildren().add(periodoFilter);
+        com.sibim.util.ConIconos.campo(periodoFilter, "mdi2c-calendar-range");
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
+        for (javafx.scene.Node n : despues) {
+            if (n == null) continue;
+            if (n.getParent() instanceof javafx.scene.layout.Pane p) p.getChildren().remove(n);
+            filterBar.getChildren().add(n);
         }
     }
 
-    private void doListExport(ListExporter fn, String errMsg) {
+    /** «Hoy», «Últimos 7 días» and «Este mes» put their dates; «Entre fechas…» shows the two
+     *  to write in a second row. */
+    private void elegirPeriodo(String periodo) {
+        boolean entre = MovimientosController.ENTRE_FECHAS.equals(periodo);
+        if (fechasBox != null) { fechasBox.setVisible(entre); fechasBox.setManaged(entre); }
+        LocalDate[] f = MovimientosController.fechasDe(periodo, LocalDate.now());
+        if (f != null) {
+            poniendoFechas = true;
+            try {
+                dpDesde.setValue(f[0]);
+                dpHasta.setValue(f[1]);
+            } finally {
+                poniendoFechas = false;
+            }
+        }
+        if (restaurando) return;
+        getFilterPrefsNode().put("periodo", periodo == null ? "" : periodo);
+        applyFilter();
+        if (entre) Platform.runLater(dpDesde::requestFocus);
+    }
+
+    /** While the saved filters are put back: applyFilter shouldn't save them half done. */
+    protected boolean restaurandoFiltros() { return restaurando; }
+
+    protected void doListExport(ListExporter fn, String errMsg) {
         Scene scene = filterBar != null ? filterBar.getScene()
             : rootPane != null ? rootPane.getScene() : null;
         DialogUtil.runAsync(fn::export,
@@ -489,20 +574,52 @@ public abstract class BaseDocumentController<T> {
     }
 
     protected void restoreFilterPrefs() {
+        restaurando = true;
+        poniendoFechas = true;
         Preferences p = getFilterPrefsNode();
-        String savedSearch = p.get("search", "");
-        if (!savedSearch.isBlank() && searchField != null) searchField.setText(savedSearch);
-        String savedDesde = p.get("desde", "");
-        if (!savedDesde.isBlank() && dpDesde != null) {
-            try { dpDesde.setValue(LocalDate.parse(savedDesde)); } catch (Exception ignored) {}
+        try {
+            String savedSearch = p.get("search", "");
+            if (!savedSearch.isBlank() && searchField != null) searchField.setText(savedSearch);
+            String savedDesde = p.get("desde", "");
+            if (!savedDesde.isBlank() && dpDesde != null) {
+                try { dpDesde.setValue(LocalDate.parse(savedDesde)); } catch (Exception ignored) {}
+            }
+            String savedHasta = p.get("hasta", "");
+            if (!savedHasta.isBlank() && dpHasta != null) {
+                try { dpHasta.setValue(LocalDate.parse(savedHasta)); } catch (Exception ignored) {}
+            }
+            ComboBox<String> estado = filtroDeEstado();
+            if (estado != null && estado.getItems().contains(p.get("estado", ""))) estado.setValue(p.get("estado", ""));
+            String guardada = p.get("pestana", null);
+            if (tabs != null && estado == null && guardada != null && cumplePestana.containsKey(guardada))
+                tabs.elegir(guardada);
+        } finally {
+            poniendoFechas = false;
         }
-        String savedHasta = p.get("hasta", "");
-        if (!savedHasta.isBlank() && dpHasta != null) {
-            try { dpHasta.setValue(LocalDate.parse(savedHasta)); } catch (Exception ignored) {}
+        try {
+            if (periodoFilter != null) {
+                // Only «Entre fechas…» keeps the dates it had; the others count again from today.
+                String periodo = p.get("periodo", "");
+                if (periodo.isBlank() && (dpDesde.getValue() != null || dpHasta.getValue() != null))
+                    periodo = MovimientosController.ENTRE_FECHAS;
+                if (!periodoFilter.getItems().contains(periodo)) periodo = MovimientosController.TODO_EL_HISTORIAL;
+                periodoFilter.setValue(periodo);
+                elegirPeriodo(periodo);
+            }
+        } finally {
+            restaurando = false;
         }
+        applyFilter();
     }
 
+    /** The screen's estado list, if it has one (Préstamos, Comodatos): restoreFilterPrefs puts
+     *  back what was picked, together with the rest, before anything is saved over it. */
+    protected ComboBox<String> filtroDeEstado() { return null; }
+
+    static final String TODOS_LOS_ESTADOS = "Todos los estados";
+
     protected void saveFilterPrefs(String q, LocalDate desde, LocalDate hasta) {
+        if (restaurando) return;   // half put back: the search would be saved empty
         Preferences p = getFilterPrefsNode();
         p.put("search", q     != null ? q               : "");
         p.put("desde",  desde != null ? desde.toString() : "");
@@ -511,16 +628,12 @@ public abstract class BaseDocumentController<T> {
 
     protected void saveFilterPrefs(String q, String estado,
                                     LocalDate desde, LocalDate hasta) {
+        if (restaurando) return;
         Preferences p = getFilterPrefsNode();
         p.put("search", q      != null ? q               : "");
-        p.put("estado", estado != null ? estado           : "Todos");
+        p.put("estado", estado != null ? estado           : TODOS_LOS_ESTADOS);
         p.put("desde",  desde  != null ? desde.toString() : "");
         p.put("hasta",  hasta  != null ? hasta.toString() : "");
     }
 
-    protected void restoreEstadoFilter(ComboBox<String> combo) {
-        if (combo == null) return;
-        String saved = getFilterPrefsNode().get("estado", "Todos");
-        if (combo.getItems().contains(saved)) combo.setValue(saved);
-    }
 }

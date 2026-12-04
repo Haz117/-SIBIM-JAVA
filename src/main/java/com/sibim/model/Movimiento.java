@@ -15,6 +15,8 @@ public class Movimiento {
     private String productoId;
     private String productoNombre;
     private String categoriaColor;
+    /** The bien's categoría, for its icon in the list (4-dic-2026). */
+    private String categoriaNombre;
     private TipoMovimiento tipo;
     private int cantidad;
     private int stockAnterior;
@@ -46,6 +48,9 @@ public class Movimiento {
 
     public String getCategoriaColor() { return categoriaColor; }
     public void setCategoriaColor(String categoriaColor) { this.categoriaColor = categoriaColor; }
+
+    public String getCategoriaNombre() { return categoriaNombre; }
+    public void setCategoriaNombre(String categoriaNombre) { this.categoriaNombre = categoriaNombre; }
 
     public TipoMovimiento getTipo() { return tipo; }
     public void setTipo(TipoMovimiento tipo) { this.tipo = tipo; }

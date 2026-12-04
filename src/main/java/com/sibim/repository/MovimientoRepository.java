@@ -156,7 +156,7 @@ public class MovimientoRepository {
 
     private static final String BASE_SELECT = """
         SELECT m.*, m.recibido_en AT TIME ZONE current_setting('TimeZone') AS recibido_instante,
-               p.nombre AS producto_nombre, c.color AS categoria_color
+               p.nombre AS producto_nombre, c.color AS categoria_color, c.nombre AS categoria_nombre
         FROM movements m
         JOIN products p ON p.id = m.producto_id
         LEFT JOIN categories c ON c.id = p.categoria_id
@@ -286,7 +286,35 @@ public class MovimientoRepository {
     private String buildFiltroWhere(LocalDate desde, LocalDate hasta,
                                     String query, String tipo, String categoriaNombre, String area,
                                     List<Object> params, Set<String> accessible) {
+        return buildFiltroWhere(desde, hasta, query, tipo, categoriaNombre, area, null, params, accessible);
+    }
+
+    /** The tabs over the list of Movimientos (4-dic-2026): the transfers the área that gets the
+     *  bien has not confirmed yet, and those it has. Null = all of them. */
+    public enum Recepcion { POR_RECIBIR, RECIBIDOS }
+
+    /** The same as {@link Movimiento#isPorRecibir()} and the «Estado» of the list, in SQL. */
+    static String condicion(Recepcion r) {
+        return switch (r) {
+            case POR_RECIBIR -> "(m.tipo = 'transferencia' AND COALESCE(m.estado, 'APROBADO') = 'APROBADO'"
+                + " AND m.recibido_en IS NULL)";
+            case RECIBIDOS -> "(m.tipo = 'transferencia' AND m.recibido_en IS NOT NULL)";
+        };
+    }
+
+    static boolean cumple(Movimiento m, Recepcion r) {
+        if (r == null) return true;
+        return switch (r) {
+            case POR_RECIBIR -> m.isPorRecibir();
+            case RECIBIDOS -> m.getTipo() == TipoMovimiento.TRANSFERENCIA && m.getRecibidoEn() != null;
+        };
+    }
+
+    private String buildFiltroWhere(LocalDate desde, LocalDate hasta,
+                                    String query, String tipo, String categoriaNombre, String area,
+                                    Recepcion recepcion, List<Object> params, Set<String> accessible) {
         List<String> conditions = new ArrayList<>();
+        if (recepcion != null) conditions.add(condicion(recepcion));
 
         // An área's movements: those of its bienes, and the transfers that left or reached it.
         if (area != null) {
@@ -344,15 +372,22 @@ public class MovimientoRepository {
     public List<Movimiento> findPaginated(LocalDate desde, LocalDate hasta,
                                           String query, String tipo, String categoriaNombre, String area,
                                           int limit, int offset) throws SQLException {
+        return findPaginated(desde, hasta, query, tipo, categoriaNombre, area, null, limit, offset);
+    }
+
+    /** Same, in one tab ({@code recepcion} null = «Todos»). */
+    public List<Movimiento> findPaginated(LocalDate desde, LocalDate hasta,
+                                          String query, String tipo, String categoriaNombre, String area,
+                                          Recepcion recepcion, int limit, int offset) throws SQLException {
         Set<String> accessible = SessionManager.getAccessibleAreas();
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) {
             List<Movimiento> all = local.findMovimientosByDateRange(desde, hasta, accessible);
             return applyClientFilters(all, query, tipo, categoriaNombre, area)
-                .stream().skip(offset).limit(limit).toList();
+                .stream().filter(m -> cumple(m, recepcion)).skip(offset).limit(limit).toList();
         }
         List<Object> params = new ArrayList<>();
-        String where = buildFiltroWhere(desde, hasta, query, tipo, categoriaNombre, area, params, accessible);
+        String where = buildFiltroWhere(desde, hasta, query, tipo, categoriaNombre, area, recepcion, params, accessible);
         String sql = BASE_SELECT + where + " ORDER BY m.created_at DESC LIMIT ? OFFSET ?";
         params.add(limit);
         params.add(offset);
@@ -369,14 +404,21 @@ public class MovimientoRepository {
     /** Same, limited to one área ({@code area} null = all of the caller's). */
     public int countFiltrado(LocalDate desde, LocalDate hasta,
                               String query, String tipo, String categoriaNombre, String area) throws SQLException {
+        return countFiltrado(desde, hasta, query, tipo, categoriaNombre, area, null);
+    }
+
+    /** Same, in one tab ({@code recepcion} null = «Todos»). */
+    public int countFiltrado(LocalDate desde, LocalDate hasta, String query, String tipo,
+                              String categoriaNombre, String area, Recepcion recepcion) throws SQLException {
         Set<String> accessible = SessionManager.getAccessibleAreas();
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) {
             List<Movimiento> all = local.findMovimientosByDateRange(desde, hasta, accessible);
-            return applyClientFilters(all, query, tipo, categoriaNombre, area).size();
+            return (int) applyClientFilters(all, query, tipo, categoriaNombre, area)
+                .stream().filter(m -> cumple(m, recepcion)).count();
         }
         List<Object> params = new ArrayList<>();
-        String where = buildFiltroWhere(desde, hasta, query, tipo, categoriaNombre, area, params, accessible);
+        String where = buildFiltroWhere(desde, hasta, query, tipo, categoriaNombre, area, recepcion, params, accessible);
         String sql = "SELECT COUNT(*) FROM movements m "
             + "JOIN products p ON p.id = m.producto_id "
             + "LEFT JOIN categories c ON c.id = p.categoria_id"
@@ -386,6 +428,35 @@ public class MovimientoRepository {
             bindParams(ps, conn, params);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    /** How many each tab has with the other filters: «Todos», «Por recibir» and «Recibidos»,
+     *  in one query. */
+    public int[] contarPestanas(LocalDate desde, LocalDate hasta, String query, String tipo,
+                                String categoriaNombre, String area) throws SQLException {
+        Set<String> accessible = SessionManager.getAccessibleAreas();
+        LocalDataStore local = DatabaseConfig.getLocalDataStore();
+        if (local != null) {
+            List<Movimiento> all = applyClientFilters(
+                local.findMovimientosByDateRange(desde, hasta, accessible), query, tipo, categoriaNombre, area);
+            return new int[]{ all.size(),
+                (int) all.stream().filter(m -> cumple(m, Recepcion.POR_RECIBIR)).count(),
+                (int) all.stream().filter(m -> cumple(m, Recepcion.RECIBIDOS)).count() };
+        }
+        List<Object> params = new ArrayList<>();
+        String where = buildFiltroWhere(desde, hasta, query, tipo, categoriaNombre, area, params, accessible);
+        String sql = "SELECT COUNT(*), COUNT(*) FILTER (WHERE " + condicion(Recepcion.POR_RECIBIR) + "), "
+            + "COUNT(*) FILTER (WHERE " + condicion(Recepcion.RECIBIDOS) + ") FROM movements m "
+            + "JOIN products p ON p.id = m.producto_id "
+            + "LEFT JOIN categories c ON c.id = p.categoria_id"
+            + where;
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, conn, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? new int[]{ rs.getInt(1), rs.getInt(2), rs.getInt(3) } : new int[3];
             }
         }
     }
@@ -1019,6 +1090,7 @@ public class MovimientoRepository {
         m.setProductoId(rs.getString("producto_id"));
         m.setProductoNombre(rs.getString("producto_nombre"));
         m.setCategoriaColor(rs.getString("categoria_color"));
+        m.setCategoriaNombre(columnaOpcional(rs, "categoria_nombre"));
         m.setTipo(TipoMovimiento.fromCodigo(rs.getString("tipo")));
         m.setCantidad(rs.getInt("cantidad"));
         m.setStockAnterior(rs.getInt("stock_anterior"));

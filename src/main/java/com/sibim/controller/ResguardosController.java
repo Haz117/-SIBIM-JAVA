@@ -47,8 +47,7 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
     @FXML private TableColumn<Resguardo, String> colNumero;
     @FXML private TableColumn<Resguardo, String> colResguardante;
     @FXML private TableColumn<Resguardo, String> colArea;
-    @FXML private TableColumn<Resguardo, String> colFecha;
-    @FXML private TableColumn<Resguardo, String> colBienes;
+    @FXML private TableColumn<Resguardo, Number> colBienes;
     @FXML private TableColumn<Resguardo, String> colEstado;
     @FXML private Button     btnNuevo;
     @FXML private MenuItem   btnLote;
@@ -58,52 +57,196 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
     @FXML private Button     btnCancelar;
     @FXML private Button     btnDetalle;
     @FXML private Button     btnPersona;
-    @FXML private Label      lblPistaAcciones;
 
     private final ResguardoService service         = new ResguardoService();
     private final ProductoService  productoService = new ProductoService();
     private List<Resguardo> allData = new ArrayList<>();
-    private String statQuickFilter = null;
+    /** The tabs (4-dic-2026). */
+    static final String VIGENTES = "VIGENTES", CON_TEMPORALES = "CON_TEMPORALES", CANCELADOS = "CANCELADOS";
 
     // ── BaseDocumentController hooks ─────────────────────────────────────────
 
     @Override
     protected void setupColumns() {
-        colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
+        // 3-dic-2026 («A»): two lines a row. The person and their cargo; how many bienes and
+        // which (the first one, «y N más»); the folio and its date; Estado in a word.
         colResguardante.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getResguardanteNombre()));
-        FichaPersona.columnaDeNombre(colResguardante);
+        FichaPersona.columnaDeNombre(colResguardante, Resguardo::getResguardanteCargo);
         colArea.setCellValueFactory(c -> new SimpleStringProperty(
             c.getValue().getResguardanteArea() != null ? c.getValue().getResguardanteArea() : "—"));
-        com.sibim.util.CeldaArea.instalar(colArea);
-        colFecha.setCellValueFactory(c -> new SimpleStringProperty(
-            c.getValue().getCreadoEn() != null
-                ? FormatUtils.formatDate(c.getValue().getCreadoEn().toLocalDate()) : "—"));
-        colEstado.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || getTableRow() == null || getTableRow().getItem() == null) {
-                    setGraphic(null); return;
-                }
-                Resguardo r = getTableRow().getItem();
-                Label badge = new Label(r.getEstado());
-                badge.getStyleClass().add(Resguardo.ESTADO_ACTIVO.equals(r.getEstado())
-                    ? "cell-badge-ok" : "cell-badge-muted");
-                long temporales = r.isActivo() && r.getItems() != null
-                    ? r.getItems().stream().filter(ResguardoItem::isTemporal).count() : 0;
-                if (temporales == 0) { setGraphic(badge); return; }
-                // Some of its bienes are held only until somebody arrives (2-dic-2026).
-                Label temp = new Label(temporales == r.getItems().size() ? "Encargado" : temporales + " temporal" + (temporales == 1 ? "" : "es"));
-                temp.getStyleClass().addAll("cell-badge", "cell-badge-warning");
-                temp.setTooltip(new Tooltip("Los tiene en lo que llega quien ocupe el puesto (Más › Bienes temporales)"));
-                HBox dos = new HBox(4, badge, temp);
-                dos.setAlignment(Pos.CENTER_LEFT);
-                setGraphic(dos);
+        com.sibim.util.CeldaArea.instalar(colArea, "mdi2o-office-building-outline");
+
+        colBienes.setCellValueFactory(c -> new javafx.beans.property.SimpleIntegerProperty(
+            c.getValue().getItems() == null ? 0 : c.getValue().getItems().size()));
+        colBienes.setCellFactory(col -> new TableCell<>() {
+            private final Label cuantos = new Label();
+            private final Label primero = new Label();
+            private final Label yMas = new Label();
+            private final HBox abajo = new HBox(4, primero, yMas);
+            // 4-dic-2026: «11 bienes» after its package.
+            private final HBox arriba = new HBox(5, com.sibim.util.ConIconos.icono("mdi2p-package-variant", "dl-icono-arriba"), cuantos);
+            private final VBox caja = new VBox(1, arriba, abajo);
+            private final Tooltip tip = new Tooltip();
+            {
+                cuantos.getStyleClass().add("resg-cuantos");
+                primero.getStyleClass().add("resg-sub");
+                yMas.getStyleClass().addAll("resg-sub", "resg-y-mas");
+                primero.setTextOverrun(OverrunStyle.ELLIPSIS);
+                primero.setMinWidth(0);
+                yMas.setMinWidth(Region.USE_PREF_SIZE);   // «y 10 más» is never what gets cut
+                abajo.setAlignment(Pos.CENTER_LEFT);
+                abajo.setMinWidth(0);
+                arriba.setAlignment(Pos.CENTER_LEFT);
+                caja.setMinWidth(0);
+                caja.setAlignment(Pos.CENTER_LEFT);
+                tip.setWrapText(true);
+                tip.setMaxWidth(420);
+            }
+            @Override protected void updateItem(Number n, boolean empty) {
+                super.updateItem(n, empty);
+                setText(null);
+                Resguardo r = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (r == null) { setGraphic(null); setTooltip(null); return; }
+                List<ResguardoItem> items = r.getItems() == null ? List.of() : r.getItems();
+                cuantos.setText(items.isEmpty() ? "Sin bienes" : FormatUtils.plural(items.size(), "bien", "bienes"));
+                primero.setText(items.isEmpty() ? "\u00A0" : bienEnUnaLinea(items.get(0)));
+                yMas.setText(items.size() > 1 ? "y " + FormatUtils.miles(items.size() - 1) + " más" : "");
+                yMas.setVisible(items.size() > 1);
+                yMas.setManaged(items.size() > 1);
+                tip.setText(listaDeBienes(items, 12));
+                setTooltip(items.isEmpty() ? null : tip);
+                setGraphic(caja);
             }
         });
-        colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
 
-        colBienes.setCellValueFactory(c -> new SimpleStringProperty(
-            String.valueOf(c.getValue().getItems().size())));
+        colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
+        colNumero.setCellFactory(col -> new TableCell<>() {
+            private final Label folio = new Label();
+            private final Label fecha = new Label();
+            // 4-dic-2026: its date after a calendar.
+            private final HBox abajo = new HBox(4, com.sibim.util.ConIconos.icono("mdi2c-calendar-outline", "dl-icono-abajo"), fecha);
+            private final VBox caja = new VBox(1, folio, abajo);
+            {
+                folio.getStyleClass().add("resg-folio");
+                fecha.getStyleClass().add("resg-sub");
+                abajo.setAlignment(Pos.CENTER_LEFT);
+                caja.setMinWidth(0);
+                caja.setAlignment(Pos.CENTER_LEFT);
+            }
+            @Override protected void updateItem(String numero, boolean empty) {
+                super.updateItem(numero, empty);
+                setText(null);
+                Resguardo r = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (r == null) { setGraphic(null); return; }
+                folio.setText(numero == null ? "—" : numero);
+                fecha.setText(r.getCreadoEn() == null ? "\u00A0" : fechaCorta(r.getCreadoEn().toLocalDate()));
+                abajo.getChildren().get(0).setVisible(r.getCreadoEn() != null);
+                setGraphic(caja);
+            }
+        });
+
+        colEstado.setCellValueFactory(c -> new SimpleStringProperty(estadoDe(c.getValue()).palabra()));
+        colEstado.setCellFactory(col -> new TableCell<>() {
+            private final Label pastilla = new Label();
+            private final Tooltip tip = new Tooltip();
+            {
+                pastilla.setMinWidth(Region.USE_PREF_SIZE);
+                tip.setWrapText(true);
+                tip.setMaxWidth(300);
+            }
+            @Override protected void updateItem(String palabra, boolean empty) {
+                super.updateItem(palabra, empty);
+                setText(null);
+                Resguardo r = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (r == null) { setGraphic(null); setTooltip(null); return; }
+                EstadoResguardo e = estadoDe(r);
+                pastilla.setText(e.palabra());
+                pastilla.getStyleClass().setAll("label", "cell-badge", e.clase());
+                com.sibim.util.ConIconos.pastilla(pastilla, e.icono());
+                pastilla.setAccessibleText(e.palabra() + ". " + e.explicacion());
+                tip.setText(e.explicacion());
+                setTooltip(tip);
+                setGraphic(pastilla);
+            }
+        });
+        com.sibim.util.ConIconos.titulo(colResguardante, "mdi2a-account-outline");
+        com.sibim.util.ConIconos.titulo(colArea, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.titulo(colBienes, "mdi2p-package-variant");
+        com.sibim.util.ConIconos.titulo(colNumero, "mdi2f-file-document-outline");
+        com.sibim.util.ConIconos.titulo(colEstado, "mdi2c-clipboard-check-outline");
+    }
+
+    /** Estado in a word, its pill color and what it means on hover. */
+    record EstadoResguardo(String palabra, String clase, String explicacion) {
+        /** Its drawing before the word (4-dic-2026), the same as its tab's. */
+        String icono() {
+            return switch (clase) {
+                case "cell-badge-muted" -> "mdi2c-cancel";
+                case "cell-badge-warning" -> "mdi2a-account-clock-outline";
+                default -> "mdi2c-check-circle-outline";
+            };
+        }
+    }
+
+    static long temporales(Resguardo r) {
+        return r.getItems() == null ? 0 : r.getItems().stream().filter(ResguardoItem::isTemporal).count();
+    }
+
+    static EstadoResguardo estadoDe(Resguardo r) {
+        if (!r.isActivo())
+            return new EstadoResguardo("Cancelado", "cell-badge-muted",
+                "Cancelado: por un cambio de resguardante o al juntar varios en uno");
+        long temporales = temporales(r);
+        if (temporales == 0)
+            return new EstadoResguardo("Vigente", "cell-badge-success", "Vigente: los bienes están a su cargo");
+        // Some of its bienes are held only until somebody arrives (2-dic-2026).
+        String palabra = temporales == r.getItems().size() ? "Encargado"
+            : FormatUtils.plural(temporales, "temporal", "temporales");
+        return new EstadoResguardo(palabra, "cell-badge-warning",
+            "Vigente. Los tiene en lo que llega quien ocupe el puesto (Más › Bienes temporales)");
+    }
+
+    /** «PRES/47 ESCRITORIO CON BASE DE CRISTAL»: its number and its name. */
+    static String bienEnUnaLinea(ResguardoItem i) {
+        String codigo = i.getProductoCodigo() == null ? "" : i.getProductoCodigo().trim();
+        String nombre = i.getProductoNombre() == null ? "" : i.getProductoNombre().trim();
+        return (codigo + " " + nombre).trim();
+    }
+
+    /** The first {@code cuantos}, one per line, and «y N más». */
+    static String listaDeBienes(List<ResguardoItem> items, int cuantos) {
+        StringBuilder t = new StringBuilder();
+        for (int i = 0; i < Math.min(cuantos, items.size()); i++) {
+            if (i > 0) t.append('\n');
+            t.append(bienEnUnaLinea(items.get(i)));
+        }
+        if (items.size() > cuantos) t.append("\ny ").append(FormatUtils.miles(items.size() - cuantos)).append(" más");
+        return t.toString();
+    }
+
+    private static final java.time.format.DateTimeFormatter FECHA_CORTA =
+        java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.forLanguageTag("es-MX"));
+
+    /** «1 dic 2026». */
+    static String fechaCorta(LocalDate d) {
+        return d == null ? "" : d.format(FECHA_CORTA).replace(".", "");
+    }
+
+    /** «320 vigentes · 36 cancelados»; with a filter, how many are seen first; with several
+     *  marked, how many. */
+    static String cuenta(int seVen, long vigentes, long cancelados, boolean filtrado, int marcados) {
+        return cuenta(totales(vigentes, cancelados), seVen, filtrado, marcados);
+    }
+
+    private static String totales(long vigentes, long cancelados) {
+        return FormatUtils.plural(vigentes, "vigente", "vigentes") + " · "
+            + FormatUtils.plural(cancelados, "cancelado", "cancelados");
+    }
+
+    @Override
+    protected String totalesEnPalabras() {
+        long vigentes = allData.stream().filter(Resguardo::isActivo).count();
+        return totales(vigentes, allData.size() - vigentes);
     }
 
     @Override
@@ -116,25 +259,8 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         if (btnPasar != null) btnPasar.setVisible(com.sibim.session.Permisos.gestionaDocumentos());
         if (btnReacomodo != null) btnReacomodo.setVisible(com.sibim.session.Permisos.gestionaDocumentos());
         actualizarSolicitudes();
-        setupDateFilterBar(
-            () -> com.sibim.service.ReporteService.getInstance().exportResguardosExcel(exportTarget()),
-            () -> com.sibim.service.ReporteService.getInstance().exportResguardosCsv(exportTarget())
-        );
+        setupFiltros();
         setupSearchListener();
-        // The cancelled ones (a change of resguardante, several joined in one: 33 of 354 on
-        // 17-nov-2026, four in a row of the same person) out of the way unless asked for.
-        if (filterBar != null) {
-            verCancelados = new CheckBox("Ver cancelados");
-            verCancelados.setMinWidth(Region.USE_PREF_SIZE);
-            verCancelados.setSelected(getFilterPrefsNode().getBoolean("verCancelados", false));
-            verCancelados.setTooltip(new Tooltip("Los resguardos cancelados (por un cambio de resguardante o al juntar varios en uno) "
-                + "no se ven en la lista hasta que marcas esta casilla"));
-            verCancelados.selectedProperty().addListener((o, a, b) -> {
-                getFilterPrefsNode().putBoolean("verCancelados", b);
-                applyFilter();
-            });
-            filterBar.getChildren().add(Math.min(1, filterBar.getChildren().size()), verCancelados);
-        }
 
         if (btnCancelar != null) { btnCancelar.setVisible(canCreate); btnCancelar.setManaged(canCreate); }
         if (btnCancelar != null)
@@ -146,10 +272,6 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         var noUno = javafx.beans.binding.Bindings.size(table.getSelectionModel().getSelectedItems()).isNotEqualTo(1);
         if (btnDetalle != null) btnDetalle.disableProperty().bind(noUno);
         if (btnPersona != null) btnPersona.disableProperty().bind(noUno);
-        if (lblPistaAcciones != null) {
-            lblPistaAcciones.visibleProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
-            lblPistaAcciones.managedProperty().bind(lblPistaAcciones.visibleProperty());
-        }
 
         table.setOnKeyPressed(ev -> {
             if (ev.getCode() == KeyCode.ESCAPE) {
@@ -182,6 +304,37 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             case "temporales" -> Platform.runLater(this::onTemporales);
             default -> { }
         }
+    }
+
+    /** Área and periodo in the row of the search (3-dic-2026; «Ver cancelados» became a tab on
+     *  4-dic-2026): before, the
+     *  search took half the bar and «Desde / Hasta», a lone ⊗, «Exportar» and «Columnas»
+     *  shared it. */
+    private void setupFiltros() {
+        setupFiltros("Por la fecha del resguardo");
+        // The cancelled ones (a change of resguardante, several joined in one: 33 of 354 on
+        // 17-nov-2026, four in a row of the same person) out of the way in a tab of their own,
+        // with how many there are (4-dic-2026; it was the box «Ver cancelados»).
+        pestana(VIGENTES, "mdi2c-check-circle-outline", "Vigentes", "Los resguardos en vigor",
+            com.sibim.util.Pestanas.Tono.NORMAL, Resguardo::isActivo);
+        pestana(CON_TEMPORALES, "mdi2a-account-clock-outline", "Con temporales",
+            "Vigentes con bienes que alguien guarda en lo que llega quien ocupe el puesto",
+            com.sibim.util.Pestanas.Tono.AVISO, r -> r.isActivo() && temporales(r) > 0);
+        pestana(CANCELADOS, "mdi2c-cancel", "Cancelados",
+            "Cancelados por un cambio de resguardante o al juntar varios en uno",
+            com.sibim.util.Pestanas.Tono.GRIS, r -> !r.isActivo());
+    }
+
+    @FXML
+    private void onExportarExcel() {
+        doListExport(() -> com.sibim.service.ReporteService.getInstance().exportResguardosExcel(exportTarget()),
+            "No se pudo exportar el Excel");
+    }
+
+    @FXML
+    private void onExportarCsv() {
+        doListExport(() -> com.sibim.service.ReporteService.getInstance().exportResguardosCsv(exportTarget()),
+            "No se pudo exportar el CSV");
     }
 
     @FXML private Button btnSolicitudes;
@@ -243,10 +396,6 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         ? "Asigna bienes a servidores públicos con \"Nuevo Resguardo\""
         : "Asigna los bienes de tu área a quien los tiene a su cargo con \"Nuevo Resguardo\""; }
 
-    @Override
-    protected boolean isFilterActive() {
-        return super.isFilterActive() || statQuickFilter != null;
-    }
 
     @FXML
     private void onVerDetalle() {
@@ -260,40 +409,22 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         if (sel != null) FichaPersona.abrir(sel.getResguardanteNombre(), table.getScene());
     }
 
-    @Override
-    protected void clearFilters() {
-        super.clearFilters();
-        statQuickFilter = null;
-        updateStatHighlight();
-    }
-
+    /** The cards of Activos and Cancelados open their tab (4-dic-2026: the tabs show which
+     *  one is chosen, so the cards are no longer lit). */
     private void setupStatCardFilters() {
-        makeStatFilter(statCardTotal,      null);
-        makeStatFilter(statCardActivos,    Resguardo.ESTADO_ACTIVO);
-        makeStatFilter(statCardCancelados, Resguardo.ESTADO_CANCELADO);
-        updateStatHighlight();
+        makeStatFilter(statCardActivos,    VIGENTES);
+        makeStatFilter(statCardCancelados, CANCELADOS);
     }
 
-    private void makeStatFilter(VBox card, String estado) {
-        if (card == null) return;
+    private void makeStatFilter(VBox card, String pestana) {
+        if (card == null || card.getStyleClass().contains("rich-stat-card-clickable")) return;
         card.getStyleClass().add("rich-stat-card-clickable");
         card.setOnMouseClicked(e -> {
-            statQuickFilter = estado != null && estado.equals(statQuickFilter) ? null : estado;
-            updateStatHighlight();
-            applyFilter();
+            if (java.util.Objects.equals(pestana, pestanaElegida())) return;
+            elegirPestana(pestana);
+            alCambiarPestana(pestana);
         });
-        AccessibilityUtils.asButton(card, "Filtro rápido: " + (estado == null ? "Todos" : estado));
-    }
-
-    private void updateStatHighlight() {
-        for (VBox c : List.of(statCardTotal, statCardActivos, statCardCancelados, statCardBienes)) {
-            if (c != null) c.getStyleClass().remove("rich-stat-card-filter-active");
-        }
-        VBox active = statQuickFilter == null ? null
-            : Resguardo.ESTADO_ACTIVO.equals(statQuickFilter) ? statCardActivos
-            : Resguardo.ESTADO_CANCELADO.equals(statQuickFilter) ? statCardCancelados
-            : null;
-        if (active != null) active.getStyleClass().add("rich-stat-card-filter-active");
+        AccessibilityUtils.asButton(card, "Ver los " + (CANCELADOS.equals(pestana) ? "cancelados" : "vigentes"));
     }
 
     @Override
@@ -329,8 +460,6 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         return cm;
     }
 
-    /** «Ver cancelados» in the filter bar: off, the list has only the resguardos in force. */
-    private CheckBox verCancelados;
 
     // ── Private helpers ──────────────────────────────────────────────────────
 
@@ -340,8 +469,6 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         LocalDate desde = dpDesde != null ? dpDesde.getValue() : null;
         LocalDate hasta = dpHasta != null ? dpHasta.getValue() : null;
         List<Resguardo> filtered = DialogUtil.coincidencias(allData, ResguardosController::textoDeBusqueda, q).stream()
-            .filter(r -> statQuickFilter == null || statQuickFilter.equals(r.getEstado()))
-            .filter(r -> verCancelados == null || verCancelados.isSelected() || r.isActivo() || "CANCELADO".equals(statQuickFilter))
             .filter(r -> {
                 LocalDate f = r.getCreadoEn() != null ? r.getCreadoEn().toLocalDate() : null;
                 if (desde != null && (f == null || f.isBefore(desde))) return false;
@@ -350,6 +477,9 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
             })
             .filter(this::coincideArea)
             .toList();
+        // Each tab with how many it has with the other filters; the cancelled ones only in theirs.
+        filtered = enLaPestana(filtered);
+        if (pestanaElegida() == null) filtered = filtered.stream().filter(Resguardo::isActivo).toList();
         data.setAll(filtered);
         updateCount(filtered.size(), allData.size());
         saveFilterPrefs(q, desde, hasta);

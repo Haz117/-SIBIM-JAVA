@@ -42,7 +42,16 @@ class MovimientosQueCambioTest extends ApplicationTest {
 
     private List<String> textos() {
         WaitForAsyncUtils.waitForFxEvents();
-        return lookup(n -> n instanceof Label).queryAll().stream().map(n -> ((Label) n).getText()).toList();
+        java.util.List<String> t = new java.util.ArrayList<>(
+            lookup(n -> n instanceof Label).queryAll().stream().map(n -> ((Label) n).getText()).toList());
+        lookup(n -> n instanceof MovimientosColumnSetup.DeA).queryAll()
+            .forEach(n -> t.add(((MovimientosColumnSetup.DeA) n).completo()));
+        return t;
+    }
+
+    private MovimientosColumnSetup.DeA deA() {
+        WaitForAsyncUtils.waitForFxEvents();
+        return (MovimientosColumnSetup.DeA) lookup(n -> n instanceof MovimientosColumnSetup.DeA).query();
     }
 
     @Test
@@ -53,7 +62,23 @@ class MovimientosQueCambioTest extends ApplicationTest {
         t.setAreaOrigen("Instancia Municipal de la Mujer");
         t.setAreaDestino("Contraloría Municipal");
         interact(() -> tabla.getItems().setAll(t));
-        assertTrue(textos().containsAll(List.of("IMM/20 → CONT/14", "a Contraloría Municipal")), textos().toString());
+        assertTrue(textos().containsAll(List.of("IMM/20 → CONT/14", "de Instancia Municipal de la Mujer a Contraloría Municipal")),
+            textos().toString());
+    }
+
+    /** 3-dic-2026: in one line; when it doesn't fit, the área it came from is the one shortened:
+     *  where it went is what the row is for. */
+    @Test
+    void siNoCabe_seAcortaDeDondeVinoYNoAdondeFue() {
+        Movimiento t = movimiento(TipoMovimiento.TRANSFERENCIA);
+        t.setCodigoAnterior("RCE/80");
+        t.setCodigoNuevo("MM/36");
+        t.setAreaOrigen("Dirección de Reglamentos, Comercio, Mercados y Espectáculos");
+        t.setAreaDestino("Recursos Materiales y Patrimonio");
+        interact(() -> tabla.getItems().setAll(t));
+        MovimientosColumnSetup.DeA d = deA();
+        assertTrue(d.origenCortado(), "el área de donde vino se acorta");
+        assertTrue(d.destinoCompleto(), "a dónde fue se lee entera");
     }
 
     @Test

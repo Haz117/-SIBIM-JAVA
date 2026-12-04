@@ -70,7 +70,7 @@ public class EmailService {
             });
 
             StringBuilder html = new StringBuilder("<html><body style='font-family:sans-serif'>");
-            html.append("<h2 style='color:#4C1D95'>&#9888; Alertas de Inventario — SIBIM</h2>");
+            html.append("<h2 style='color:#A2232D'>&#9888; Alertas de Inventario — SIBIM</h2>");
             appendSection(html, "Garantías por Vencer (próximos 30 días)", vencidos, "#A2232D");
             html.append("</body></html>");
 
@@ -116,7 +116,7 @@ public class EmailService {
 
             java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
             StringBuilder html = new StringBuilder("<html><body style='font-family:sans-serif'>");
-            html.append("<h2 style='color:#15803D'>&#128339; Aviso de Préstamos — SIBIM</h2>");
+            html.append("<h2 style='color:#A2232D'>&#128339; Aviso de Préstamos — SIBIM</h2>");
             if (!vencidos.isEmpty()) {
                 html.append("<h3 style='color:#DC2626'>Préstamos Vencidos (").append(vencidos.size()).append(")</h3><ul>");
                 for (Prestamo p : vencidos)
@@ -176,9 +176,9 @@ public class EmailService {
             java.time.LocalDate semanaInicio = hoy.minusDays(7);
 
             StringBuilder html = new StringBuilder("<html><body style='font-family:sans-serif;max-width:600px;margin:0 auto'>");
-            html.append("<div style='background:#4C1D95;padding:20px 24px;border-radius:8px 8px 0 0'>")
+            html.append("<div style='background:#A2232D;padding:20px 24px;border-radius:8px 8px 0 0'>")
                 .append("<h2 style='color:white;margin:0;font-size:18px'>&#128196; Resumen Semanal — SIBIM</h2>")
-                .append("<p style='color:#C4B5FD;margin:4px 0 0;font-size:13px'>")
+                .append("<p style='color:#F0C3C3;margin:4px 0 0;font-size:13px'>")
                 .append(semanaInicio.format(fmt)).append(" — ").append(hoy.format(fmt)).append("</p></div>");
 
             // Summary grid
@@ -199,12 +199,14 @@ public class EmailService {
                 html.append("</ul>");
             }
             if (!proximasRevisiones.isEmpty()) {
-                html.append("<h3 style='color:#0891B2;font-size:13px;margin:12px 0 6px'>REVISIONES PRÓXIMAS (")
+                html.append("<h3 style='color:#0891B2;font-size:13px;margin:12px 0 6px'>MANTENIMIENTO PRÓXIMO (")
                     .append(proximasRevisiones.size()).append(")</h3><ul style='margin:0;padding-left:18px'>");
                 for (Producto p : proximasRevisiones)
-                    html.append("<li style='font-size:12px;margin-bottom:3px'><b>").append(esc(p.getNombre()))
-                        .append("</b> — ").append(p.getProximaRevision() != null
-                            ? p.getProximaRevision().format(fmt) : "—").append("</li>");
+                    html.append("<li style='font-size:12px;margin-bottom:3px'><b>").append(esc(p.getCodigo()))
+                        .append(" ").append(esc(p.getNombre())).append("</b> — ").append(p.getProximaRevision() != null
+                            ? p.getProximaRevision().format(fmt) : "—")
+                        .append(p.getNotasMantenimiento() != null && !p.getNotasMantenimiento().isBlank()
+                            ? " · " + esc(p.getNotasMantenimiento()) : "").append("</li>");
                 html.append("</ul>");
             }
             if (prestamosVencidos.isEmpty() && proximasRevisiones.isEmpty())
@@ -233,18 +235,25 @@ public class EmailService {
 
     /** Returns null on success or an error message on failure. */
     public String probarConexion() {
+        return probarConexion(config.get("smtp_host", ""), config.get("smtp_port", "587"),
+            config.get("smtp_usuario", ""), config.get("smtp_password", ""), config.get("alertas_correo_destino", ""));
+    }
+
+    /** The same with what is written on the screen, saved or not: «Probar» used to try what was
+     *  saved before, so after typing the data it said to configure them first (3-dic-2026). */
+    public String probarConexion(String host, String port, String usuario, String pass, String dest) {
         try {
-            String host    = config.get("smtp_host", "");
-            String port    = config.get("smtp_port", "587");
-            String usuario = config.get("smtp_usuario", "");
-            String pass    = config.get("smtp_password", "");
-            String dest    = config.get("alertas_correo_destino", "");
+            host = host == null ? "" : host.strip();
+            port = port == null || port.isBlank() ? "587" : port.strip();
+            usuario = usuario == null ? "" : usuario.strip();
+            dest = dest == null ? "" : dest.strip();
+            final String u = usuario, pw = pass == null ? "" : pass;
             if (host.isBlank() || usuario.isBlank() || dest.isBlank())
                 return "Configura el servidor SMTP, usuario y correo destino primero.";
             Properties props = propiedades(host, port);
             Session session = Session.getInstance(props, new Authenticator() {
                 protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(usuario, pass);
+                    return new PasswordAuthentication(u, pw);
                 }
             });
             Message msg = new MimeMessage(session);

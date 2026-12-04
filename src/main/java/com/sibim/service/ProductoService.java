@@ -141,6 +141,16 @@ public class ProductoService {
         return productoRepo.findAllFiltrado(f);
     }
 
+    /** The numbers of the tabs of Bienes for this filter. */
+    public ProductoRepository.Pendientes contarPendientes(ProductoFiltro f) throws SQLException {
+        return productoRepo.contarPendientes(f);
+    }
+
+    /** Which of these bienes are in a resguardo in force; null when it can't be known. */
+    public java.util.Set<String> enResguardoVigente(java.util.Collection<String> ids) throws SQLException {
+        return productoRepo.enResguardoVigente(ids);
+    }
+
     // ── Overloads legacy — delegan a los métodos con ProductoFiltro ───────────
 
     public List<Producto> getPaginated(String busqueda, String categoriaId, String area,

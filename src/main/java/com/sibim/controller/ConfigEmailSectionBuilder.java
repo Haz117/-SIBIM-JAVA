@@ -32,14 +32,14 @@ class ConfigEmailSectionBuilder {
         emailCard.getStyleClass().add("card");
         emailCard.setPadding(new Insets(18));
 
-        Label title = new Label("Notificaciones por Email");
+        Label title = new Label("Avisos por correo");
         title.getStyleClass().add("card-section-title");
         FontIcon titleIcon = new FontIcon("mdi2e-email-outline");
         titleIcon.setIconSize(18);
         HBox titleRow = new HBox(8, titleIcon, title);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
-        CheckBox chkHabilitado = new CheckBox("Activar alertas por email");
+        CheckBox chkHabilitado = new CheckBox("Mandar avisos por correo");
         chkHabilitado.setSelected("true".equals(cfg.getOrDefault("alertas_email_habilitado", "false")));
 
         GridPane grid = new GridPane();
@@ -84,12 +84,24 @@ class ConfigEmailSectionBuilder {
         grid.add(lSmtpPass, 0, 2); grid.add(tfSmtpPass, 1, 2);
         grid.add(lDest,     0, 3); grid.add(tfDest,     1, 3);
 
+        // What the avisos are and what the fields need, where they are filled: the card said neither.
+        Label queLlega = new Label("Una vez al día: garantías por vencer y préstamos vencidos o por vencer; los lunes, "
+            + "un resumen de la semana con el mantenimiento próximo. Los manda la primera computadora de Patrimonio "
+            + "que abra SIBIM después de las 6 de la mañana.");
+        queLlega.getStyleClass().add("muted-sm");
+        queLlega.setWrapText(true);
+        Label ayuda = new Label("Con Gmail: servidor smtp.gmail.com, puerto 587 y una «contraseña de aplicación» "
+            + "de esa cuenta (no la contraseña normal). Usa una cuenta solo para SIBIM: su contraseña queda "
+            + "guardada en la base de datos.");
+        ayuda.getStyleClass().add("muted-sm");
+        ayuda.setWrapText(true);
+
         Button btnGuardarEmail = new Button("Guardar");
         btnGuardarEmail.getStyleClass().add("btn-primary");
         btnGuardarEmail.setGraphic(new FontIcon("mdi2c-content-save-outline"));
         btnGuardarEmail.setContentDisplay(ContentDisplay.LEFT);
 
-        Button btnProbarSMTP = new Button("Probar conexión");
+        Button btnProbarSMTP = new Button("Mandar un correo de prueba");
         btnProbarSMTP.getStyleClass().add("btn-secondary");
         btnProbarSMTP.setGraphic(new FontIcon("mdi2e-email-send-outline"));
         btnProbarSMTP.setContentDisplay(ContentDisplay.LEFT);
@@ -117,18 +129,21 @@ class ConfigEmailSectionBuilder {
         });
 
         btnProbarSMTP.setOnAction(ev -> {
+            String host = tfSmtpHost.getText(), puerto = tfSmtpPort.getText(), usuario = tfSmtpUser.getText(),
+                   clave = tfSmtpPass.getText(), destino = tfDest.getText();
             btnProbarSMTP.setDisable(true);
             lblSmtpResult.setText("Enviando…");
             AppExecutor.submit(() -> {
-                String err = new EmailService(configRepo).probarConexion();
+                // What is written now, saved or not.
+                String err = new EmailService(configRepo).probarConexion(host, puerto, usuario, clave, destino);
                 javafx.application.Platform.runLater(() -> {
                     btnProbarSMTP.setDisable(false);
                     if (err == null) {
-                        lblSmtpResult.setText("Correo enviado correctamente");
+                        lblSmtpResult.setText("Enviado: revisa " + destino.strip() + ". Si llegó, pulsa «Guardar».");
                         lblSmtpResult.getStyleClass().removeAll("field-hint-error");
                         lblSmtpResult.getStyleClass().add("field-hint-ok");
                     } else {
-                        lblSmtpResult.setText("Error: " + err);
+                        lblSmtpResult.setText("No se pudo mandar: " + err);
                         lblSmtpResult.getStyleClass().removeAll("field-hint-ok");
                         lblSmtpResult.getStyleClass().add("field-hint-error");
                     }
@@ -136,7 +151,8 @@ class ConfigEmailSectionBuilder {
             });
         });
 
-        emailCard.getChildren().addAll(titleRow, chkHabilitado, grid, btnsRow);
+        lblSmtpResult.setWrapText(true);
+        emailCard.getChildren().addAll(titleRow, chkHabilitado, queLlega, grid, ayuda, btnsRow);
         rootVBox.getChildren().add(emailCard);
         AnimationUtils.fadeInUp(emailCard, 320, 385);
     }

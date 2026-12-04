@@ -19,19 +19,30 @@
             <Label text="Documentos oficiales de custodia patrimonial por servidor público" styleClass="page-subtitle"/>
         </VBox>
         <ProgressIndicator fx:id="spinner" prefWidth="22" prefHeight="22" visible="false" managed="false"/>
-        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost"
+        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost, cede-primero"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar lista de resguardos desde la base de datos"/></tooltip>
         </Button>
+        <!-- 3-dic-2026 («A»): up here as in Movimientos; it was at the end of the filter row. -->
+        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary, cede-primero"
+                    contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2d-download" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="La lista como se ve; si marcas varios resguardos, solo esos" wrapText="true" maxWidth="260"/></tooltip>
+            <items>
+                <MenuItem text="Excel" onAction="#onExportarExcel">
+                    <graphic><FontIcon iconLiteral="mdi2m-microsoft-excel"/></graphic>
+                </MenuItem>
+                <MenuItem text="CSV" onAction="#onExportarCsv">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline"/></graphic>
+                </MenuItem>
+            </items>
+        </MenuButton>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Muestra u oculta las tarjetas de resumen para dar más espacio a la tabla" wrapText="true" maxWidth="240"/></tooltip>
         </Button>
-        <Label fx:id="helpResumen" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Oculta las tarjetas de resumen para darle más espacio a la tabla — se puede volver a mostrar con el mismo botón." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Button fx:id="btnSolicitudes" text="Solicitudes" onAction="#onSolicitudes" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2t-timer-sand" styleClass="btn-icon"/></graphic>
@@ -123,21 +134,28 @@
     </HBox>
     </VBox>
 
-    <!-- ══ TOOLBAR ═══════════════════════════════════════════════════ -->
-    <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-indigo">
-        <TextField fx:id="searchField" promptText="Persona, folio o código…" minWidth="150"
-                   styleClass="search-field" HBox.hgrow="ALWAYS"/>
-    </HBox>
+    <!-- ══ FILTERS (3-dic-2026, «A»): one row as in Movimientos (search, área,
+         periodo); «Entre fechas…» opens the two dates in a second one. ══ -->
+    <VBox spacing="8" styleClass="filter-bar, filter-bar-indigo">
+        <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10">
+            <TextField fx:id="searchField" promptText="Persona, folio o código…" styleClass="search-field"
+                       prefWidth="300" minWidth="140" maxWidth="420" HBox.hgrow="SOMETIMES"/>
+        </HBox>
+        <HBox fx:id="fechasBox" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false"/>
+    </VBox>
 
-    <!-- ══ TABLE ══════════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table">
+    <!-- ══ TABS: Vigentes · Con temporales · Cancelados with how many (4-dic-2026); they took
+         the place of «Ver cancelados» ══ -->
+    <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
+
+    <!-- ══ TABLE: two lines a row; «Columnas» and «Restaurar columnas» in its ⋮ ══ -->
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table, resg-tabla" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colNumero"       text="Folio"        prefWidth="160" minWidth="156"/>
-            <TableColumn fx:id="colResguardante" text="Resguardante" prefWidth="300" maxWidth="420"/>
-            <TableColumn fx:id="colArea"         text="Área"         prefWidth="210" maxWidth="300"/>
-            <TableColumn fx:id="colFecha"        text="Fecha"        prefWidth="95"/>
-            <TableColumn fx:id="colBienes"       text="Bienes"       prefWidth="65"/>
-            <TableColumn fx:id="colEstado"       text="Estado"       prefWidth="90"/>
+            <TableColumn fx:id="colResguardante" text="Resguardante" prefWidth="290" minWidth="200" maxWidth="420"/>
+            <TableColumn fx:id="colArea"         text="Área"         prefWidth="210" minWidth="140" maxWidth="300"/>
+            <TableColumn fx:id="colBienes"       text="Bienes"       prefWidth="330" minWidth="200"/>
+            <TableColumn fx:id="colNumero"       text="Folio"        prefWidth="160" minWidth="150" maxWidth="190"/>
+            <TableColumn fx:id="colEstado"       text="Estado"       prefWidth="116" minWidth="108" maxWidth="140"/>
         </columns>
         <placeholder>
             <Label text="No hay resguardos registrados. Crea el primero con &quot;Nuevo Resguardo&quot;."
@@ -148,7 +166,8 @@
     <!-- ══ ACTIONS: under the table with their names, as in Bienes. In the filter bar
          they were squeezed down to bare icons at 1366 px. ═══════════════════════ -->
     <HBox alignment="CENTER_LEFT" spacing="8" styleClass="bottom-action-bar">
-        <Label fx:id="lblPistaAcciones" text="Selecciona un resguardo: aquí se activa lo que puedes hacer con él" styleClass="muted-sm"/>
+        <!-- «320 vigentes · 36 cancelados»: it was «Mostrando 320 de 356» loose above the table. -->
+        <Label fx:id="lblCuenta" styleClass="muted-sm" minWidth="-Infinity"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnDetalle" text="Ver detalle" onAction="#onVerDetalle" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="8">

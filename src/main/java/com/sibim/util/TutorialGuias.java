@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.40";
+    public static final String VERSION_NOVEDADES = "1.0.41";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -106,6 +106,8 @@ final class TutorialGuias {
             g.add(formatosYReportes());
             g.add(transferenciasYBajas());
             g.add(masComodo());
+            g.add(fotosFacturasYDatos());
+            g.add(pantallasMasClaras());
         } else {
             g.add(misBienes());
             g.add(resguardoDePersona());
@@ -120,11 +122,89 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: prestar varios bienes a la vez (también en comodato), los bienes que alguien guarda como encargado en lo que llega una persona nueva, el acta de entrega de quien se va, el resguardo con fotografías y los documentos con su misma cara, el cilindraje, borrar un bien registrado por error y de abrir a trabajar todo seguido. Después, lo de la 1.0.39: cambiar un bien de persona y el detalle más claro. Y lo de la 1.0.38: lo seguro de una vez, completar por factura, las fotos de una carpeta y la foto junto a su serie, los candidatos a baja, completar por grupos, el color que ya dice su nombre, lo que quedó más ordenado (Bienes › Más, Por hacer y las categorías), Movimientos y Depreciación, los QR hechos para el teléfono, «Corregir nombre» y «Pasar a otra persona», los datos de los vehículos y lo que se ve mejor",
+                "Primero, lo de esta versión: Bienes con la foto de cada uno y pestañas con lo que les falta, las demás listas con el dibujo de cada bien y pestañas con su número, la Auditoría contada por día con lo que cambió al lado, lo que ya se hace con el teclado, la guía para imprimir, con ejemplos, lo que casi no se usaba (mantenimiento, correos, reportes programados, restaurar) ya funciona, Movimientos, Resguardos, Préstamos, Comodatos y Entrega-recepción con todo a la vista, la tabla de Depreciación en dos líneas, las Categorías más juntas y las Tarjetas del Organigrama parejas. Después, lo de la 1.0.40: prestar varios bienes a la vez (también en comodato), los bienes que alguien guarda como encargado, el acta de entrega de quien se va, el resguardo con fotografías, el cilindraje, borrar un bien registrado por error y de abrir a trabajar todo seguido",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Nuevo: cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
-                "Lo de versiones anteriores (el valor residual, las facturas en PDF, la Auditoría, los vehículos…) está en las guías por tema (F2): «Corregir o registrar varios bienes seguidos», «Completar los datos de los bienes», «Encontrar y corregir bienes», «SIBIM más cómodo» y las demás"));
+                "Lo de la 1.0.38 y la 1.0.39 está en sus guías (F2): «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+            // 4-dic-2026: the «A» of Bienes she chose, with icons.
+            p.add(probar(paso("mdi2p-package-variant-closed", GUINDA, GUINDA_D, "Bienes, con su foto y lo que le falta", "productos", "#pestanas",
+                "Arriba de la tabla, pestañas con su número: Todos, Sin resguardo, Sin foto, Sin costo y En mal estado; cuentan lo que ya buscaste o filtraste",
+                "Cada renglón trae la foto del bien (un clic la abre en grande) con el color de su categoría en la esquina, el nombre y abajo su número, marca, modelo y serie",
+                "«Quién lo tiene»: sus iniciales, el nombre (un clic abre su ficha) y abajo su área; en ámbar, «sin resguardo» cuando nadie ha firmado por él",
+                "«Costo» dice «sin costo» si no lo tiene o tiene $1.00, y las piezas de un lote; «Estado» dice Bueno, Regular o Malo con su color",
+                "Las fechas de registro, la garantía, «Sin etiquetar» y «Guardar filtro» van en «Más filtros», que dice cuántos usas; «Exportar» subió junto a «Actualizar» y las columnas están en el ⋮ de la tabla"),
+                "Abrir Bienes", ir("productos")));
+            // 4-dic-2026: the same icons and tabs in the other lists («te dejo el criterio a ti»).
+            p.add(probar(paso("mdi2s-shape-outline", GUINDA, GUINDA_D, "Las demás listas, con dibujos y pestañas", "movimientos", "#pestanas",
+                "Movimientos, Resguardos, Préstamos, Comodatos, Entrega-recepción y Bajas traen pestañas con su número, como Bienes: «Por recibir», «Con temporales», «Vencidos», «En proceso»… cuentan lo que ya buscaste o filtraste",
+                "Cada bien trae el dibujo de su categoría en su color (con el mouse encima dice cuál) y cada persona sus iniciales con su cargo; las áreas llevan un edificio y las fechas un calendario",
+                "Cada filtro y cada columna tiene su dibujo; en Movimientos el tipo va con el suyo y el estado también («Por recibir» con un reloj)",
+                "En Bajas, cinco columnas: el bien, el motivo con su fecha, si ya tiene solicitud, dictamen y acta (✓ o —), el valor y el estado; en Alertas, «Cuánto falta» en rojo, ámbar o gris",
+                "En Depreciación y Auditoría solo cambiaron los dibujos; sus tarjetas, gráficas y etiquetas siguen igual"),
+                "Abrir Movimientos", ir("movimientos")));
+            p.add(probar(paso("mdi2s-shield-lock-outline", GUINDA, GUINDA_D, "Auditoría, como una historia", "auditoria", "#lista",
+                "Cada cosa que pasó es una frase, por día («Hoy», «Ayer», «lunes 30 de noviembre»), con su hora y su ícono: «TES/12 SILLA pasó de ANA a LUIS»",
+                "Un cambio de persona, que salía en tres renglones (el bien y sus dos resguardos), sale en uno, con el motivo y de qué resguardo a cuál",
+                "Al elegir uno, a la derecha sale qué cambió: lo de antes tachado y lo de ahora en negritas; «Ver todo lo de TES/12» enseña toda su historia",
+                "Los filtros van en un renglón, como en Resguardos; las acciones siguen siendo etiquetas con su número y al final «Ver 50 más» trae los anteriores"),
+                "Abrir Auditoría", ir("auditoria")));
+            p.add(paso("mdi2k-keyboard-outline", VERDE, VERDE_D, "Más fácil con el teclado", "reportes", null,
+                "En Reportes, con Tab llegas a cada barra de la gráfica de las áreas y Enter abre esos bienes (antes solo con el mouse)",
+                "En Resguardos el estado se lee completo: «Encargado» o «2 temporales» (salía «E...»)",
+                "En las fotos de un bien, «Principal» se lee mejor"));
+            p.add(guiaParaImprimir(
+                "Las áreas reciben solo lo suyo; la tuya trae después los temas de Patrimonio: resguardos, cambiar de persona, temporales, transferir, préstamos, bajas, completar datos, conteo, actas y cuentas"));
+            // 3-dic-2026: the screens nobody had used yet (0 records), checked one by one.
+            p.add(probar(paso("mdi2w-wrench-outline", VERDE, VERDE_D, "Lo que casi no se usaba, ya funciona", "configuracion", null,
+                "Mantenimiento: lo que agregas en la ficha de un bien ya sale en Alertas 30 días antes y en el correo de los lunes; «Hecho» lo quita y la × borra uno agregado por error",
+                "Los filtros guardados de Bienes también recuerdan las fechas de registro y «Sin etiquetar»",
+                "Configuración › «Avisos por correo»: «Mandar un correo de prueba» usa lo que escribiste, sin guardar antes; el de garantías llega una vez al día (antes, cada vez que alguien abría Alertas)",
+                "«Reportes programados»: si la carpeta no existe en esa computadora, van a Documentos › SIBIM › Reportes programados; «Generar ahora» los hace y abre la carpeta",
+                "«Restaurar»: primero la contraseña; luego dice de qué fecha es el respaldo y cuántos bienes trae contra los de hoy, y antes de reemplazar guarda una copia de lo de hoy",
+                "Panel ejecutivo: los bienes que ya cumplieron su vida útil y los de los próximos 12 meses (antes solo «este año»); un clic abre el bien"),
+                "Ir a Configuración", ir("configuracion")));
+            // 3-dic-2026: the «A» she chose for Movimientos, and the Tarjetas she chose for the Organigrama.
+            p.add(probar(paso("mdi2s-swap-vertical", GUINDA, GUINDA_D, "Movimientos, con todo a la vista", "movimientos", "#table",
+                "Los filtros van en un renglón: tipo, área, categoría y periodo (hoy, últimos 7 días, este mes o «Entre fechas…», que abre las dos fechas abajo)",
+                "Cada renglón dice el bien en dos líneas, de qué área a cuál («de Tesorería a Dirección de Catastro») y quién lo hizo debajo de la hora: en la laptop caben casi 10 (antes 7)",
+                "«Estado» dice la palabra: «Por recibir» hasta que el área lo confirma y luego «Recibido»; con el mouse encima dice quién y cuándo",
+                "«Exportar» subió junto a «Actualizar»; «Agregar o quitar piezas» y «Restaurar columnas» están en el ⋮ de la tabla (Ctrl+N sigue igual)"),
+                "Abrir Movimientos", ir("movimientos")));
+            // 3-dic-2026 (night): the «A» of Categorías she chose, and the one of Resguardos she left to us.
+            p.add(probar(paso("mdi2b-badge-account-outline", GUINDA, GUINDA_D, "Resguardos, con todo a la vista", "resguardos", "#table",
+                "Los filtros como en Movimientos: buscar, área y periodo («Entre fechas…» abre las dos fechas abajo); arriba de la tabla, las pestañas Vigentes, Con temporales y Cancelados (antes, «Ver cancelados»)",
+                "Cada renglón dice la persona con su cargo, cuántos bienes y cuál es el primero («11 bienes · PRES/47 ESCRITORIO… y 10 más»), y el folio con su fecha",
+                "«Estado» dice la palabra: Vigente, Cancelado o Encargado; abajo, «320 vigentes · 36 cancelados»",
+                "«Exportar» subió junto a «Actualizar»; las columnas y «Restaurar columnas» están en el ⋮ de la tabla"),
+                "Abrir Resguardos", ir("resguardos")));
+            p.add(probar(paso("mdi2t-tag-outline", GUINDA, GUINDA_D, "Categorías, más juntas", "categorias", "#table",
+                "Una columna «Categoría»: su ícono en su color, el nombre y abajo su partida («Partida 511 · 1.2.4.1.1.511»)",
+                "«Bienes» con una barra: de un vistazo se ve cuáles pesan; un clic en el número abre esos bienes",
+                "La tabla mide lo que sus renglones y el buscador dice «18 categorías · 2,981 bienes»; también busca por partida",
+                "«Restaurar columnas» está en el ⋮ de la tabla"),
+                "Abrir Categorías", ir("categorias")));
+            p.add(probar(paso("mdi2v-view-grid-outline", GUINDA, GUINDA_D, "Las Tarjetas del Organigrama, parejas", "organigrama", null,
+                "En «Tarjetas», de tres en tres y todas del mismo alto (con la ventana angosta, de dos o de una)",
+                "Cada cifra dice qué es: «bienes» y «valor patrimonial»; los avisos con su palabra («12 sin resguardo», «1 alerta») y un clic abre esos bienes",
+                "Abajo, sus áreas con cuántos bienes tiene cada una y «Ver sus bienes ›»; «Solo alertas» también deja solo las tarjetas con alertas",
+                "El Árbol y la Tabla siguen igual"),
+                "Abrir el Organigrama", ir("organigrama")));
+            // 3-dic-2026 (night): the «A» of the three documents and of the table of Depreciación, left to us.
+            p.add(probar(paso("mdi2f-file-document-multiple-outline", GUINDA, GUINDA_D, "Préstamos, Comodatos y Entrega-recepción, a la vista", "prestamos", "#table",
+                "Los filtros en un renglón, como en Resguardos: buscar, área y periodo («Entre fechas…» abre las dos fechas abajo); el estado, en pestañas arriba de la tabla (Prestados, Vencidos, Devueltos)",
+                "Cada préstamo dice el bien con su número y para qué, a qué área va y de cuál sale, la persona con su cargo y cuándo se devuelve: «faltan 12 días» o, en ámbar, «venció ayer»",
+                "«Estado» dice Prestado, Vencido o Devuelto; abajo, «5 prestados · 1 vencido · 1 devuelto». En Comodatos, el periodo completo («1 oct 2026 – 28 feb 2027») y la entidad con su contacto",
+                "En Entrega-recepción cada acta dice qué se entrega con su dibujo («Los bienes de…», un área o todo el municipio), quién entrega y quién recibe con su cargo, y cuántos bienes con su valor",
+                "«Exportar» subió junto a «Actualizar»; las columnas y «Restaurar columnas» están en el ⋮ de la tabla"),
+                "Abrir Préstamos", ir("prestamos")));
+            p.add(probar(paso("mdi2c-chart-line", GUINDA, GUINDA_D, "La tabla de Depreciación, en dos líneas", "depreciacion", "#table",
+                "Las tarjetas y las dos gráficas siguen igual; cambió solo la tabla de abajo",
+                "Cinco columnas en lugar de diez: el nombre completo con su categoría y su área abajo, la vida útil con lo que le queda («le queda 1 año» o, en gris, «cumplida en feb 2024») y el costo con el día en que se compró",
+                "Los importes van a la derecha, para que los pesos queden uno bajo otro; «Depreciado», con una barra guinda y su porcentaje",
+                "La tabla llena la ventana: al bajar con la rueda, primero sube la página y luego corren los renglones. «960 bienes» va junto al buscador y las columnas están en el ⋮"),
+                "Abrir Depreciación", ir("depreciacion")));
+            int deEstaVersion = p.size();
             // 2-dic-2026: Préstamos and Comodatos, never used yet (0 of each), checked with the real inventory.
             p.add(probar(paso("mdi2s-swap-horizontal", GUINDA, GUINDA_D, "Prestar varios a la vez", "prestamos", "#btnNuevo",
                 "En Bienes selecciona los bienes y clic derecho › «Prestar a otra área…» (o Préstamos › «Nuevo préstamo»): van todos juntos, un folio para cada uno y un solo PDF para firmar",
@@ -161,23 +241,66 @@ final class TutorialGuias {
                 "Inicio dice cómo va el inventario en anillos que se llenan (costo, fecha, vida útil, foto, resguardo y etiqueta): un clic lleva a completar lo que falta",
                 "Mientras carga una pantalla sale la forma de lo que viene, en rosa; Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie",
                 "Configuración va por secciones, a la izquierda; las pantallas vacías traen su dibujo y el botón de lo que sigue"));
-            int deEstaVersion = p.size();
-            // 1-dic-2026: «que se haga el resguardo de una sola cosa, rápido», asked by the people of the áreas.
-            p.add(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "Cambiar de persona, una sola cosa", "productos", "#btnCambiarPersona",
-                "En Bienes selecciona la silla y pulsa «Persona» (o clic derecho › «Cambiar de persona»): escribe el nombre y Enter. Sale de un resguardo y entra al otro, con su mismo número; si la persona no tiene, se le hace uno. También está en la ficha del bien («Cambiar») y en el detalle de un resguardo",
-                "«Intercambiar con otro bien»: si se cambiaron las sillas, escribe el número de la otra y cada una pasa con la otra persona, en un paso",
-                "Antes de aceptar dice qué pasa con cada resguardo; después, se deshace desde el aviso. Paso por paso, en la guía «Cambiar un bien de persona» (F2)",
-                "Para firma eliges: solo la hoja «Cambio de resguardante» (una por cambio, se anexa a los resguardos), los resguardos completos, las dos o nada por ahora",
-                "Se movió toda la oficina: Resguardos › Más › «Reacomodo de un área…». Marcas los bienes, das clic en quien se los queda y guardas todo junto",
-                "Con varios seleccionados, «Cambiar de persona» ya funciona aunque estén en un resguardo firmado (antes no dejaba); y en esa barra «Etiquetas» ya se lee"));
-            // 1-dic-2026: the windows and the PDF no round had looked at.
-            p.add(paso("mdi2e-eye-settings-outline", GUINDA, GUINDA_D, "El detalle, más claro", "depreciacion", "#table",
-                "El historial de un bien dice «Actualización», «Cambio de precio» y qué cambió; una transferencia, de qué número a cuál. El detalle de un movimiento es el mismo en Movimientos y en Inicio",
-                "Depreciación cabe en una laptop con su valor actual a la vista: la barra lleva su porcentaje, y lo demás está en el menú de columnas (⋮). Inicio dice el valor con sus centavos",
-                "«Equipos por cuenta», «Último acceso» y «Errores de los equipos» dicen la hora de aquí (salían con seis horas de más), y en ámbar la computadora con una versión anterior",
-                "«Comparar» enseña los textos completos; al editar una categoría sale marcado su color y su ícono se elige solo, por su nombre",
-                "El menú de la izquierda siempre enseña la pantalla en la que estás, y el número de «Alertas» va en su renglón. La letra de estas guías ya no sale borrosa y el marco rodea bien cada botón",
-                "Los PDF: el de Auditoría con sus palabras y «de X a Y», el del Organigrama en orden y con un tercio menos de hojas, renglones que ya no se cortan entre hojas y el logo más grande"));
+            // Only what is new; what came before 1.0.38 is in the guides by topic (F2).
+            enGrupo(p, 1, deEstaVersion, NUEVO);
+            enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
+        } else {
+            p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
+                "Aquí está solo lo nuevo; lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
+                "Nuevo: cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
+                "Cada paso te lleva a la pantalla y marca dónde está"));
+            p.add(guiaParaImprimir("Imprímela y tenla a la mano junto a la computadora"));
+            p.add(probar(paso("mdi2p-package-variant-closed", GUINDA, GUINDA_D, "Bienes, con su foto y lo que le falta", "productos", "#pestanas",
+                "Arriba de la tabla, pestañas con su número: Todos, Sin resguardo, Sin foto y En mal estado",
+                "Cada renglón trae la foto del bien (un clic la abre en grande), el nombre y abajo su número, marca, modelo y serie",
+                "«Quién lo tiene»: sus iniciales, el nombre y abajo su área; en ámbar, «sin resguardo» cuando nadie ha firmado por él",
+                "«Estado» dice Bueno, Regular o Malo con su color; las fechas de registro y «Sin etiquetar» van en «Más filtros»"),
+                "Abrir Bienes", ir("productos")));
+            p.add(probar(paso("mdi2s-swap-vertical", GUINDA, GUINDA_D, "Movimientos, con todo a la vista", "movimientos", "#table",
+                "Los filtros van en un renglón: tipo, área, categoría y periodo (hoy, últimos 7 días, este mes o «Entre fechas…»)",
+                "Cada renglón dice el bien, de qué área a cuál y quién lo hizo debajo de la hora",
+                "«Estado» dice «Por recibir» hasta que confirmas que lo recibiste y luego «Recibido»; la pestaña «Por recibir», arriba de la tabla, los enseña todos con su número",
+                "Cada bien trae el dibujo de su categoría en su color; con el mouse encima dice cuál"),
+                "Abrir Movimientos", ir("movimientos")));
+            p.add(probar(paso("mdi2b-badge-account-outline", GUINDA, GUINDA_D, "Resguardos, con todo a la vista", "resguardos", "#table",
+                "Los filtros en un renglón: buscar y periodo; arriba de la tabla, las pestañas Vigentes, Con temporales y Cancelados",
+                "Cada renglón dice la persona con su cargo, cuántos bienes y cuál es el primero, y el folio con su fecha",
+                "«Estado» dice Vigente, Cancelado o Encargado"),
+                "Abrir Resguardos", ir("resguardos")));
+            p.add(paso("mdi2v-view-dashboard-outline", GUINDA, GUINDA_D, "De abrir a trabajar, todo seguido", "dashboard", null,
+                "Al abrir, el logo se dibuja y palomea Conexión, Datos y Listo; al entrar te saluda y se vuelve la banda de Inicio",
+                "Mientras carga una pantalla sale la forma de lo que viene, en rosa",
+                "Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie"));
+            p.add(paso("mdi2c-camera-plus-outline", VERDE, VERDE_D, "La foto nueva, la principal", null, null,
+                "Al poner una foto a un bien, la nueva queda primero: es la que se ve en la lista y en su ficha; la que tenía sigue ahí hasta que la quites",
+                "La ventana para elegirla abre en la carpeta de la última foto"));
+            p.add(paso("mdi2e-eye-outline", GUINDA, GUINDA_D, "Más fácil de leer", "productos", "#table",
+                "Las categorías se leen cortas en la tabla de Bienes («Cómputo», «Muebles», «Cámaras»); el nombre completo, al pasar el mouse",
+                "Con «Texto: Grande» o «Extra», las columnas de las tablas crecen con la letra: las fechas y las etiquetas ya no se cortan",
+                "En «Actualizar datos», un clic en una foto la abre en grande con la serie y el resguardante del bien abajo, para ver que sea la suya",
+                "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
+                "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
+                "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
+                "El menú de la izquierda siempre enseña la pantalla en la que estás",
+                "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
+                "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre",
+                "En Reportes, con Tab llegas a cada barra de la gráfica y Enter abre esos bienes"));
+            enGrupo(p, 1, p.size(), NUEVO);
+        }
+        return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
+    }
+
+    /** 3-dic-2026: «la Guía rápida necesita mejoras, con ejemplos y todo». */
+    private static Paso guiaParaImprimir(String ultimo) {
+        return paso("mdi2b-book-open-page-variant-outline", GUINDA, GUINDA_D, "La guía para imprimir, con ejemplos", null, null,
+            "Menú de tu cuenta › «Guía para imprimir (PDF)»: cada tema con sus pasos numerados, los botones resaltados como se ven en la pantalla y un ejemplo de todos los días",
+            "Empieza con lo más importante y el índice; al final, los atajos del teclado y «Si algo no sale»",
+            ultimo);
+    }
+
+    /** What Novedades told of 1.0.38 and 1.0.39 (2-dic-2026: «lo que ya esté viejo, en un tutorial nuevo»). */
+    private static Guia fotosFacturasYDatos() {
+        List<Paso> p = new ArrayList<>();
             // 1.0.38 went to one PC only (1-dic-2026), and Windows doesn't install the same version again.
             p.add(probar(paso("mdi2c-check-decagram", VERDE, VERDE_D, "Lo seguro, de una vez", "productos", "#btnMasBienes",
                 "Inicio › Por hacer › «cambios que SIBIM hace sin dudas» (y Bienes › Más › «Lo seguro, de una vez…»): en una ventana, lo que ya tiene su factura, las facturas escritas igual («CFDI905» queda «CFDI 905»), el folio fiscal a su lugar, MUEBLE a lo que no es vehículo, el 15 % de valor residual y el color que dice su nombre",
@@ -230,31 +353,6 @@ final class TutorialGuias {
                 "Ves cada bien con su color antes de guardar; quitas o cambias el que no sea, y se deshace desde el aviso",
                 "Ahora también lee «COLOR MADERA», «COLOR PERAL» y «COLOR MIEL»"),
                 "Revisar los colores", abrir("productos", "colores")));
-            p.add(paso("mdi2v-view-list-outline", VERDE, VERDE_D, "Más ordenado", "productos", "#btnMasBienes",
-                "Bienes › Más va por secciones: «Completar y corregir, con la factura», «Lo escrito de varias formas» y «Repetidos»",
-                "En Inicio › Por hacer, cada columna enseña sus 4 primeras tareas y «Ver 5 más» las demás; SIBIM recuerda si la dejaste abierta",
-                "Las categorías se leen cortas en la tabla de Bienes, en Inicio y en Depreciación («Cómputo», «Defensa», «Cámaras»); el nombre CONAC completo, al pasar el mouse y en los formatos"));
-            p.add(paso("mdi2s-swap-vertical", GUINDA, GUINDA_D, "Movimientos y Depreciación, a la vista", "movimientos", "#table",
-                "Movimientos: «Cuándo» dice «13 nov 14:40» y se ordena por fecha (como texto, el 31 de octubre quedaba arriba del 13 de noviembre); el motivo va al final con el espacio que sobra, y el estado es su ícono (su palabra al pasar el mouse)",
-                "Depreciación: la distribución y la proyección van lado a lado, y la tabla de bienes se ve sin bajar; la gráfica dice «$30 M»",
-                "Dice «1 año», «1 mes» y «1 día» (antes «1 años») en Depreciación, la ficha del bien, su PDF y las garantías de Alertas",
-                "El buscador de Resguardos dice entero lo que busca: «Persona, folio o código…» (el área está en su filtro)",
-                "Con «Texto: Grande» o «Extra», las columnas de las tablas crecen con la letra: las etiquetas («Transferencia») y las fechas ya no se cortan, y si los títulos no caben la tabla se recorre de lado"));
-            // 27-nov-2026: «los QR no muestran la información de manera correcta, se ve sin diseño».
-            p.add(paso("mdi2q-qrcode-scan", GUINDA, GUINDA_D, "Los QR, hechos para el teléfono", "productos", "#btnEtiqueta",
-                "El QR de las etiquetas abre en el teléfono una ficha de su ancho (antes, la hoja tamaño carta que había que agrandar): número, nombre, la foto grande, dónde está y quién lo tiene",
-                "Solo salen los datos que el bien tiene, sin «—» por cada uno vacío, y abajo a quién avisar si no está donde dice o está dañado",
-                "Las fichas ya publicadas se renuevan solas, una vez, la primera vez que Patrimonio abre esta versión",
-                "El QR chico de la etiqueta oficial dice «Resguardante:» y «Adquirido:» completos (antes «Resg:» y «Adq:»)",
-                "«Imprimir etiquetas QR (PDF)»: todas del mismo tamaño, doce por hoja con línea punteada para recortar, el número grande en guinda y el QR igual en todas (antes cada una medía lo que su texto pedía)",
-                "La ventana del QR (botón «QR» o el QR de la ficha) se ve como la etiqueta: el número grande, el nombre completo y su área"));
-            // 30-nov-2026: «Corregir nombre» used to change who holds the bienes joined three people.
-            p.add(probar(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "¿La misma persona, u otra?", "reportes", "#listaListados .report-row",
-                "«Corregir nombre» es para arreglar cómo está escrito el nombre de una persona. Si el nombre que escribes es de otra que ya está, o no se parece, SIBIM lo pregunta antes: juntar a dos personas revuelve sus bienes",
-                "Si los bienes los tiene ahora otra persona, «Pasar a otra persona» (junto a «Corregir nombre» en la ficha de la persona, y en Resguardos › Más): sus resguardos se cancelan como se firmaron y se hace uno nuevo, para firma de quien recibe",
-                "Pasa lo que tiene en todas sus áreas, una por una, y al final pregunta por los bienes que tenga sin resguardo",
-                "Si de verdad juntas a dos, la Auditoría guarda los números y los folios que eran de cada una"),
-                "Abrir el reporte", abrir("reportes", "resguardante")));
             // 27 to 29-nov-2026: one póliza on 29 vehicles and the descripción of 39 bienes, one by one.
             p.add(paso("mdi2c-car-info", VERDE, VERDE_D, "Los datos de cada vehículo, en su campo", "productos", "#btnEditar",
                 "En el formulario, paso «Patrimonio» › «Vehículos»: placas, estatus, tarjeta de circulación, seguro, tenencia y verificación tienen su campo. Antes iban dentro de la descripción, y se perdían al escribirla otra vez",
@@ -274,6 +372,37 @@ final class TutorialGuias {
                 "«Costos distintos en la misma compra» también encuentra el que no trae el IVA aunque su nombre cambie una palabra",
                 "Si quien tiene el bien ya tiene un resguardo en esa área, al guardar te pregunta si lo agregas; se deshace desde el aviso, y luego se imprime otra vez para firma",
                 "Resguardos › Más › «Resguardos en lote» › «Con bienes sueltos»: entran al resguardo que su persona ya tiene en esa área, en vez de hacerle otro; si no lo quieres así, quita la casilla. Los vehículos llevan el suyo aparte"));
+        return new Guia("fotos-facturas", "Fotos, facturas y datos de una vez", "Completar muchos bienes sin abrirlos uno por uno", "mdi2c-camera-burst", p);
+    }
+
+    private static Guia pantallasMasClaras() {
+        List<Paso> p = new ArrayList<>();
+            // 1-dic-2026: the windows and the PDF no round had looked at.
+            p.add(paso("mdi2e-eye-settings-outline", GUINDA, GUINDA_D, "El detalle, más claro", "depreciacion", "#table",
+                "El historial de un bien dice «Actualización», «Cambio de precio» y qué cambió; una transferencia, de qué número a cuál. El detalle de un movimiento es el mismo en Movimientos y en Inicio",
+                "Depreciación cabe en una laptop con su valor actual a la vista: la barra lleva su porcentaje, y lo demás está en el menú de columnas (⋮). Inicio dice el valor con sus centavos",
+                "«Equipos por cuenta», «Último acceso» y «Errores de los equipos» dicen la hora de aquí (salían con seis horas de más), y en ámbar la computadora con una versión anterior",
+                "«Comparar» enseña los textos completos; al editar una categoría sale marcado su color y su ícono se elige solo, por su nombre",
+                "El menú de la izquierda siempre enseña la pantalla en la que estás, y el número de «Alertas» va en su renglón. La letra de estas guías ya no sale borrosa y el marco rodea bien cada botón",
+                "Los PDF: el de Auditoría con sus palabras y «de X a Y», el del Organigrama en orden y con un tercio menos de hojas, renglones que ya no se cortan entre hojas y el logo más grande"));
+            p.add(paso("mdi2v-view-list-outline", VERDE, VERDE_D, "Más ordenado", "productos", "#btnMasBienes",
+                "Bienes › Más va por secciones: «Completar y corregir, con la factura», «Lo escrito de varias formas» y «Repetidos»",
+                "En Inicio › Por hacer, cada columna enseña sus 4 primeras tareas y «Ver 5 más» las demás; SIBIM recuerda si la dejaste abierta",
+                "Las categorías se leen cortas en la tabla de Bienes, en Inicio y en Depreciación («Cómputo», «Defensa», «Cámaras»); el nombre CONAC completo, al pasar el mouse y en los formatos"));
+            p.add(paso("mdi2s-swap-vertical", GUINDA, GUINDA_D, "Movimientos y Depreciación, a la vista", "movimientos", "#table",
+                "Movimientos: «Cuándo» dice «13 nov 14:40» y se ordena por fecha (como texto, el 31 de octubre quedaba arriba del 13 de noviembre); el motivo va al final con el espacio que sobra, y el estado es su ícono (su palabra al pasar el mouse)",
+                "Depreciación: la distribución y la proyección van lado a lado, y la tabla de bienes se ve sin bajar; la gráfica dice «$30 M»",
+                "Dice «1 año», «1 mes» y «1 día» (antes «1 años») en Depreciación, la ficha del bien, su PDF y las garantías de Alertas",
+                "El buscador de Resguardos dice entero lo que busca: «Persona, folio o código…» (el área está en su filtro)",
+                "Con «Texto: Grande» o «Extra», las columnas de las tablas crecen con la letra: las etiquetas («Transferencia») y las fechas ya no se cortan, y si los títulos no caben la tabla se recorre de lado"));
+            // 27-nov-2026: «los QR no muestran la información de manera correcta, se ve sin diseño».
+            p.add(paso("mdi2q-qrcode-scan", GUINDA, GUINDA_D, "Los QR, hechos para el teléfono", "productos", "#btnEtiqueta",
+                "El QR de las etiquetas abre en el teléfono una ficha de su ancho (antes, la hoja tamaño carta que había que agrandar): número, nombre, la foto grande, dónde está y quién lo tiene",
+                "Solo salen los datos que el bien tiene, sin «—» por cada uno vacío, y abajo a quién avisar si no está donde dice o está dañado",
+                "Las fichas ya publicadas se renuevan solas, una vez, la primera vez que Patrimonio abre esta versión",
+                "El QR chico de la etiqueta oficial dice «Resguardante:» y «Adquirido:» completos (antes «Resg:» y «Adq:»)",
+                "«Imprimir etiquetas QR (PDF)»: todas del mismo tamaño, doce por hoja con línea punteada para recortar, el número grande en guinda y el QR igual en todas (antes cada una medía lo que su texto pedía)",
+                "La ventana del QR (botón «QR» o el QR de la ficha) se ve como la etiqueta: el número grande, el nombre completo y su área"));
             // 27-nov-2026: «mejora en UX, UI y diseño para que se vea mejor».
             p.add(paso("mdi2e-eye-check-outline", GUINDA, GUINDA_D, "Se ve mejor", "productos", "#table",
                 "En las fotos del formulario, la × para quitar una ya se ve (era un círculo blanco vacío); la principal dice «Principal» en guinda y las demás traen «Hacer principal»",
@@ -304,34 +433,27 @@ final class TutorialGuias {
                 "Las listas de los filtros dicen completo el nombre del área y de la persona, y las categorías llevan su ícono (antes decían «Truck», «Zap»…)",
                 "En los formularios, las listas y las fechas miden lo mismo que los demás campos",
                 "Bienes › «Más» cabe entero en una laptop, y los atajos (F1) van en una sola columna"));
-            // Only what is new; what came before 1.0.38 is in the guides by topic (F2).
-            enGrupo(p, 1, deEstaVersion, NUEVO);
-            enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
-        } else {
-            p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Aquí está solo lo nuevo; lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
-                "Nuevo: cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
-                "Cada paso te lleva a la pantalla y marca dónde está"));
-            p.add(paso("mdi2v-view-dashboard-outline", GUINDA, GUINDA_D, "De abrir a trabajar, todo seguido", "dashboard", null,
-                "Al abrir, el logo se dibuja y palomea Conexión, Datos y Listo; al entrar te saluda y se vuelve la banda de Inicio",
-                "Mientras carga una pantalla sale la forma de lo que viene, en rosa",
-                "Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie"));
-            p.add(paso("mdi2c-camera-plus-outline", VERDE, VERDE_D, "La foto nueva, la principal", null, null,
-                "Al poner una foto a un bien, la nueva queda primero: es la que se ve en la lista y en su ficha; la que tenía sigue ahí hasta que la quites",
-                "La ventana para elegirla abre en la carpeta de la última foto"));
-            p.add(paso("mdi2e-eye-outline", GUINDA, GUINDA_D, "Más fácil de leer", "productos", "#table",
-                "Las categorías se leen cortas en la tabla de Bienes («Cómputo», «Muebles», «Cámaras»); el nombre completo, al pasar el mouse",
-                "Con «Texto: Grande» o «Extra», las columnas de las tablas crecen con la letra: las fechas y las etiquetas ya no se cortan",
-                "En «Actualizar datos», un clic en una foto la abre en grande con la serie y el resguardante del bien abajo, para ver que sea la suya",
-                "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
-                "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
-                "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
-                "El menú de la izquierda siempre enseña la pantalla en la que estás",
-                "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
-                "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre"));
-            enGrupo(p, 1, p.size(), NUEVO);
-        }
-        return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
+        return new Guia("pantallas-claras", "Pantallas más claras", "Cómo se ven ahora Bienes, Movimientos, los QR y las ventanas", "mdi2e-eye-check-outline", p);
+    }
+
+    private static List<Paso> deVersionesAnterioresPersonas() {
+        List<Paso> p = new ArrayList<>();
+            // 1-dic-2026: «que se haga el resguardo de una sola cosa, rápido», asked by the people of the áreas.
+            p.add(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "Cambiar de persona, una sola cosa", "productos", "#btnCambiarPersona",
+                "En Bienes selecciona la silla y pulsa «Persona» (o clic derecho › «Cambiar de persona»): escribe el nombre y Enter. Sale de un resguardo y entra al otro, con su mismo número; si la persona no tiene, se le hace uno. También está en la ficha del bien («Cambiar») y en el detalle de un resguardo",
+                "«Intercambiar con otro bien»: si se cambiaron las sillas, escribe el número de la otra y cada una pasa con la otra persona, en un paso",
+                "Antes de aceptar dice qué pasa con cada resguardo; después, se deshace desde el aviso. Paso por paso, en la guía «Cambiar un bien de persona» (F2)",
+                "Para firma eliges: solo la hoja «Cambio de resguardante» (una por cambio, se anexa a los resguardos), los resguardos completos, las dos o nada por ahora",
+                "Se movió toda la oficina: Resguardos › Más › «Reacomodo de un área…». Marcas los bienes, das clic en quien se los queda y guardas todo junto",
+                "Con varios seleccionados, «Cambiar de persona» ya funciona aunque estén en un resguardo firmado (antes no dejaba); y en esa barra «Etiquetas» ya se lee"));
+            // 30-nov-2026: «Corregir nombre» used to change who holds the bienes joined three people.
+            p.add(probar(paso("mdi2a-account-switch-outline", GUINDA, GUINDA_D, "¿La misma persona, u otra?", "reportes", "#listaListados .report-row",
+                "«Corregir nombre» es para arreglar cómo está escrito el nombre de una persona. Si el nombre que escribes es de otra que ya está, o no se parece, SIBIM lo pregunta antes: juntar a dos personas revuelve sus bienes",
+                "Si los bienes los tiene ahora otra persona, «Pasar a otra persona» (junto a «Corregir nombre» en la ficha de la persona, y en Resguardos › Más): sus resguardos se cancelan como se firmaron y se hace uno nuevo, para firma de quien recibe",
+                "Pasa lo que tiene en todas sus áreas, una por una, y al final pregunta por los bienes que tenga sin resguardo",
+                "Si de verdad juntas a dos, la Auditoría guarda los números y los folios que eran de cada una"),
+                "Abrir el reporte", abrir("reportes", "resguardante")));
+        return p;
     }
 
     /** A guide's own steps and then the ones it took from Novedades. */
@@ -449,12 +571,6 @@ final class TutorialGuias {
      *  «pon todo en novedades y lo viejo ponlo en modos normales en el tutorial»). */
     private static List<Paso> deVersionesAnterioresCorregir() {
         List<Paso> p = new ArrayList<>();
-            // In Novedades of 1.0.37 (in every PC by 24-nov-2026); here since 1.0.38.
-            p.add(paso("mdi2s-shield-lock-outline", DORADO, DORADO_D, "Auditoría, más clara", "auditoria", "#chipsAccion",
-                "Las acciones son etiquetas con su número («Actualización · 2,383», «Acceso fallido · 25»): un clic filtra, otro lo quita; las menos usadas están en «Más acciones»",
-                "Los filtros van en un renglón y el periodo en uno solo: Todo, Hoy, Últimos 7 días, Este mes o Entre fechas",
-                "Cada renglón dice cuándo («Hoy 09:29»), el número y nombre del bien, su área, quién y qué cambió («color: — → GRIS»); caben casi el doble",
-                "Doble clic o Enter abre el detalle: cada cambio en su renglón, Antes → Ahora, con «Copiar» y «Ver todo lo de DCM/17» (la historia completa de ese bien); también con clic derecho"));
             // In Novedades of 1.0.36 (published 18-nov-2026); here since 1.0.37.
             p.add(paso("mdi2r-rename-box", GUINDA, GUINDA_D, "El nombre nuevo, a los que se llamaban igual", "productos", "#btnEditar",
                 "Al cambiarle el nombre a un bien (por ejemplo, a como dice su factura), si otros bienes siguen con el nombre que tenía, SIBIM te los enseña para ponérselo también",
@@ -511,7 +627,7 @@ final class TutorialGuias {
                 "En Inicio, Por hacer va en tres columnas: lo que se arregla en un momento, lo que se captura y lo que sigue con las áreas",
                 "En Resguardos, Bajas y las demás listas, los botones dicen «Exportar» y «Columnas» cuando caben",
                 "Las ventanas grandes (Transferir, Completar datos, Cambiar datos, el detalle de un resguardo) se abren a su ancho: antes se cortaban a 600 px",
-                "En Resguardos, los cancelados no se ven hasta que marcas «Ver cancelados», y el folio y el nombre se leen enteros; el detalle de un resguardo enseña más bienes a la vez",
+                "En Resguardos, los cancelados van aparte, en su pestaña «Cancelados», y el folio y el nombre se leen enteros; el detalle de un resguardo enseña más bienes a la vez",
                 "En Movimientos, el nombre del bien es la columna más ancha",
                 "El guinda es el del logo del Gobierno Municipal; el fondo es un gris cálido y los textos grises se leen mejor",
                 "En Bienes, las categorías llevan el texto oscuro y su color en el ícono, y un bien sin precio dice «—» en vez de «$0.00»",
@@ -671,7 +787,7 @@ final class TutorialGuias {
                 "«Avance de las áreas» dice cuáles ya entraron con su cuenta, revisaron sus bienes y pegaron sus etiquetas"));
             p.add(new Paso("mdi2s-swap-vertical", VERDE, VERDE_D, "Movimientos", "Ctrl + 5", "movimientos", null, null, null, new String[]{
                 "«Transferir bienes» los lleva a otra área, con su número nuevo y su resguardo",
-                "«Agregar o quitar» suma o resta piezas a un lote",
+                "«Agregar o quitar piezas» (en el ⋮ de la tabla, o Ctrl+N) suma o resta piezas a un lote",
                 "Aquí queda el historial: en una transferencia, el número de antes y el nuevo, y a qué área fue"
             }));
             p.add(paso("mdi2c-clipboard-account-outline", DORADO, DORADO_D, "Documentos", "resguardos", null,
@@ -996,6 +1112,7 @@ final class TutorialGuias {
                 "Sale la hoja oficial del vehículo: sus datos, fotos, la responsiva y las tres firmas",
                 "Antes solo salían los de todos los vehículos juntos, en Reportes › Parque Vehicular",
                 "En Configuración del Sistema escribe el RFC, el domicilio y quién firma Elaboró y Vo. Bo.; el color se escribe a mano"));
+        p.addAll(deVersionesAnterioresPersonas());
         return new Guia("resguardos-al-dia", "Resguardos: buscar, juntar y pasar", "Encontrar un resguardo, juntar los de una persona o pasarlos a otra", "mdi2c-clipboard-search-outline", p);
     }
 
@@ -1081,8 +1198,8 @@ final class TutorialGuias {
                 "Las transferencias que el área no ha confirmado, juntas por área",
                 "Cuando te llegue su acuse firmado en papel, «Confirmar las N» las da por recibidas de una vez",
                 "Queda registrado con tu nombre y «acuse en papel»"));
-            p.add(paso("mdi2l-lock-check-outline", DORADO, DORADO_D, "Bajas definitivas", "bajas", "#chipDefinitivas",
-                "En Bajas: «En proceso» son las dadas de baja; «Definitivas», las que ya se destruyeron, donaron o subastaron",
+            p.add(paso("mdi2l-lock-check-outline", DORADO, DORADO_D, "Bajas definitivas", "bajas", "#pestanas",
+                "En Bajas, las pestañas: «En proceso» son las dadas de baja; «Definitivas», las que ya se destruyeron, donaron o subastaron",
                 "Selecciona una o varias y «Baja definitiva» pide la fecha y el documento que la autoriza",
                 "Una baja definitiva ya no se puede reactivar"));
         return new Guia("transferencias-bajas", "Transferencias y bajas", "Varios bienes de una vez, lo que falta por recibir y las bajas definitivas", "mdi2s-swap-horizontal-bold", p);

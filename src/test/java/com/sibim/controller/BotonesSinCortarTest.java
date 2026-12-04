@@ -149,13 +149,11 @@ class BotonesSinCortarTest extends ControllerSmokeTestBase {
         MainController mc = MainController.getInstance();
         List<String> cortados = new ArrayList<>();
         String[][] formularios = {
-            {"productos", "#btnNuevoBien"}, {"movimientos", "#btnNuevo"}, {"resguardos", "#btnNuevo"}};
+            {"productos", "#btnNuevoBien"}, {"movimientos", CTRL_N}, {"resguardos", "#btnNuevo"}};
         for (String[] f : formularios) {
             interact(() -> mc.navigateToView(f[0]));
             sleep(1200);
-            javafx.scene.control.Button abrir = (javafx.scene.control.Button) scene.lookup(f[1]);
-            if (abrir == null || !visible(abrir)) continue;
-            javafx.application.Platform.runLater(abrir::fire);   // showAndWait blocks inside the FX thread
+            if (!abrirFormulario(f[1])) continue;
             sleep(3000);
             for (javafx.stage.Window w : new ArrayList<>(javafx.stage.Window.getWindows())) {
                 if (w.getScene() == scene || !w.isShowing() || w instanceof javafx.stage.PopupWindow) continue;
@@ -180,13 +178,31 @@ class BotonesSinCortarTest extends ControllerSmokeTestBase {
         assertEquals("ok", escribirEnElBuscador("movimientos"), "Registrar movimiento");
     }
 
+    /** Movimientos has no button for its form since 3-dic-2026 (it went to the table's ⋮): Ctrl+N. */
+    private static final String CTRL_N = "Ctrl+N";
+
+    /** Opens the screen's form with its button, or with Ctrl+N on the screen; false when there is none. */
+    private boolean abrirFormulario(String como) {
+        if (CTRL_N.equals(como)) {
+            Node enLaPantalla = scene.lookup(".table-view");
+            if (enLaPantalla == null) return false;
+            // showAndWait blocks inside the FX thread
+            javafx.application.Platform.runLater(() -> enLaPantalla.fireEvent(new javafx.scene.input.KeyEvent(
+                javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.N, false, true, false, false)));
+            return true;
+        }
+        javafx.scene.control.Button abrir = (javafx.scene.control.Button) scene.lookup(como);
+        if (abrir == null || !visible(abrir)) return false;
+        javafx.application.Platform.runLater(abrir::fire);   // showAndWait blocks inside the FX thread
+        return true;
+    }
+
     @SuppressWarnings("unchecked")
     private String escribirEnElBuscador(String vista) {
         MainController mc = MainController.getInstance();
         interact(() -> mc.navigateToView(vista));
         sleep(1200);
-        javafx.scene.control.Button abrir = (javafx.scene.control.Button) scene.lookup("#btnNuevo");
-        javafx.application.Platform.runLater(abrir::fire);
+        assertTrue(abrirFormulario(CTRL_N), "Ctrl+N en " + vista);
         sleep(3000);
         String resultado = "no se abrió el formulario";
         for (javafx.stage.Window w : new ArrayList<>(javafx.stage.Window.getWindows())) {

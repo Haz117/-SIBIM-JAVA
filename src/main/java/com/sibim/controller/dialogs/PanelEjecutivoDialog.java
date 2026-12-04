@@ -25,8 +25,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /** Panel ejecutivo para tesorería/presidencia: % del patrimonio ya
- *  depreciado y qué bienes cumplen su vida útil este año (candidatos a
- *  baja) — el Dashboard operativo no muestra esta vista de alto nivel. */
+ *  depreciado, qué bienes ya cumplieron su vida útil (candidatos a baja) y
+ *  cuáles la cumplen en los próximos 12 meses — el Dashboard operativo no
+ *  muestra esta vista de alto nivel. */
 public final class PanelEjecutivoDialog {
 
     private PanelEjecutivoDialog() {}
@@ -79,48 +80,13 @@ public final class PanelEjecutivoDialog {
         VBox depreciacionSection = new VBox(12, stats, barBox, coverage);
 
         // ── Proyección de bajas ──
-        Label finVidaTitle = new Label("BIENES QUE CUMPLEN SU VIDA ÚTIL ESTE AÑO ("
-            + r.bienesFinVidaUtilEsteAnio() + ")");
-        finVidaTitle.getStyleClass().add("dash-section-label");
-
-        VBox finVidaList = new VBox(0);
-        finVidaList.getStyleClass().add("timeline-list");
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-        List<Producto> candidatos = r.bienesFinVidaUtil();
-        if (candidatos.isEmpty()) {
-            Label empty = new Label("Ningún bien activo cumple su vida útil este año.");
-            empty.getStyleClass().add("muted-sm");
-            empty.setPadding(new Insets(8, 0, 0, 0));
-            finVidaList.getChildren().add(empty);
-        } else {
-            for (Producto p : candidatos) {
-                HBox row = new HBox(10);
-                row.getStyleClass().add("timeline-row");
-                row.setAlignment(Pos.CENTER_LEFT);
-                row.setPadding(new Insets(8, 4, 8, 4));
-
-                FontIcon ico = new FontIcon("mdi2a-alert-circle-outline");
-                ico.setIconSize(16);
-                ico.getStyleClass().add("timeline-icon");
-
-                VBox details = new VBox(1);
-                // The number first: after a long name it was the part cut off.
-                Label nombreLbl = new Label((p.getCodigo() != null ? p.getCodigo() + " · " : "") + p.getNombre());
-                nombreLbl.setTooltip(new javafx.scene.control.Tooltip(nombreLbl.getText()));
-                nombreLbl.getStyleClass().add("timeline-detail");
-                var finVidaUtil = p.getFechaAdquisicion().plusYears(p.getVidaUtilAnios());
-                Label detLbl = new Label((p.getArea() != null ? p.getArea() : "—")
-                    + "  ·  vida útil termina " + finVidaUtil.format(fmt));
-                detLbl.getStyleClass().add("muted-sm");
-                details.getChildren().addAll(nombreLbl, detLbl);
-                HBox.setHgrow(details, Priority.ALWAYS);
-                row.getChildren().addAll(ico, details);
-                finVidaList.getChildren().add(row);
-            }
-        }
-
-        body.getChildren().addAll(depreciacionSection, new javafx.scene.control.Separator(),
-            finVidaTitle, finVidaList);
+        Label ayuda = new Label("Presiona un bien para abrir su ficha.");
+        ayuda.getStyleClass().add("muted-sm");
+        body.getChildren().addAll(depreciacionSection, new javafx.scene.control.Separator(), ayuda);
+        seccion(body, dlg, "YA CUMPLIERON SU VIDA ÚTIL", "terminó", r.yaCumplieronVidaUtil(),
+            "Ningún bien activo ha cumplido su vida útil.");
+        seccion(body, dlg, "LA CUMPLEN EN LOS PRÓXIMOS 12 MESES", "termina", r.cumplenEn12Meses(),
+            "Ningún bien activo la cumple en los próximos 12 meses.");
 
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -131,6 +97,54 @@ public final class PanelEjecutivoDialog {
         dlg.getDialogPane().setContent(content);
         AnimationUtils.staggeredFadeInUp(List.of(header, body), 260, 60);
         dlg.showAndWait();
+    }
+
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** A title with how many, and one row per bien (number · name, then área · when): the same rows
+     *  as before; a row opens the bien, with the mouse or with Enter. */
+    private static void seccion(VBox body, Dialog<ButtonType> dlg, String titulo, String verbo,
+                                List<Producto> bienes, String vacio) {
+        Label title = new Label(titulo + " (" + FormatUtils.miles(bienes.size()) + ")");
+        title.getStyleClass().add("dash-section-label");
+
+        VBox lista = new VBox(0);
+        lista.getStyleClass().add("timeline-list");
+        if (bienes.isEmpty()) {
+            Label empty = new Label(vacio);
+            empty.getStyleClass().add("muted-sm");
+            empty.setPadding(new Insets(8, 0, 0, 0));
+            lista.getChildren().add(empty);
+        }
+        for (Producto p : bienes) {
+            HBox row = new HBox(10);
+            row.getStyleClass().add("timeline-row");
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setPadding(new Insets(8, 4, 8, 4));
+
+            FontIcon ico = new FontIcon("mdi2a-alert-circle-outline");
+            ico.setIconSize(16);
+            ico.getStyleClass().add("timeline-icon");
+
+            VBox details = new VBox(1);
+            // The number first: after a long name it was the part cut off.
+            Label nombreLbl = new Label((p.getCodigo() != null ? p.getCodigo() + " · " : "") + p.getNombre());
+            nombreLbl.setTooltip(new javafx.scene.control.Tooltip(nombreLbl.getText()));
+            nombreLbl.getStyleClass().add("timeline-detail");
+            Label detLbl = new Label((p.getArea() != null ? p.getArea() : "—")
+                + "  ·  vida útil " + verbo + " " + DashboardService.finVidaUtil(p).format(FECHA));
+            detLbl.getStyleClass().add("muted-sm");
+            details.getChildren().addAll(nombreLbl, detLbl);
+            HBox.setHgrow(details, Priority.ALWAYS);
+            row.getChildren().addAll(ico, details);
+
+            row.setCursor(javafx.scene.Cursor.HAND);
+            row.setOnMouseClicked(e -> ProductoDetailDialog.show(p, dlg.getDialogPane().getScene(),
+                new com.sibim.service.MovimientoService(), org.slf4j.LoggerFactory.getLogger(PanelEjecutivoDialog.class)));
+            com.sibim.util.AccessibilityUtils.asButton(row, "Abrir " + nombreLbl.getText());
+            lista.getChildren().add(row);
+        }
+        body.getChildren().addAll(title, lista);
     }
 
     private static void addStat(GridPane grid, int col, String label, String value) {

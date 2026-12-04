@@ -138,16 +138,16 @@
             <TableView fx:id="tableGarantias" styleClass="data-table" tableMenuButtonVisible="true">
                 <columns>
                     <TableColumn fx:id="colGaNombre" text="Bien"            prefWidth="260" sortable="true"/>
-                    <TableColumn fx:id="colGaCodigo" text="Código"          prefWidth="120" sortable="true"/>
+                    <TableColumn fx:id="colGaCodigo" text="Código"          prefWidth="120" sortable="true" visible="false"/>
                     <TableColumn fx:id="colGaArea"   text="Área"            prefWidth="200" sortable="true"/>
                     <TableColumn fx:id="colGaFecha"  text="Vence"           prefWidth="120" sortable="true"/>
-                    <TableColumn fx:id="colGaDias"   text="Días restantes"  prefWidth="130" sortable="true"/>
+                    <TableColumn fx:id="colGaDias"   text="Cuánto falta"    prefWidth="190" minWidth="170" sortable="true"/>
                 </columns>
             </TableView>
             <TableView fx:id="tableMantenimiento" styleClass="data-table" tableMenuButtonVisible="true">
                 <columns>
                     <TableColumn fx:id="colMantNombre"  text="Bien"              prefWidth="220" sortable="true"/>
-                    <TableColumn fx:id="colMantCodigo"  text="Código"            prefWidth="110" sortable="true"/>
+                    <TableColumn fx:id="colMantCodigo"  text="Código"            prefWidth="110" sortable="true" visible="false"/>
                     <TableColumn fx:id="colMantArea"    text="Área"              prefWidth="170" sortable="true"/>
                     <TableColumn fx:id="colMantFecha"   text="Próxima revisión"  prefWidth="140" sortable="true"/>
                     <TableColumn fx:id="colMantNotas"   text="Notas"             prefWidth="200" sortable="true"/>

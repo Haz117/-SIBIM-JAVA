@@ -2,11 +2,13 @@ package com.sibim.controller;
 
 import com.sibim.util.EtiquetasAuditoria;
 import com.sibim.model.Movimiento;
-import com.sibim.util.DialogUtil;
+import com.sibim.model.enums.TipoMovimiento;
+import com.sibim.util.ConIconos;
 import com.sibim.util.FormatUtils;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -14,30 +16,231 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 
 import java.util.function.Supplier;
 
 /** Static column-setup helpers extracted from MovimientosController.
- *  Package-private — only used by MovimientosController. */
+ *  Package-private — only used by MovimientosController.
+ *  3-dic-2026 (the one she chose, «A»): every row two lines, so 10 fit at 1366×768 and
+ *  nothing that matters is cut: the bien in two lines, from which área to which, who did it
+ *  under the hour, and Estado as a word. */
 class MovimientosColumnSetup {
 
     private MovimientosColumnSetup() {}
 
+    /** Text in up to two lines, always as tall as two: a long name ends in «…» on the second
+     *  line instead of making its row taller, so every row is as tall as the others. */
+    static final class DosLineas extends Label {
+        private Font fuenteMedida;
+        private double altoMedido;
+
+        DosLineas(String clase) {
+            getStyleClass().add(clase);
+            setWrapText(true);
+            setMinWidth(0);
+            setTextOverrun(OverrunStyle.ELLIPSIS);
+            setAlignment(Pos.CENTER_LEFT);
+        }
+
+        private double dosLineas() {
+            Font f = getFont();
+            if (f != fuenteMedida) {
+                Text t = new Text("Ag\nAg");
+                t.setFont(f);
+                t.setLineSpacing(getLineSpacing());
+                altoMedido = Math.ceil(t.getLayoutBounds().getHeight());
+                fuenteMedida = f;
+            }
+            return altoMedido + snappedTopInset() + snappedBottomInset();
+        }
+
+        @Override protected double computePrefHeight(double ancho) { return dosLineas(); }
+        @Override protected double computeMinHeight(double ancho)  { return dosLineas(); }
+        @Override protected double computeMaxHeight(double ancho)  { return dosLineas(); }
+    }
+
+    /** «de X a Y» of a transfer in one line. When it doesn't fit, X (where it came from) is
+     *  shortened with «…»; Y, where it went, stays whole, in bold. */
+    static final class DeA extends Region {
+        private static final double GAP = 3;
+        private final Label de = sub("de"), origen = sub(""), a = sub("a"), destino = sub("");
+
+        private static Label sub(String texto) {
+            Label l = new Label(texto);
+            l.getStyleClass().add("mov-sub");
+            l.setTextOverrun(OverrunStyle.ELLIPSIS);
+            l.setMinWidth(0);
+            return l;
+        }
+
+        DeA() {
+            destino.getStyleClass().add("mov-sub-fuerte");
+            getChildren().addAll(de, origen, a, destino);
+            setMinWidth(0);
+            Rectangle recorte = new Rectangle();
+            recorte.widthProperty().bind(widthProperty());
+            recorte.heightProperty().bind(heightProperty());
+            setClip(recorte);
+        }
+
+        void poner(String desde, String hacia) {
+            boolean con = desde != null && !desde.isBlank();
+            de.setVisible(con);
+            origen.setVisible(con);
+            origen.setText(con ? desde : "");
+            destino.setText(hacia != null ? hacia : "");
+            requestLayout();
+        }
+
+        /** What it says whole, as in its tooltip. */
+        String completo() {
+            return (origen.isVisible() ? "de " + origen.getText() + " " : "") + "a " + destino.getText();
+        }
+
+        boolean origenCortado()   { return origen.isVisible() && origen.getWidth() + 0.5 < origen.prefWidth(-1); }
+        boolean origenQuitado()   { return origen.isVisible() && origen.getWidth() < 0.5; }
+        boolean destinoCompleto() { return destino.getWidth() + 0.5 >= destino.prefWidth(-1); }
+
+        @Override protected double computePrefWidth(double alto) {
+            double w = snappedLeftInset() + snappedRightInset() + a.prefWidth(-1) + GAP + destino.prefWidth(-1);
+            if (origen.isVisible()) w += de.prefWidth(-1) + GAP + origen.prefWidth(-1) + GAP;
+            return w;
+        }
+
+        @Override protected double computePrefHeight(double ancho) {
+            return snappedTopInset() + snappedBottomInset() + Math.max(a.prefHeight(-1), destino.prefHeight(-1));
+        }
+
+        @Override protected double computeMinWidth(double alto) { return 0; }
+
+        @Override protected void layoutChildren() {
+            double x = snappedLeftInset();
+            double w = getWidth() - x - snappedRightInset();
+            boolean con = origen.isVisible();
+            double wDe = con ? de.prefWidth(-1) + GAP : 0;
+            double wA = a.prefWidth(-1) + GAP;
+            double wDestino = destino.prefWidth(-1);
+            double wOrigen = con ? origen.prefWidth(-1) + GAP : 0;
+            // No room even for «de …»: only «a Y», so Y has those pixels too (the whole line on hover).
+            if (con && w - wA - wDestino < wDe + 18) {
+                con = false;
+                wDe = 0;
+                wOrigen = 0;
+                de.resize(0, 0);
+                origen.resize(0, 0);
+            }
+            double paraOrigen = Math.max(0, Math.min(wOrigen, w - wDe - wA - wDestino));
+            if (con) paraOrigen = Math.max(paraOrigen, Math.min(wOrigen, 18));   // at least its «…»
+            double paraDestino = Math.max(0, Math.min(wDestino, w - wDe - paraOrigen - wA));
+            if (con) {
+                poner(de, x, wDe - GAP);
+                x += wDe;
+                poner(origen, x, paraOrigen - GAP);
+                x += paraOrigen;
+            }
+            poner(a, x, wA - GAP);
+            x += wA;
+            poner(destino, x, paraDestino);
+        }
+
+        private void poner(Label l, double x, double ancho) {
+            double h = l.prefHeight(-1);
+            double y = snappedTopInset() + Math.max(0, (getHeight() - snappedTopInset() - snappedBottomInset() - h) / 2);
+            l.resizeRelocate(snapPositionX(x), snapPositionY(y), snapSizeX(Math.max(0, ancho)), snapSizeY(h));
+        }
+    }
+
+    /** A cell of free text (the bien, the motivo) in up to two lines, whole on hover. */
+    private static <S> TableCell<S, String> celdaDeDosLineas() {
+        return new TableCell<>() {
+            private final DosLineas texto = new DosLineas("mov-texto");
+            private final Tooltip tip = new Tooltip();
+            {
+                tip.setWrapText(true);
+                tip.setMaxWidth(360);
+            }
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(null);
+                if (empty || item == null || item.isBlank()) { setGraphic(null); setTooltip(null); setAccessibleText(null); return; }
+                texto.setText(item);
+                tip.setText(item);
+                setTooltip(tip);
+                setAccessibleText(item);
+                setGraphic(texto);
+            }
+        };
+    }
+
+    /** The bien in two lines, after the icon of its categoría in its color (4-dic-2026, as in
+     *  Bienes). (Its search highlight never had a style: nothing was in bold.) */
     static void configureProducto(TableColumn<Movimiento, String> col, Supplier<String> searchText) {
         col.setCellValueFactory(c -> new SimpleStringProperty(
             c.getValue().getProductoNombre() != null ? c.getValue().getProductoNombre() : ""));
-        col.setCellFactory(DialogUtil.highlightCellFactory(searchText));
+        col.setCellFactory(column -> new TableCell<>() {
+            private final ConIconos.Chip chip = new ConIconos.Chip();
+            private final DosLineas texto = new DosLineas("mov-texto");
+            private final HBox caja = new HBox(10, chip, texto);
+            private final Tooltip tip = new Tooltip();
+            {
+                caja.setAlignment(Pos.CENTER_LEFT);
+                caja.setMinWidth(0);
+                tip.setWrapText(true);
+                tip.setMaxWidth(360);
+            }
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(null);
+                Movimiento m = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (m == null || item == null || item.isBlank()) { setGraphic(null); setTooltip(null); setAccessibleText(null); return; }
+                chip.categoria(m.getCategoriaNombre(), m.getCategoriaColor());
+                texto.setText(item);
+                String cat = m.getCategoriaNombre();
+                tip.setText(item + (cat != null && !cat.isBlank() ? "\n" + cat : ""));
+                setTooltip(tip);
+                setAccessibleText(item);
+                setGraphic(caja);
+            }
+        });
     }
 
+    /** The drawing of each tipo, before its word (4-dic-2026). */
+    static String iconoDeTipo(TipoMovimiento t) {
+        if (t == null) return "mdi2s-swap-horizontal";
+        return switch (t) {
+            case ENTRADA       -> "mdi2p-plus-circle-outline";
+            case SALIDA        -> "mdi2m-minus-circle-outline";
+            case AJUSTE        -> "mdi2c-clipboard-check-outline";
+            case TRANSFERENCIA -> "mdi2s-swap-horizontal";
+        };
+    }
+
+    /** The tipo as one gray pill with its drawing in guinda: one color, the drawing tells
+     *  them apart (before, green, red, amber and blue said the same as the word). */
     static void configureTipo(TableColumn<Movimiento, String> col) {
         col.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipo().getEtiqueta()));
-        col.setCellFactory(DialogUtil.badgeCellFactory(item -> switch (item) {
-            case "Entrada"       -> "cell-badge-success";
-            case "Salida"        -> "cell-badge-danger";
-            case "Ajuste"        -> "cell-badge-warning";
-            case "Transferencia" -> "cell-badge-blue";
-            default              -> "cell-badge-purple";
-        }));
+        col.setCellFactory(column -> new TableCell<>() {
+            private final Label pastilla = new Label();
+            {
+                pastilla.getStyleClass().addAll("cell-badge", "mov-tipo");
+                pastilla.setMinWidth(Label.USE_PREF_SIZE);
+            }
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(null);
+                Movimiento m = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (m == null || item == null) { setGraphic(null); setAccessibleText(null); return; }
+                pastilla.setText(item);
+                ConIconos.pastilla(pastilla, iconoDeTipo(m.getTipo()));
+                setAccessibleText(item);
+                setGraphic(pastilla);
+            }
+        });
     }
 
     static void configureCantidad(TableColumn<Movimiento, Integer> col) {
@@ -58,6 +261,13 @@ class MovimientosColumnSetup {
         });
     }
 
+    /** «de X a Y» of a transfer, in one line: if it doesn't fit, X is shortened; Y, where it
+     *  went, stays whole. */
+    static String deA(Movimiento m) {
+        return (m.getAreaOrigen() != null && !m.getAreaOrigen().isBlank() ? "De " + m.getAreaOrigen() + " a " : "A ")
+            + m.getAreaDestino();
+    }
+
     static void configureStock(TableColumn<Movimiento, String> col) {
         col.setCellValueFactory(c -> new SimpleStringProperty(
             c.getValue().getStockAnterior() + " → " + c.getValue().getStockNuevo()));
@@ -67,19 +277,21 @@ class MovimientosColumnSetup {
             private final Label lblDespues = new Label();
             private final HBox  box        = new HBox(4, lblAntes, lblArrow, lblDespues);
             // A transfer moves the whole bien, so its quantity doesn't change ("1 · 1"):
-            // what changed is its número and where it went.
+            // what changed is its número and from which área to which.
             private final Label lblNumeros = new Label();
-            private final Label lblAdonde  = new Label();
-            private final javafx.scene.layout.VBox transferencia = new javafx.scene.layout.VBox(1, lblNumeros, lblAdonde);
+            private final DeA deA = new DeA();
+            private final HBox linea2 = new HBox(4, ConIconos.icono("mdi2o-office-building-outline", "dl-icono-abajo"), deA);
+            private final VBox transferencia = new VBox(1, lblNumeros, linea2);
             private final Tooltip tip = new Tooltip();
             {
                 lblAntes.getStyleClass().add("stock-before");
                 box.setAlignment(Pos.CENTER_LEFT);
                 lblNumeros.getStyleClass().add("mov-numeros");
-                lblAdonde.getStyleClass().add("org-table-sub");
-                lblAdonde.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
                 transferencia.setAlignment(Pos.CENTER_LEFT);
                 transferencia.setMinWidth(0);
+                linea2.setAlignment(Pos.CENTER_LEFT);
+                linea2.setMinWidth(0);
+                HBox.setHgrow(deA, javafx.scene.layout.Priority.ALWAYS);
                 tip.setWrapText(true);
                 tip.setMaxWidth(320);
             }
@@ -89,13 +301,15 @@ class MovimientosColumnSetup {
                 if (empty || item == null || getTableRow() == null) return;
                 Movimiento m = getTableRow().getItem();
                 setTooltip(null);
+                setAccessibleText(null);
                 if (m == null) return;
-                if (m.getTipo() == com.sibim.model.enums.TipoMovimiento.TRANSFERENCIA && m.getAreaDestino() != null) {
+                if (m.getTipo() == TipoMovimiento.TRANSFERENCIA && m.getAreaDestino() != null) {
                     boolean conNumeros = m.getCodigoAnterior() != null && m.getCodigoNuevo() != null;
                     lblNumeros.setText(conNumeros ? m.getCodigoAnterior() + " → " + m.getCodigoNuevo() : "Pendiente de aplicar");
-                    lblAdonde.setText("a " + m.getAreaDestino());
-                    tip.setText((m.getAreaOrigen() != null ? "De " + m.getAreaOrigen() + " a " : "A ") + m.getAreaDestino());
+                    deA.poner(m.getAreaOrigen(), m.getAreaDestino());
+                    tip.setText(deA(m));
                     setTooltip(tip);
+                    setAccessibleText(lblNumeros.getText() + ". " + deA(m));
                     setGraphic(transferencia);
                     return;
                 }
@@ -115,74 +329,105 @@ class MovimientosColumnSetup {
     static void configureMotivo(TableColumn<Movimiento, String> col) {
         col.setCellValueFactory(c ->
             new SimpleStringProperty(c.getValue().getMotivo() != null ? c.getValue().getMotivo() : ""));
-        col.setCellFactory(column -> new TableCell<>() {
-            private final Tooltip tip = new Tooltip();
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null || item.isBlank()) { setText(null); setTooltip(null); return; }
-                setText(item);
-                tip.setText(item);
-                setTooltip(tip);
-            }
-        });
-    }
-
-    static void configureUsuario(TableColumn<Movimiento, String> col) {
-        col.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getUsuarioNombre()));
+        col.setCellFactory(column -> celdaDeDosLineas());
     }
 
     /** A date, so it sorts as one: as text «31/10/2026» went above «13/11/2026» (19-nov-2026).
-     *  Shown short («Hoy 14:40», «13 nov 14:40»), the whole date on hover. */
+     *  Shown short («Hoy 14:40», «13 nov 14:40») with who did it below; the whole date on hover. */
     static void configureFecha(TableColumn<Movimiento, java.time.LocalDateTime> col) {
         col.setCellValueFactory(c -> new javafx.beans.property.SimpleObjectProperty<>(c.getValue().getCreadoEn()));
         col.setCellFactory(column -> new TableCell<>() {
+            private final Label cuando = new Label();
+            private final Label quien = new Label();
+            private final HBox linea2 = new HBox(4, ConIconos.icono("mdi2a-account-outline", "dl-icono-abajo"), quien);
+            private final VBox caja = new VBox(1, cuando, linea2);
             private final Tooltip tip = new Tooltip();
+            {
+                quien.getStyleClass().add("mov-quien");
+                quien.setTextOverrun(OverrunStyle.ELLIPSIS);
+                quien.setMinWidth(0);
+                linea2.setAlignment(Pos.CENTER_LEFT);
+                linea2.setMinWidth(0);
+                caja.setAlignment(Pos.CENTER_LEFT);
+                caja.setMinWidth(0);
+            }
             @Override protected void updateItem(java.time.LocalDateTime t, boolean empty) {
                 super.updateItem(t, empty);
-                if (empty || t == null) { setText(null); setTooltip(null); return; }
-                setText(EtiquetasAuditoria.cuando(t, java.time.LocalDate.now()));
-                tip.setText(FormatUtils.formatDateTime(t));
+                setText(null);
+                if (empty || t == null) { setGraphic(null); setTooltip(null); setAccessibleText(null); return; }
+                Movimiento m = getTableRow() != null ? getTableRow().getItem() : null;
+                String nombre = m != null && m.getUsuarioNombre() != null ? m.getUsuarioNombre() : "";
+                cuando.setText(EtiquetasAuditoria.cuando(t, java.time.LocalDate.now()));
+                quien.setText(nombre);
+                linea2.setVisible(!nombre.isBlank());
+                linea2.setManaged(!nombre.isBlank());
+                String largo = FormatUtils.formatDateTime(t) + (nombre.isBlank() ? "" : " · " + nombre);
+                tip.setText(largo);
                 setTooltip(tip);
+                setAccessibleText(largo);
+                setGraphic(caja);
             }
         });
     }
 
-    /** What the Estado column says on hover and to a screen reader. */
-    static String estadoEnPalabras(String estado) {
-        return switch (estado == null ? "" : estado) {
-            case Movimiento.ESTADO_PENDIENTE -> "Pendiente: espera que el área lo reciba";
-            case Movimiento.ESTADO_RECHAZADO -> "Rechazado";
-            default -> "Aprobado";
-        };
+    /** Estado as a word, its pill color and what it means on hover. */
+    record Estado(String palabra, String clase, String explicacion) {
+        /** Its drawing before the word (4-dic-2026): a clock while something is missing, a tick
+         *  when done, a cross when it was not approved. */
+        String icono() {
+            return switch (palabra) {
+                case "Por aprobar", "Por recibir" -> "mdi2c-clock-outline";
+                case "Rechazado" -> "mdi2c-close-circle-outline";
+                case "Recibido" -> "mdi2c-check-circle-outline";
+                default -> "mdi2c-check";
+            };
+        }
+    }
+
+    static Estado estadoDe(Movimiento m) {
+        if (m.isPendiente())
+            return new Estado("Por aprobar", "cell-badge-warning", "Una transferencia pedida que espera que Patrimonio la apruebe");
+        if (m.isRechazado())
+            return new Estado("Rechazado", "cell-badge-danger", "Patrimonio no la aprobó: el bien se quedó donde estaba");
+        if (m.getTipo() == TipoMovimiento.TRANSFERENCIA) {
+            if (m.getRecibidoEn() == null)
+                return new Estado("Por recibir", "cell-badge-warning",
+                    "Falta que " + (m.getAreaDestino() != null ? m.getAreaDestino() : "el área que lo recibe")
+                        + " confirme que lo recibió");
+            return new Estado("Recibido", "cell-badge-success",
+                "Lo recibió " + (m.getRecibidoPor() != null && !m.getRecibidoPor().isBlank() ? m.getRecibidoPor() + " " : "")
+                    + "el " + FormatUtils.formatDateTime(m.getRecibidoEn()));
+        }
+        return new Estado("Registrado", "cell-badge-blue", "Quedó registrado y ya se aplicó a la cantidad del bien");
     }
 
     static void configureEstado(TableColumn<Movimiento, String> col) {
-        // The stored value (upper-case) sorts them; the cell is its icon, its word on hover:
-        // «Aprobado» on 120 of 123 rows took 120 px from the bien and the motivo (19-nov-2026).
-        col.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
+        // The word sorts them too: «Por recibir» together, «Recibido» together (3-dic-2026; it
+        // was a green tick on all 133 while none had been received).
+        col.setCellValueFactory(c -> new SimpleStringProperty(estadoDe(c.getValue()).palabra()));
         col.setCellFactory(column -> new TableCell<>() {
-            private final org.kordamp.ikonli.javafx.FontIcon icono = new org.kordamp.ikonli.javafx.FontIcon();
+            private final Label pastilla = new Label();
             private final Tooltip tip = new Tooltip();
-            { icono.setIconSize(18); setAlignment(Pos.CENTER); }
-            @Override protected void updateItem(String estado, boolean empty) {
-                super.updateItem(estado, empty);
+            {
+                pastilla.getStyleClass().add("cell-badge");
+                pastilla.setMinWidth(Label.USE_PREF_SIZE);
+                tip.setWrapText(true);
+                tip.setMaxWidth(300);
+            }
+            @Override protected void updateItem(String palabra, boolean empty) {
+                super.updateItem(palabra, empty);
                 setText(null);
-                if (empty || estado == null) { setGraphic(null); setTooltip(null); setAccessibleText(null); return; }
-                icono.setIconLiteral(switch (estado) {
-                    case Movimiento.ESTADO_PENDIENTE -> "mdi2c-clock-outline";
-                    case Movimiento.ESTADO_RECHAZADO -> "mdi2c-close-circle-outline";
-                    default -> "mdi2c-check-circle-outline";
-                });
-                icono.getStyleClass().setAll("ikonli-font-icon", switch (estado) {
-                    case Movimiento.ESTADO_PENDIENTE -> "mov-estado-pendiente";
-                    case Movimiento.ESTADO_RECHAZADO -> "mov-estado-rechazado";
-                    default -> "mov-estado-aprobado";
-                });
-                String palabras = estadoEnPalabras(estado);
-                tip.setText(palabras);
+                Movimiento m = getTableRow() != null ? getTableRow().getItem() : null;
+                if (empty || palabra == null || m == null) { setGraphic(null); setTooltip(null); setAccessibleText(null); return; }
+                Estado e = estadoDe(m);
+                pastilla.setText(e.palabra());
+                pastilla.getStyleClass().removeIf(c -> c.startsWith("cell-badge-"));
+                pastilla.getStyleClass().add(e.clase());
+                ConIconos.pastilla(pastilla, e.icono());
+                tip.setText(e.explicacion());
                 setTooltip(tip);
-                setAccessibleText(palabras);
-                setGraphic(icono);
+                setAccessibleText(e.palabra() + ": " + e.explicacion());
+                setGraphic(pastilla);
             }
         });
     }

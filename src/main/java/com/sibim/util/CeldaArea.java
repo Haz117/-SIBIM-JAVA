@@ -19,10 +19,18 @@ public final class CeldaArea {
     private CeldaArea() {}
 
     public static <S> void instalar(TableColumn<S, String> columna) {
+        instalar(columna, null);
+    }
+
+    /** The same, after a drawing (the building of an área, 4-dic-2026: Resguardos, Alertas). */
+    public static <S> void instalar(TableColumn<S, String> columna, String icono) {
         if (columna == null) return;
         columna.setCellFactory(c -> new TableCell<>() {
+            private final org.kordamp.ikonli.javafx.FontIcon dibujo =
+                icono == null ? null : ConIconos.icono(icono, "dl-icono-arriba");
             {
                 widthProperty().addListener((o, a, b) -> mostrar());
+                setGraphicTextGap(6);
             }
 
             @Override
@@ -35,10 +43,13 @@ public final class CeldaArea {
                 String area = isEmpty() ? null : getItem();
                 if (area == null || area.isBlank()) {
                     setText(area);
+                    setGraphic(null);
                     setTooltip(null);
                     return;
                 }
-                double ancho = getWidth() - snappedLeftInset() - snappedRightInset() - 2;
+                setGraphic(dibujo);
+                double ancho = getWidth() - snappedLeftInset() - snappedRightInset() - 2
+                    - (dibujo == null ? 0 : dibujo.getIconSize() + getGraphicTextGap());
                 String visto = ancho > 0 ? queCabe(area, getFont(), ancho) : area;
                 setText(visto);
                 if (visto.equals(area)) {

@@ -624,11 +624,11 @@ public final class ProductoDetailDialog {
 
             HBox mantHeader = new HBox(8);
             mantHeader.setAlignment(Pos.CENTER_LEFT);
-            Label mantTitle = new Label("Mantenimiento" + (alertasIniciales.isEmpty() ? "" : " (" + alertasIniciales.size() + ")"));
+            Label mantTitle = new Label("Mantenimiento");
             mantTitle.getStyleClass().add("dialog-field-label");
             javafx.scene.layout.Region mantSpacer = new javafx.scene.layout.Region();
             HBox.setHgrow(mantSpacer, Priority.ALWAYS);
-            Button btnAgregarMant = new Button("+ Agregar alerta");
+            Button btnAgregarMant = new Button("+ Agregar mantenimiento");
             btnAgregarMant.getStyleClass().addAll("btn-secondary", "btn-sm");
             btnAgregarMant.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             mantHeader.getChildren().addAll(mantTitle, mantSpacer, btnAgregarMant);
@@ -641,31 +641,54 @@ public final class ProductoDetailDialog {
             Runnable[] rebuildHolder = { null };
             Consumer<List<MantenimientoService.Alerta>> renderAlertas = current -> {
                 mantList.getChildren().clear();
-                mantTitle.setText("Mantenimiento" + (current.isEmpty() ? "" : " (" + current.size() + ")"));
-                if (current.isEmpty()) {
-                    Label empty = new Label("Sin alertas de mantenimiento.");
+                // Only what is still to be done counts: the done ones vanished from the list but
+                // stayed in the number, and with all of them done the list said nothing at all.
+                List<MantenimientoService.Alerta> pendientes = current.stream().filter(a -> !a.completada()).toList();
+                long hechas = current.size() - pendientes.size();
+                mantTitle.setText("Mantenimiento" + (pendientes.isEmpty() ? "" : " (" + pendientes.size() + ")"));
+                if (pendientes.isEmpty()) {
+                    Label empty = new Label("Sin mantenimientos pendientes"
+                        + (hechas > 0 ? " · " + FormatUtils.plural((int) hechas, "hecho", "hechos") : "")
+                        + ". Los que agregues salen en Alertas 30 días antes.");
                     empty.getStyleClass().add("muted-sm");
+                    empty.setWrapText(true);
                     mantList.getChildren().add(empty);
                     return;
                 }
-                for (MantenimientoService.Alerta a : current) {
-                    if (a.completada()) continue;
+                for (MantenimientoService.Alerta a : pendientes) {
                     boolean vencida = a.fecha() != null && a.fecha().isBefore(LocalDate.now());
                     Label lblDesc = new Label(a.descripcion());
                     lblDesc.getStyleClass().add(vencida ? "cell-badge-warning" : "muted-sm");
                     Label lblFecha = new Label(a.fecha() != null ? a.fecha().format(fmtMant) : "—");
                     lblFecha.getStyleClass().add(vencida ? "cell-badge-warning" : "muted-sm");
-                    Button btnOk = new Button("✓");
+                    Button btnOk = new Button("Hecho");
                     btnOk.getStyleClass().addAll("btn-secondary", "btn-sm");
-                    btnOk.setTooltip(new Tooltip("Marcar como hecha"));
+                    btnOk.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                    btnOk.setTooltip(new Tooltip("Ya se hizo: deja de salir en Alertas"));
+                    btnOk.setAccessibleText("Marcar «" + a.descripcion() + "» como hecho");
                     btnOk.setOnAction(ev -> DialogUtil.runAsync(
                         () -> { mantSvc.marcarCompletada(a.id()); return null; },
                         v -> rebuildHolder[0].run(),
-                        ex -> NotificacionUtil.error(scene, ex instanceof IllegalStateException ? ex.getMessage() : "No se pudo completar la alerta")
+                        ex -> NotificacionUtil.error(scene, ex instanceof IllegalStateException ? ex.getMessage() : "No se pudo marcar como hecho")
                     ));
+                    // One added by mistake could not be taken away (the service could, no button did).
+                    Button btnQuitar = new Button();
+                    btnQuitar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2c-close"));
+                    btnQuitar.getStyleClass().addAll("btn-secondary", "btn-sm");
+                    btnQuitar.setTooltip(new Tooltip("Quitar (lo agregué por error)"));
+                    btnQuitar.setAccessibleText("Quitar «" + a.descripcion() + "»");
+                    btnQuitar.setOnAction(ev -> {
+                        if (!com.sibim.util.ConfirmacionUtil.confirmar("Quitar mantenimiento",
+                                "¿Quitar «" + a.descripcion() + "» del " + (a.fecha() != null ? a.fecha().format(fmtMant) : "—")
+                                + "? Si ya se hizo, usa «Hecho».", "Quitar")) return;
+                        DialogUtil.runAsync(
+                            () -> { mantSvc.eliminarAlerta(a.id()); return null; },
+                            v -> rebuildHolder[0].run(),
+                            ex -> NotificacionUtil.error(scene, ex instanceof IllegalStateException ? ex.getMessage() : "No se pudo quitar"));
+                    });
                     javafx.scene.layout.Region sp2 = new javafx.scene.layout.Region();
                     HBox.setHgrow(sp2, Priority.ALWAYS);
-                    HBox row = new HBox(8, lblDesc, sp2, lblFecha, btnOk);
+                    HBox row = new HBox(8, lblDesc, sp2, lblFecha, btnOk, btnQuitar);
                     row.setAlignment(Pos.CENTER_LEFT);
                     row.getStyleClass().add("mov-history-row");
                     mantList.getChildren().add(row);
@@ -707,12 +730,12 @@ public final class ProductoDetailDialog {
                                                         Scene scene, Runnable onSaved) {
         Dialog<ButtonType> dlg = new Dialog<>();
         DialogUtil.applyOwner(dlg);
-        dlg.setTitle("Agregar alerta de mantenimiento");
+        dlg.setTitle("Agregar mantenimiento");
         ButtonType okType = new ButtonType("Guardar", ButtonBar.ButtonData.OK_DONE);
         dlg.getDialogPane().getButtonTypes().addAll(okType, ButtonType.CANCEL);
 
         HBox header = DialogUtil.gradientHeader("mdi2w-wrench-outline",
-            "Agregar alerta de mantenimiento", p.getNombre(),
+            "Agregar mantenimiento", p.getNombre(),
             AppColors.CYAN, AppColors.CYAN_D);
 
         Label lblDesc = new Label("Descripción / tarea:");
@@ -727,7 +750,11 @@ public final class ProductoDetailDialog {
         dpFecha.getStyleClass().add("form-input");
         dpFecha.setPrefWidth(Double.MAX_VALUE);
 
-        VBox form = new VBox(10, lblDesc, tfDesc, lblFecha, dpFecha);
+        Label aviso = new Label("Sale en Alertas › Mantenimiento próximo 30 días antes de esta fecha, y ahí "
+            + "sigue hasta que en esta ficha pulses «Hecho».");
+        aviso.getStyleClass().add("muted-sm");
+        aviso.setWrapText(true);
+        VBox form = new VBox(10, lblDesc, tfDesc, lblFecha, dpFecha, aviso);
         form.setPadding(new Insets(16));
 
         dlg.getDialogPane().setContent(new VBox(0, header, form));

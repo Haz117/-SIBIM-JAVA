@@ -149,6 +149,40 @@ public class BackupService {
             "Respaldo completo generado");
     }
 
+    /** What a backup holds, or what the database holds now: said before replacing one with the
+     *  other (3-dic-2026: the restore said neither the date nor how much, and asked the password
+     *  only after warning). {@code exportadoEn} is null for the database. */
+    public record Contenido(LocalDateTime exportadoEn, int bienes, int resguardos, int movimientos) {}
+
+    /** Opens the backup with its password and counts it, without touching the database. */
+    public Contenido contenido(File origen, char[] password) throws SQLException, IOException, BackupEncryption.WrongPasswordException {
+        requireOnlineMode();
+        byte[] raw = java.nio.file.Files.readAllBytes(origen.toPath());
+        if (!BackupEncryption.isEncrypted(raw))
+            throw new IOException("El respaldo no está cifrado con AES-256-GCM y no puede restaurarse");
+        com.fasterxml.jackson.databind.JsonNode raiz = mapper.readTree(BackupEncryption.decrypt(raw, password));
+        com.fasterxml.jackson.databind.JsonNode t = raiz.path("tablas");
+        if (!t.isObject()) throw new IOException("Archivo de respaldo inválido: falta 'tablas'");
+        LocalDateTime cuando = null;
+        try { cuando = LocalDateTime.parse(raiz.path("exportadoEn").asText()); }
+        catch (java.time.format.DateTimeParseException e) { /* an old or edited file: no date to tell */ }
+        int bienes = 0;
+        for (com.fasterxml.jackson.databind.JsonNode fila : t.path("products"))
+            if (fila.path("fecha_baja").isNull() || fila.path("fecha_baja").isMissingNode()) bienes++;
+        return new Contenido(cuando, bienes, t.path("resguardos").size(), t.path("movements").size());
+    }
+
+    /** The same counts for the database as it is now. */
+    public Contenido actual() throws SQLException {
+        requireOnlineMode();
+        try (Connection conn = DatabaseConfig.getConnection(); Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT (SELECT COUNT(*) FROM products WHERE fecha_baja IS NULL),"
+                 + " (SELECT COUNT(*) FROM resguardos), (SELECT COUNT(*) FROM movements)")) {
+            rs.next();
+            return new Contenido(null, rs.getInt(1), rs.getInt(2), rs.getInt(3));
+        }
+    }
+
     /** Replaces every row of every table {@code origen} contains (except the
      *  audit trail, which is only added to); tables an older backup doesn't
      *  have are left as they are. Runs inside a single

@@ -213,3 +213,117 @@
     -fx-padding: 2 6;
     -fx-pref-width: 70;
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   AUDITORÍA, como una historia por día (2-dic-2026: «se ve fea»; eligió
+   la historia por día con un ícono en cada cosa y, al presionar una, la
+   tabla de qué cambió al lado).
+   ═══════════════════════════════════════════════════════════════════ */
+.audit-linea { -fx-padding: -4 2 -4 2; }
+
+/* The list: a white card, its rows apart by a thin line. */
+.audit-historia {
+    -fx-background-color: white;
+    -fx-background-insets: 0;
+    -fx-background-radius: 12;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 12;
+    -fx-padding: 0;
+}
+.audit-historia .list-cell {
+    -fx-background-color: white;
+    -fx-padding: 0;
+    -fx-text-fill: sibim-slate-900;
+}
+.audit-historia .list-cell:empty { -fx-background-color: transparent; }
+.audit-historia .audit-celda-evento { -fx-cursor: hand; }
+.audit-historia .list-cell.audit-celda-evento:hover { -fx-background-color: #FDF6F8; }
+.audit-historia .list-cell.audit-celda-evento:filled:selected,
+.audit-historia .list-cell.audit-celda-evento:filled:selected:hover { -fx-background-color: sibim-indigo-50; }
+.audit-evento {
+    -fx-padding: 11 18 11 18;
+    -fx-border-color: transparent transparent #F0ECEE transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* A day's heading. */
+.audit-historia .list-cell.audit-celda-dia { -fx-background-color: sibim-surface; }
+.audit-dia {
+    -fx-padding: 8 18 7 18;
+    -fx-border-color: sibim-slate-200 transparent sibim-slate-200 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.audit-dia-nombre { -fx-text-fill: sibim-indigo-darker; -fx-font-size: 12px; -fx-font-weight: bold; }
+.audit-dia-fecha { -fx-text-fill: sibim-slate-500; -fx-font-size: 12px; }
+
+/* Hour, disc, sentence, second line. */
+.audit-hora { -fx-text-fill: sibim-slate-500; -fx-font-size: 12.5px; }
+.audit-disco { -fx-background-radius: 17; -fx-background-color: sibim-slate-100; }
+.audit-disco-icono { -fx-icon-size: 17; -fx-icon-color: sibim-slate-600; }
+.audit-disco-verde  { -fx-background-color: #E3EEEB; }
+.audit-disco-verde  .audit-disco-icono { -fx-icon-color: #235B4E; }
+.audit-disco-dorado { -fx-background-color: #F3EAD8; }
+.audit-disco-dorado .audit-disco-icono { -fx-icon-color: #7D6230; }
+.audit-disco-guinda { -fx-background-color: sibim-indigo-50; }
+.audit-disco-guinda .audit-disco-icono { -fx-icon-color: sibim-indigo; }
+.audit-disco-neutro { -fx-background-color: sibim-slate-100; }
+.audit-t { -fx-font-size: 13.5px; -fx-fill: sibim-slate-900; }
+.audit-t-bien { -fx-font-weight: bold; }
+.audit-t-persona { -fx-font-weight: bold; -fx-fill: sibim-indigo-darker; }
+.audit-t-antes { -fx-fill: #6B7588; -fx-strikethrough: true; }
+.audit-t-ahora { -fx-font-weight: bold; }
+.audit-meta { -fx-text-fill: sibim-slate-500; -fx-font-size: 12px; }
+
+/* The side: what changed in the one chosen. */
+.audit-panel {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 12;
+}
+.audit-panel-cabeza {
+    -fx-padding: 16 18 12 18;
+    -fx-border-color: transparent transparent sibim-slate-200 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.audit-panel-cuando { -fx-text-fill: sibim-slate-500; -fx-font-size: 12px; }
+.audit-panel-titulo { -fx-text-fill: sibim-slate-900; -fx-font-size: 15px; -fx-font-weight: bold; }
+.audit-panel-area { -fx-text-fill: sibim-slate-500; -fx-font-size: 12px; }
+.audit-panel-scroll, .audit-panel-scroll > .viewport { -fx-background-color: transparent; }
+.audit-panel-cuerpo { -fx-padding: 12 18 14 18; }
+.audit-panel-seccion {
+    -fx-text-fill: sibim-slate-500;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 0 0 0;
+}
+.audit-cambio {
+    -fx-background-color: sibim-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 10;
+    -fx-padding: 9 12;
+}
+.audit-cambio-campo { -fx-text-fill: sibim-slate-600; -fx-font-size: 12px; -fx-font-weight: bold; }
+.audit-antes { -fx-text-fill: #6B7588; -fx-font-size: 13px; }
+.audit-antes .text { -fx-strikethrough: true; }
+.audit-ahora { -fx-text-fill: sibim-slate-900; -fx-font-size: 13px; -fx-font-weight: bold; }
+.audit-vacio { -fx-text-fill: sibim-slate-500; -fx-font-size: 12.5px; -fx-font-style: italic; }
+.audit-flecha { -fx-text-fill: sibim-indigo; -fx-font-weight: bold; -fx-font-size: 14px; }
+.audit-nota {
+    -fx-background-color: sibim-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-radius: 10;
+    -fx-padding: 9 12;
+    -fx-text-fill: sibim-slate-700;
+    -fx-font-size: 12.5px;
+}
+.audit-panel-pie {
+    -fx-padding: 10 18 12 18;
+    -fx-border-color: sibim-slate-200 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.audit-panel-vacio-icono { -fx-icon-size: 34; -fx-icon-color: sibim-indigo; }
+.audit-panel-vacio-titulo { -fx-text-fill: sibim-slate-700; -fx-font-size: 14px; -fx-font-weight: bold; }
+.audit-panel-vacio-texto { -fx-text-fill: sibim-slate-500; -fx-font-size: 12.5px; }

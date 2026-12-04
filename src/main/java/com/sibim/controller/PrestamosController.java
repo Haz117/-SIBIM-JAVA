@@ -1,6 +1,5 @@
 package com.sibim.controller;
 
-import com.sibim.config.Areas;
 import com.sibim.db.DatabaseConfig;
 import com.sibim.model.Prestamo;
 import com.sibim.model.Producto;
@@ -12,13 +11,12 @@ import com.sibim.session.SessionManager;
 import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppColors;
+import com.sibim.util.CeldaDosLineas;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -46,10 +44,9 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     @FXML private VBox    statCardTotal;
     @FXML private TableColumn<Prestamo, String> colNumero;
     @FXML private TableColumn<Prestamo, String> colBien;
-    @FXML private TableColumn<Prestamo, String> colAreaOrigen;
     @FXML private TableColumn<Prestamo, String> colAreaDestino;
     @FXML private TableColumn<Prestamo, String> colResponsable;
-    @FXML private TableColumn<Prestamo, String> colFechaPrevista;
+    @FXML private TableColumn<Prestamo, LocalDate> colFechaPrevista;
     @FXML private TableColumn<Prestamo, String> colEstado;
     @FXML private Button      btnNuevo;
     @FXML private Button      btnDevolver;
@@ -69,39 +66,56 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
 
     @Override
     protected void setupColumns() {
-        colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
-        // The código first, as in Bienes: ten "SILLA DE VISITA" were told apart only by it.
-        colBien.setCellValueFactory(c -> new SimpleStringProperty(bienConCodigo(c.getValue().getProductoCodigo(), c.getValue().getProductoNombre())));
-        colAreaOrigen.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAreaOrigen()));
+        // 3-dic-2026 («A», as Resguardos): two lines a row. The bien with its número and what it
+        // was lent for; the área that has it with the one that lent it; the person with the
+        // cargo; how long until it comes back. One line cut all of them at 1366 px.
+        // 4-dic-2026, as in Bienes: the icon of the bien's categoría in its color, the building of
+        // the área, the calendar of the date and a drawing in each title and each estado.
+        colBien.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductoNombre()));
+        CeldaDosLineas.instalar(colBien, p -> {
+            Producto b = bienPorId.get(p.getProductoId());
+            return CeldaDosLineas.Lineas.conCodigo(p.getProductoNombre(), p.getProductoCodigo(), p.getMotivo())
+                .conCategoria(b != null ? b.getCategoriaNombre() : null, b != null ? b.getCategoriaColor() : null)
+                .conIconoAbajo("mdi2b-barcode");
+        }, true);
         colAreaDestino.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getAreaDestino()));
-        com.sibim.util.CeldaArea.instalar(colAreaOrigen);
-        com.sibim.util.CeldaArea.instalar(colAreaDestino);
-        colResponsable.setCellValueFactory(c -> {
-            String n = c.getValue().getResponsableNombre();
-            String cargo = c.getValue().getResponsableCargo();
-            return new SimpleStringProperty(cargo != null && !cargo.isBlank() ? n + " · " + cargo : n);
-        });
-        colFechaPrevista.setCellValueFactory(c -> new SimpleStringProperty(
-            c.getValue().getFechaDevolucionPrevista() != null
-                ? FormatUtils.formatDate(c.getValue().getFechaDevolucionPrevista()) : "—"));
+        CeldaDosLineas.instalar(colAreaDestino, p -> CeldaDosLineas.Lineas.de(p.getAreaDestino(),
+            p.getAreaOrigen() == null || p.getAreaOrigen().isBlank() ? null : "de " + p.getAreaOrigen())
+            .conIconoArriba("mdi2o-office-building-outline"), false);
+        colResponsable.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getResponsableNombre()));
+        FichaPersona.columnaDeNombre(colResponsable, Prestamo::getResponsableCargo);
+        colFechaPrevista.setCellValueFactory(c -> new javafx.beans.property.SimpleObjectProperty<>(
+            c.getValue().getFechaDevolucionPrevista()));
+        CeldaDosLineas.instalar(colFechaPrevista, p -> seDevuelve(p, LocalDate.now()).conIconoAbajo(
+            !Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) && estaVencido(p) ? "mdi2c-calendar-alert" : "mdi2c-calendar-outline"), false);
+        colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
+        CeldaDosLineas.instalar(colNumero, p -> CeldaDosLineas.Lineas.de(p.getNumero(),
+            p.getFechaPrestamo() == null ? null : "prestado el " + diaYMes(p.getFechaPrestamo())), false);
+
+        colEstado.setCellValueFactory(c -> new SimpleStringProperty(estadoDe(c.getValue()).palabra()));
         colEstado.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || getTableRow() == null || getTableRow().getItem() == null) {
-                    setGraphic(null); return;
-                }
-                Prestamo p = getTableRow().getItem();
-                boolean vencido = p.isVencidoCalc() || Prestamo.ESTADO_VENCIDO.equals(p.getEstado());
-                String txt = Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) ? "Devuelto"
-                    : vencido ? "Vencido" : "Activo";
-                String cls = Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) ? "cell-badge-muted"
-                    : vencido ? "cell-badge-warning" : "cell-badge-ok";
-                Label badge = new Label(txt);
-                badge.getStyleClass().addAll("cell-badge", cls);
-                setGraphic(badge);
+            private final Label pastilla = new Label();
+            private final Tooltip tip = new Tooltip();
+            {
+                pastilla.setMinWidth(Region.USE_PREF_SIZE);
+                tip.setWrapText(true);
+                tip.setMaxWidth(300);
+            }
+            @Override protected void updateItem(String palabra, boolean empty) {
+                super.updateItem(palabra, empty);
+                setText(null);
+                Prestamo p = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (p == null) { setGraphic(null); setTooltip(null); return; }
+                Estado e = estadoDe(p);
+                pastilla.setText(e.palabra());
+                pastilla.getStyleClass().setAll("label", "cell-badge", e.clase());
+                com.sibim.util.ConIconos.pastilla(pastilla, e.icono());
+                pastilla.setAccessibleText(e.palabra() + ". " + e.explicacion());
+                tip.setText(e.explicacion());
+                setTooltip(tip);
+                setGraphic(pastilla);
             }
         });
-        colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
         table.setRowFactory(tv -> new TableRow<>() {
             @Override protected void updateItem(Prestamo p, boolean empty) {
                 super.updateItem(p, empty);
@@ -109,16 +123,111 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
                 if (!empty && p != null && p.isVencidoCalc()) getStyleClass().add("row-warning");
             }
         });
+        com.sibim.util.ConIconos.titulo(colBien, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(colAreaDestino, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.titulo(colResponsable, "mdi2a-account-outline");
+        com.sibim.util.ConIconos.titulo(colFechaPrevista, "mdi2c-calendar-outline");
+        com.sibim.util.ConIconos.titulo(colNumero, "mdi2f-file-document-outline");
+        com.sibim.util.ConIconos.titulo(colEstado, "mdi2c-clipboard-check-outline");
     }
+
+    /** Estado in a word, its pill and what it means on hover. «Prestado» was «Activo». */
+    record Estado(String palabra, String clase, String explicacion) {
+        /** Its drawing before the word (4-dic-2026), the same as its tab's. */
+        String icono() {
+            return switch (palabra) {
+                case "Devuelto" -> "mdi2u-undo-variant";
+                case "Vencido" -> "mdi2c-calendar-alert";
+                // Comodatos says its estado with this one too.
+                case "Vigente" -> "mdi2h-handshake-outline";
+                case "Concluido" -> "mdi2c-check-circle-outline";
+                case "Rescindido" -> "mdi2c-cancel";
+                default -> "mdi2c-cube-send";
+            };
+        }
+    }
+
+    static final String PRESTADOS = "Prestados", VENCIDOS = "Vencidos", DEVUELTOS = "Devueltos";
+
+    static Estado estadoDe(Prestamo p) {
+        if (Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()))
+            return new Estado("Devuelto", "cell-badge-muted", "Devuelto: ya regresó al área que lo prestó");
+        if (estaVencido(p))
+            return new Estado("Vencido", "cell-badge-warning", "Vencido: ya pasó el día en que debía regresar");
+        return new Estado("Prestado", "cell-badge-indigo", "Prestado: está en el área que lo pidió y aún no vence");
+    }
+
+    static boolean estaVencido(Prestamo p) {
+        return p.isVencidoCalc() || Prestamo.ESTADO_VENCIDO.equals(p.getEstado());
+    }
+
+    /** «15 dic 2026» and below «faltan 12 días», «venció ayer» (in amber) or «devuelto el 14 nov». */
+    static CeldaDosLineas.Lineas seDevuelve(Prestamo p, LocalDate hoy) {
+        LocalDate f = p.getFechaDevolucionPrevista();
+        String arriba = f == null ? "Sin fecha" : ResguardosController.fechaCorta(f);
+        if (Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()))
+            return CeldaDosLineas.Lineas.de(arriba, p.getFechaDevolucionReal() == null ? "devuelto"
+                : "devuelto el " + diaYMes(p.getFechaDevolucionReal()));
+        if (f == null) return CeldaDosLineas.Lineas.de(arriba, null);
+        return cuantoFalta(f, hoy, "se devuelve hoy");
+    }
+
+    /** «faltan 12 días», «falta 1 día», {@code hoyDice}, «venció ayer», «venció hace 3 días». */
+    static CeldaDosLineas.Lineas cuantoFalta(LocalDate f, LocalDate hoy, String hoyDice) {
+        String arriba = ResguardosController.fechaCorta(f);
+        long dias = java.time.temporal.ChronoUnit.DAYS.between(hoy, f);
+        if (dias < 0)
+            return CeldaDosLineas.Lineas.de(arriba, dias == -1 ? "venció ayer"
+                : "venció hace " + FormatUtils.plural(-dias, "día", "días")).marcada(CeldaDosLineas.TARDE);
+        if (dias == 0) return CeldaDosLineas.Lineas.de(arriba, hoyDice);
+        return CeldaDosLineas.Lineas.de(arriba, dias == 1 ? "falta 1 día" : "faltan " + FormatUtils.miles(dias) + " días");
+    }
+
+    private static final DateTimeFormatter DIA_Y_MES =
+        DateTimeFormatter.ofPattern("d MMM", java.util.Locale.forLanguageTag("es-MX"));
+
+    /** «1 dic». */
+    static String diaYMes(LocalDate d) {
+        return d == null ? "" : d.format(DIA_Y_MES).replace(".", "");
+    }
+
+    /** «5 prestados · 1 vencido · 1 devuelto», without the ones there are none of. */
+    static String totales(List<Prestamo> todos) {
+        long devueltos = todos.stream().filter(p -> Prestamo.ESTADO_DEVUELTO.equals(p.getEstado())).count();
+        long vencidos = todos.stream().filter(p -> !Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) && estaVencido(p)).count();
+        long prestados = todos.size() - devueltos - vencidos;
+        List<String> partes = new java.util.ArrayList<>();
+        if (prestados > 0) partes.add(FormatUtils.plural(prestados, "prestado", "prestados"));
+        if (vencidos > 0) partes.add(FormatUtils.plural(vencidos, "vencido", "vencidos"));
+        if (devueltos > 0) partes.add(FormatUtils.plural(devueltos, "devuelto", "devueltos"));
+        return partes.isEmpty() ? "Sin préstamos" : String.join(" · ", partes);
+    }
+
+    @Override protected String totalesEnPalabras() { return totales(allData); }
+
+    @Override protected ComboBox<String> filtroDeEstado() { return estadoFilter; }
 
     @Override
     protected void onInitialize() {
         if (estadoFilter != null) {
-            estadoFilter.getItems().addAll("Todos", "Activos", "Vencidos", "Devueltos");
-            estadoFilter.setValue("Todos");
+            estadoFilter.getItems().addAll(TODOS_LOS_ESTADOS, PRESTADOS, VENCIDOS, DEVUELTOS);
+            estadoFilter.setValue(TODOS_LOS_ESTADOS);
             estadoFilter.valueProperty().addListener((obs, o, n) -> applyFilter());
             estadoFilter.valueProperty().addListener((obs, o, n) -> updateStatHighlight(n));
             setupStatCardFilters();
+            // The tabs are the estado list (4-dic-2026): it is no longer shown; the cards, the
+            // saved filter and «Limpiar» still set it, and it sets the tab.
+            pestana(TODOS_LOS_ESTADOS, "mdi2f-format-list-bulleted", "Todos", "Todos los préstamos",
+                com.sibim.util.Pestanas.Tono.NORMAL, p -> true);
+            pestana(PRESTADOS, "mdi2c-cube-send", "Prestados", "En el área que lo pidió y aún no vencen",
+                com.sibim.util.Pestanas.Tono.NORMAL, p -> enEstado(p, PRESTADOS));
+            pestana(VENCIDOS, "mdi2c-calendar-alert", "Vencidos", "Ya pasó el día en que debían regresar",
+                com.sibim.util.Pestanas.Tono.AVISO, p -> enEstado(p, VENCIDOS));
+            pestana(DEVUELTOS, "mdi2u-undo-variant", "Devueltos", "Ya regresaron al área que los prestó",
+                com.sibim.util.Pestanas.Tono.GRIS, p -> enEstado(p, DEVUELTOS));
+            estadoFilter.valueProperty().addListener((obs, o, n) -> elegirPestana(n));
+            estadoFilter.setVisible(false);
+            estadoFilter.setManaged(false);
         }
         // Offline they work from this PC's copy (OfflineDocs); only demo mode has none.
         boolean offline = DatabaseConfig.isDemoMode();
@@ -135,10 +244,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
                         "Préstamos no está disponible en modo demo");
             });
         }
-        setupDateFilterBar(
-            () -> ReporteService.getInstance().exportPrestamosExcel(exportTarget()),
-            () -> ReporteService.getInstance().exportPrestamosCsv(exportTarget())
-        );
+        setupFiltros("Por la fecha del préstamo", btnKanban);
         setupSearchListener();
 
         table.setOnKeyPressed(ev -> {
@@ -176,14 +282,13 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
                 btnKanban.setGraphic(new FontIcon(nv ? "mdi2t-table" : "mdi2v-view-column-outline"));
                 btnKanban.setTooltip(new Tooltip(nv
                     ? "Volver a la vista de tabla"
-                    : "Ver préstamos por columnas de estado (Activos / Vencidos / Devueltos)"));
+                    : "Ver préstamos por columnas de estado (Prestados / Vencidos / Devueltos)"));
                 if (nv) buildKanbanBoard(data);
             });
         }
         if (kanbanBoard != null) { kanbanBoard.setVisible(false); kanbanBoard.setManaged(false); }
 
         restoreFilterPrefs();
-        restoreEstadoFilter(estadoFilter);
         Platform.runLater(() -> { if (searchField != null) searchField.requestFocus(); });
     }
 
@@ -230,6 +335,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         return sel.stream().filter(p -> p != null && !Prestamo.ESTADO_DEVUELTO.equals(p.getEstado())).toList();
     }
 
+    /** For the PDF, the Excel and the dialogs: «TES/58 · LIBRERO». */
     static String bienConCodigo(String codigo, String nombre) {
         if (codigo == null || codigo.isBlank()) return nombre;
         return codigo + " · " + (nombre != null ? nombre : "");
@@ -262,7 +368,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     protected void onDataLoaded(List<Prestamo> list) {
         allData = list;
         applyFilter();
-        long activos   = list.stream().filter(p -> Prestamo.ESTADO_ACTIVO.equals(p.getEstado())).count();
+        long activos   = list.stream().filter(p -> Prestamo.ESTADO_ACTIVO.equals(p.getEstado()) && !estaVencido(p)).count();
         long vencidos  = list.stream().filter(p -> Prestamo.ESTADO_VENCIDO.equals(p.getEstado()) || p.isVencidoCalc()).count();
         long devueltos = list.stream().filter(p -> Prestamo.ESTADO_DEVUELTO.equals(p.getEstado())).count();
         AnimationUtils.animateCount(lblStatActivos,   activos,            700);
@@ -310,10 +416,10 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     // ── Private helpers ──────────────────────────────────────────────────────
 
     private void setupStatCardFilters() {
-        makeStatFilter(statCardActivos,   "Activos");
-        makeStatFilter(statCardVencidos,  "Vencidos");
-        makeStatFilter(statCardDevueltos, "Devueltos");
-        makeStatFilter(statCardTotal,     "Todos");
+        makeStatFilter(statCardActivos,   PRESTADOS);
+        makeStatFilter(statCardVencidos,  VENCIDOS);
+        makeStatFilter(statCardDevueltos, DEVUELTOS);
+        makeStatFilter(statCardTotal,     TODOS_LOS_ESTADOS);
     }
 
     private void makeStatFilter(VBox card, String filterVal) {
@@ -321,7 +427,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         card.getStyleClass().add("rich-stat-card-clickable");
         card.setOnMouseClicked(e -> {
             String cur = estadoFilter.getValue();
-            estadoFilter.setValue(filterVal.equals(cur) ? "Todos" : filterVal);
+            estadoFilter.setValue(filterVal.equals(cur) ? TODOS_LOS_ESTADOS : filterVal);
         });
         AccessibilityUtils.asButton(card, "Filtro rápido: " + filterVal);
     }
@@ -330,22 +436,36 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         for (VBox c : List.of(statCardActivos, statCardVencidos, statCardDevueltos, statCardTotal)) {
             if (c != null) c.getStyleClass().remove("rich-stat-card-filter-active");
         }
-        VBox active = switch (estado == null ? "Todos" : estado) {
-            case "Activos"   -> statCardActivos;
-            case "Vencidos"  -> statCardVencidos;
-            case "Devueltos" -> statCardDevueltos;
-            default          -> null;
+        VBox active = estado == null ? null : switch (estado) {
+            case PRESTADOS -> statCardActivos;
+            case VENCIDOS  -> statCardVencidos;
+            case DEVUELTOS -> statCardDevueltos;
+            default        -> null;
         };
         if (active != null) active.getStyleClass().add("rich-stat-card-filter-active");
     }
 
     @Override protected boolean isFilterActive() {
-        return super.isFilterActive() || (estadoFilter != null && !"Todos".equals(estadoFilter.getValue()));
+        return super.isFilterActive() || (estadoFilter != null && !TODOS_LOS_ESTADOS.equals(estadoFilter.getValue()));
+    }
+
+    /** A tab was clicked: it is the estado list that filters. */
+    @Override protected void alCambiarPestana(String clave) {
+        if (estadoFilter != null) estadoFilter.setValue(clave);
+    }
+
+    static boolean enEstado(Prestamo p, String estado) {
+        return estado == null ? true : switch (estado) {
+            case PRESTADOS -> Prestamo.ESTADO_ACTIVO.equals(p.getEstado()) && !estaVencido(p);
+            case VENCIDOS  -> !Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) && estaVencido(p);
+            case DEVUELTOS -> Prestamo.ESTADO_DEVUELTO.equals(p.getEstado());
+            default        -> true;
+        };
     }
 
     @Override protected void clearFilters() {
         super.clearFilters();
-        if (estadoFilter != null) estadoFilter.setValue("Todos");
+        if (estadoFilter != null) estadoFilter.setValue(TODOS_LOS_ESTADOS);
     }
 
     @Override protected boolean filtraPorArea() { return true; }
@@ -361,16 +481,10 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
     @Override
     protected void applyFilter() {
         String q      = searchField != null ? searchField.getText() : "";
-        String estado = estadoFilter != null ? estadoFilter.getValue() : "Todos";
+        String estado = estadoFilter != null ? estadoFilter.getValue() : TODOS_LOS_ESTADOS;
         LocalDate desde = dpDesde != null ? dpDesde.getValue() : null;
         LocalDate hasta = dpHasta != null ? dpHasta.getValue() : null;
         List<Prestamo> filtered = allData.stream()
-            .filter(p -> switch (estado == null ? "Todos" : estado) {
-                case "Activos"   -> Prestamo.ESTADO_ACTIVO.equals(p.getEstado());
-                case "Vencidos"  -> Prestamo.ESTADO_VENCIDO.equals(p.getEstado()) || p.isVencidoCalc();
-                case "Devueltos" -> Prestamo.ESTADO_DEVUELTO.equals(p.getEstado());
-                default          -> true;
-            })
             .filter(p -> {
                 LocalDate f = p.getFechaPrestamo();
                 if (desde != null && (f == null || f.isBefore(desde))) return false;
@@ -382,6 +496,12 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         // Without accents, every word, the ones that start with it first (as in Resguardos).
         java.util.Map<String, Producto> bienes = bienPorId;
         filtered = DialogUtil.coincidencias(filtered, p -> textoDeBusqueda(p, bienes.get(p.getProductoId())), q);
+        // Each tab with how many it has with the other filters; then the chosen estado (its
+        // tab first: the cards and «Limpiar» set the list, which may be heard before the tab).
+        elegirPestana(estado);
+        filtered = enLaPestana(filtered);
+        if (estadoFilter == null || pestanaElegida() == null)
+            filtered = filtered.stream().filter(p -> enEstado(p, estado)).toList();
         data.setAll(filtered);
         updateCount(filtered.size(), allData.size());
         saveFilterPrefs(q, estado, desde, hasta);
@@ -395,7 +515,7 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         kanbanBoard.setFillHeight(true);
 
         String[][] cols = {
-            { "ACTIVO",   "Activos",   "kanban-col-teal",   "mdi2s-swap-horizontal" },
+            { "ACTIVO",   "Prestados", "kanban-col-teal",   "mdi2s-swap-horizontal" },
             { "VENCIDO",  "Vencidos",  "kanban-col-amber",  "mdi2a-alert-circle-outline" },
             { "DEVUELTO", "Devueltos", "kanban-col-indigo", "mdi2c-check-all" }
         };
@@ -404,7 +524,10 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         for (String[] col : cols) {
             String estado = col[0], label = col[1], styleClass = col[2], icon = col[3];
             List<Prestamo> colItems = items.stream()
-                .filter(p -> estado.equals(p.getEstado()) || (estado.equals("VENCIDO") && p.isVencidoCalc()))
+                // A late one only under «Vencidos» (it was under both).
+                .filter(p -> "VENCIDO".equals(estado) ? !Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()) && estaVencido(p)
+                    : "ACTIVO".equals(estado) ? Prestamo.ESTADO_ACTIVO.equals(p.getEstado()) && !estaVencido(p)
+                    : estado.equals(p.getEstado()))
                 .toList();
 
             VBox column = new VBox(8);
@@ -557,26 +680,24 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
 
     @FXML
     private void onExportarExcel() {
-        javafx.scene.Scene scene = rootPane.getScene();
-        List<Prestamo> rows = data.isEmpty() ? allData : new java.util.ArrayList<>(data);
-        if (rows.isEmpty()) { NotificacionUtil.advertencia(scene, "No hay préstamos para exportar"); return; }
-        DialogUtil.runAsync(
-            () -> service.exportarExcel(rows),
-            file -> DialogUtil.showExportResultDialog(scene, file),
-            e -> NotificacionUtil.error(scene, "No se pudo exportar a Excel")
-        );
+        doListExport(() -> ReporteService.getInstance().exportPrestamosExcel(exportTarget()), "No se pudo exportar el Excel");
     }
 
-    /** «Activo · se devuelve en 3 días», «Vencido hace 2 días», «Devuelto el 02/12/2026». */
+    @FXML
+    private void onExportarCsv() {
+        doListExport(() -> ReporteService.getInstance().exportPrestamosCsv(exportTarget()), "No se pudo exportar el CSV");
+    }
+
+    /** «Prestado · se devuelve en 3 días», «Vencido hace 2 días», «Devuelto el 02/12/2026». */
     static String estadoLegible(Prestamo p, LocalDate hoy) {
         if (Prestamo.ESTADO_DEVUELTO.equals(p.getEstado()))
             return "Devuelto" + (p.getFechaDevolucionReal() != null ? " el " + FormatUtils.formatDate(p.getFechaDevolucionReal()) : "");
         LocalDate f = p.getFechaDevolucionPrevista();
-        if (f == null) return "Activo";
+        if (f == null) return "Prestado";
         long dias = java.time.temporal.ChronoUnit.DAYS.between(hoy, f);
         if (dias < 0) return "Vencido hace " + FormatUtils.plural(-dias, "día", "días");
-        if (dias == 0) return "Activo · se devuelve hoy";
-        return "Activo · se devuelve en " + FormatUtils.plural(dias, "día", "días");
+        if (dias == 0) return "Prestado · se devuelve hoy";
+        return "Prestado · se devuelve en " + FormatUtils.plural(dias, "día", "días");
     }
 
     private void mostrarDetalle(Prestamo p) {

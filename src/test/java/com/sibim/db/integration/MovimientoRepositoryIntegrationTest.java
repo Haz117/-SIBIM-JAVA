@@ -124,6 +124,44 @@ class MovimientoRepositoryIntegrationTest extends IntegrationTestBase {
         assertNotNull(recibido.getRecibidoEn());
     }
 
+    /** 4-dic-2026, the tabs of Movimientos: «Todos 4 · Por recibir 1 · Recibidos 1» in one
+     *  query, each tab its own rows, and the categoría of the bien for its drawing. */
+    @Test
+    void pestanas_porRecibirYRecibidos() throws SQLException {
+        String pid = UUID.randomUUID().toString();
+        Producto p = buildProducto(pid, 5);
+        String nombre = "BIEN PESTANAS " + pid.substring(0, 8);
+        p.setNombre(nombre);
+        productoRepo.saveOnline(p);
+
+        Movimiento porRecibir = buildMovimiento(pid, TipoMovimiento.TRANSFERENCIA, 1);
+        porRecibir.setAreaDestino("Archivo Municipal");
+        repo.addMovimientoPendiente(porRecibir);
+        repo.aprobarTransferencia(porRecibir.getId());
+        Movimiento recibido = buildMovimiento(pid, TipoMovimiento.TRANSFERENCIA, 1);
+        recibido.setAreaDestino("Archivo Municipal");
+        repo.addMovimientoPendiente(recibido);
+        repo.aprobarTransferencia(recibido.getId());
+        assertTrue(repo.confirmarRecepcion(recibido.getId(), "Archivo"));
+        Movimiento sinAprobar = buildMovimiento(pid, TipoMovimiento.TRANSFERENCIA, 1);
+        sinAprobar.setAreaDestino("Archivo Municipal");
+        repo.addMovimientoPendiente(sinAprobar);
+        repo.addMovimientoAtomicOnline(buildMovimiento(pid, TipoMovimiento.ENTRADA, 2), null);
+
+        assertArrayEquals(new int[]{4, 1, 1}, repo.contarPestanas(null, null, nombre, null, null, null));
+
+        List<Movimiento> enPorRecibir = repo.findPaginated(null, null, nombre, null, null, null,
+            MovimientoRepository.Recepcion.POR_RECIBIR, 50, 0);
+        assertEquals(List.of(porRecibir.getId()), enPorRecibir.stream().map(Movimiento::getId).toList());
+        assertEquals("Cat Movimiento", enPorRecibir.get(0).getCategoriaNombre());
+        assertEquals(List.of(recibido.getId()), repo.findPaginated(null, null, nombre, null, null, null,
+            MovimientoRepository.Recepcion.RECIBIDOS, 50, 0).stream().map(Movimiento::getId).toList());
+        assertEquals(1, repo.countFiltrado(null, null, nombre, null, null, null, MovimientoRepository.Recepcion.RECIBIDOS));
+        assertEquals(4, repo.countFiltrado(null, null, nombre, null, null, null, null));
+        assertArrayEquals(new int[]{0, 0, 0}, repo.contarPestanas(null, null, nombre, "Salida", null, null),
+            "los demás filtros también cuentan");
+    }
+
     @Test
     void addMovimientoAtomicOnline_salida_decrementsStock() throws SQLException {
         String pid = UUID.randomUUID().toString();

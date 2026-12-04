@@ -3,7 +3,6 @@ package com.sibim.controller;
 import com.sibim.model.Producto;
 import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
-import com.sibim.service.ResguardoService;
 import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppExecutor;
@@ -637,6 +636,10 @@ public class ReportesController {
                 MainController mc = MainController.getInstance();
                 if (mc != null) mc.navigateTo("productos");
             });
+            // XYChart lets a bar take the focus only with a screen reader on: with the keyboard
+            // alone (Tab, then Enter) it couldn't be opened (2-dic-2026).
+            if (node.focusTraversableProperty().isBound()) node.focusTraversableProperty().unbind();
+            node.setFocusTraversable(true);
             AccessibilityUtils.asButton(node, area + " — ver en Bienes");
         }
     }

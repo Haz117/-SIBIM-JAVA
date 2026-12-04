@@ -7,17 +7,15 @@ import com.sibim.service.ComodatoService;
 import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
 import com.sibim.session.NavigationContext;
-import com.sibim.session.SessionManager;
 import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppColors;
+import com.sibim.util.CeldaDosLineas;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
@@ -44,9 +42,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     @FXML private TableColumn<Comodato, String> colNumero;
     @FXML private TableColumn<Comodato, String> colBien;
     @FXML private TableColumn<Comodato, String> colEntidad;
-    @FXML private TableColumn<Comodato, String> colContacto;
-    @FXML private TableColumn<Comodato, String> colFechaInicio;
-    @FXML private TableColumn<Comodato, String> colFechaFin;
+    @FXML private TableColumn<Comodato, LocalDate> colPeriodo;
     @FXML private TableColumn<Comodato, String> colEstado;
     @FXML private Button         btnNuevo;
     @FXML private Button         btnConcluir;
@@ -62,49 +58,52 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
 
     @Override
     protected void setupColumns() {
-        colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
-        colBien.setCellValueFactory(c -> new SimpleStringProperty(bienConCodigo(c.getValue().getProductoCodigo(), c.getValue().getProductoNombre())));
+        // 3-dic-2026 («A», as Préstamos): two lines a row. The bien with its número and what
+        // for; the entity with its contact below; one «Periodo» with how long is left.
+        // 4-dic-2026, as in Bienes: the icon of the bien's categoría in its color, the entity
+        // with a handshake and its contact after a person, the calendar of the periodo.
+        colBien.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getProductoNombre()));
+        CeldaDosLineas.instalar(colBien, c -> {
+            Producto b = c.getProductoId() != null ? bienPorId.get(c.getProductoId()) : null;
+            return CeldaDosLineas.Lineas.conCodigo(c.getProductoNombre(), c.getProductoCodigo(), c.getMotivo())
+                .conCategoria(b != null ? b.getCategoriaNombre() : null, b != null ? b.getCategoriaColor() : null)
+                .conIconoAbajo("mdi2b-barcode");
+        }, true);
         colEntidad.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEntidadReceptora()));
-        colContacto.setCellValueFactory(c -> {
-            String n    = c.getValue().getContactoNombre();
-            String cargo = c.getValue().getContactoCargo();
-            return new SimpleStringProperty(cargo != null && !cargo.isBlank() ? n + " · " + cargo : n);
-        });
-        colFechaInicio.setCellValueFactory(c -> new SimpleStringProperty(
-            c.getValue().getFechaInicio() != null
-                ? FormatUtils.formatDate(c.getValue().getFechaInicio()) : "—"));
-        colFechaFin.setCellValueFactory(c -> new SimpleStringProperty(
-            c.getValue().getFechaFin() != null
-                ? FormatUtils.formatDate(c.getValue().getFechaFin()) : "Indefinida"));
+        CeldaDosLineas.instalar(colEntidad, c -> CeldaDosLineas.Lineas.de(c.getEntidadReceptora(), contacto(c))
+            .conIcono("mdi2h-handshake-outline").conIconoAbajo("mdi2a-account-outline"), true);
+        colPeriodo.setCellValueFactory(c -> new javafx.beans.property.SimpleObjectProperty<>(c.getValue().getFechaFin()));
+        CeldaDosLineas.instalar(colPeriodo, c -> {
+            CeldaDosLineas.Lineas l = periodo(c, LocalDate.now());
+            return l.conIconoAbajo(CeldaDosLineas.TARDE.equals(l.marca()) ? "mdi2c-calendar-alert" : "mdi2c-calendar-outline");
+        }, false);
+        colNumero.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNumero()));
+        CeldaDosLineas.instalar(colNumero, c -> CeldaDosLineas.Lineas.de(c.getNumero(), null), false);
 
+        colEstado.setCellValueFactory(c -> new SimpleStringProperty(estadoDe(c.getValue()).palabra()));
         colEstado.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || getTableRow() == null || getTableRow().getItem() == null) {
-                    setGraphic(null); return;
-                }
-                Comodato c = getTableRow().getItem();
-                String efective = c.getEstadoEfectivo();
-                String txt = switch (efective) {
-                    case Comodato.ESTADO_VIGENTE    -> "Vigente";
-                    case Comodato.ESTADO_VENCIDO    -> "Vencido";
-                    case Comodato.ESTADO_CONCLUIDO  -> "Concluido";
-                    case Comodato.ESTADO_RESCINDIDO -> "Rescindido";
-                    default -> efective;
-                };
-                String cls = switch (efective) {
-                    case Comodato.ESTADO_VIGENTE    -> "cell-badge-success";
-                    case Comodato.ESTADO_VENCIDO    -> "cell-badge-warning";
-                    case Comodato.ESTADO_CONCLUIDO  -> "cell-badge-blue";
-                    case Comodato.ESTADO_RESCINDIDO -> "cell-badge-danger";
-                    default -> "cell-badge-blue";
-                };
-                Label badge = new Label(txt);
-                badge.getStyleClass().addAll("cell-badge", cls);
-                setGraphic(badge);
+            private final Label pastilla = new Label();
+            private final Tooltip tip = new Tooltip();
+            {
+                pastilla.setMinWidth(Region.USE_PREF_SIZE);
+                tip.setWrapText(true);
+                tip.setMaxWidth(300);
+            }
+            @Override protected void updateItem(String palabra, boolean empty) {
+                super.updateItem(palabra, empty);
+                setText(null);
+                Comodato c = empty || getTableRow() == null ? null : getTableRow().getItem();
+                if (c == null) { setGraphic(null); setTooltip(null); return; }
+                PrestamosController.Estado e = estadoDe(c);
+                pastilla.setText(e.palabra());
+                pastilla.getStyleClass().setAll("label", "cell-badge", e.clase());
+                com.sibim.util.ConIconos.pastilla(pastilla, e.icono());
+                pastilla.setAccessibleText(e.palabra() + ". " + e.explicacion());
+                tip.setText(e.explicacion());
+                setTooltip(tip);
+                setGraphic(pastilla);
             }
         });
-        colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstadoEfectivo()));
 
         table.setRowFactory(tv -> new TableRow<>() {
             @Override protected void updateItem(Comodato c, boolean empty) {
@@ -113,16 +112,89 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
                 if (!empty && c != null && c.isVencido()) getStyleClass().add("row-warning");
             }
         });
+        com.sibim.util.ConIconos.titulo(colBien, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(colEntidad, "mdi2h-handshake-outline");
+        com.sibim.util.ConIconos.titulo(colPeriodo, "mdi2c-calendar-range");
+        com.sibim.util.ConIconos.titulo(colNumero, "mdi2f-file-document-outline");
+        com.sibim.util.ConIconos.titulo(colEstado, "mdi2c-clipboard-check-outline");
     }
+
+    static final String VIGENTES = "Vigentes", VENCIDOS = "Vencidos", CONCLUIDOS = "Concluidos", RESCINDIDOS = "Rescindidos";
+
+    /** Estado in a word; the closed ones in gray (Concluido was blue and Rescindido red). */
+    static PrestamosController.Estado estadoDe(Comodato c) {
+        return switch (c.getEstadoEfectivo()) {
+            case Comodato.ESTADO_VENCIDO -> new PrestamosController.Estado("Vencido", "cell-badge-warning",
+                "Vencido: ya pasó su fecha de término y la entidad no lo ha devuelto");
+            case Comodato.ESTADO_CONCLUIDO -> new PrestamosController.Estado("Concluido", "cell-badge-muted",
+                "Concluido: la entidad devolvió el bien");
+            case Comodato.ESTADO_RESCINDIDO -> new PrestamosController.Estado("Rescindido", "cell-badge-muted",
+                "Rescindido: terminó antes de tiempo");
+            default -> new PrestamosController.Estado("Vigente", "cell-badge-indigo",
+                "Vigente: la entidad lo tiene y aún no vence");
+        };
+    }
+
+    /** «ROSA DEMO · PRESIDENTA DEL COMISARIADO». */
+    static String contacto(Comodato c) {
+        String n = c.getContactoNombre() == null ? "" : c.getContactoNombre().trim();
+        String cargo = c.getContactoCargo() == null ? "" : c.getContactoCargo().trim();
+        return cargo.isEmpty() ? n : n.isEmpty() ? cargo : n + " · " + cargo;
+    }
+
+    /** «1 sep 2026 – 28 feb 2027» and below «faltan 87 días», «venció hace 3 días» (in amber),
+     *  «devuelto el 31 oct» or «rescindido». */
+    static CeldaDosLineas.Lineas periodo(Comodato c, LocalDate hoy) {
+        String del = c.getFechaInicio() == null ? "—" : ResguardosController.fechaCorta(c.getFechaInicio());
+        String arriba = c.getFechaFin() == null ? "Desde el " + del : del + " – " + ResguardosController.fechaCorta(c.getFechaFin());
+        if (c.isConcluido())
+            return CeldaDosLineas.Lineas.de(arriba, c.getFechaDevolucionReal() == null ? "concluido"
+                : "devuelto el " + PrestamosController.diaYMes(c.getFechaDevolucionReal()));
+        if (c.isRescindido()) return CeldaDosLineas.Lineas.de(arriba, "rescindido");
+        if (c.getFechaFin() == null) return CeldaDosLineas.Lineas.de(arriba, "sin fecha de término");
+        CeldaDosLineas.Lineas falta = PrestamosController.cuantoFalta(c.getFechaFin(), hoy, "termina hoy");
+        return new CeldaDosLineas.Lineas(arriba, null, falta.abajo(), falta.marca(), null);
+    }
+
+    /** «1 vigente · 1 vencido · 2 concluidos», without the ones there are none of. */
+    static String totales(List<Comodato> todos) {
+        java.util.Map<String, Long> por = todos.stream().collect(
+            java.util.stream.Collectors.groupingBy(c -> estadoDe(c).palabra(), java.util.stream.Collectors.counting()));
+        List<String> partes = new java.util.ArrayList<>();
+        for (String[] e : new String[][]{{"Vigente", "vigente", "vigentes"}, {"Vencido", "vencido", "vencidos"},
+                {"Concluido", "concluido", "concluidos"}, {"Rescindido", "rescindido", "rescindidos"}}) {
+            long n = por.getOrDefault(e[0], 0L);
+            if (n > 0) partes.add(FormatUtils.plural(n, e[1], e[2]));
+        }
+        return partes.isEmpty() ? "Sin comodatos" : String.join(" · ", partes);
+    }
+
+    @Override protected String totalesEnPalabras() { return totales(allData); }
+
+    @Override protected ComboBox<String> filtroDeEstado() { return estadoFilter; }
 
     @Override
     protected void onInitialize() {
         if (estadoFilter != null) {
-            estadoFilter.getItems().addAll("Todos", "Vigentes", "Vencidos", "Concluidos", "Rescindidos");
-            estadoFilter.setValue("Todos");
+            estadoFilter.getItems().addAll(TODOS_LOS_ESTADOS, VIGENTES, VENCIDOS, CONCLUIDOS, RESCINDIDOS);
+            estadoFilter.setValue(TODOS_LOS_ESTADOS);
             estadoFilter.valueProperty().addListener((obs, o, n) -> applyFilter());
             estadoFilter.valueProperty().addListener((obs, o, n) -> updateStatHighlight(n));
             setupStatCardFilters();
+            // The tabs are the estado list (4-dic-2026), as in Préstamos.
+            pestana(TODOS_LOS_ESTADOS, "mdi2f-format-list-bulleted", "Todos", "Todos los comodatos",
+                com.sibim.util.Pestanas.Tono.NORMAL, c -> true);
+            pestana(VIGENTES, "mdi2h-handshake-outline", "Vigentes", "La entidad lo tiene y aún no vence",
+                com.sibim.util.Pestanas.Tono.NORMAL, c -> enEstado(c, VIGENTES));
+            pestana(VENCIDOS, "mdi2c-calendar-alert", "Vencidos", "Ya pasó su fecha de término y no lo han devuelto",
+                com.sibim.util.Pestanas.Tono.AVISO, c -> enEstado(c, VENCIDOS));
+            pestana(CONCLUIDOS, "mdi2c-check-circle-outline", "Concluidos", "La entidad ya lo devolvió",
+                com.sibim.util.Pestanas.Tono.GRIS, c -> enEstado(c, CONCLUIDOS));
+            pestana(RESCINDIDOS, "mdi2c-cancel", "Rescindidos", "Terminaron antes de tiempo",
+                com.sibim.util.Pestanas.Tono.GRIS, c -> enEstado(c, RESCINDIDOS));
+            estadoFilter.valueProperty().addListener((obs, o, n) -> elegirPestana(n));
+            estadoFilter.setVisible(false);
+            estadoFilter.setManaged(false);
         }
         // Offline they work from this PC's copy (OfflineDocs); only demo mode has none.
         boolean offline = DatabaseConfig.isDemoMode();
@@ -133,10 +205,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         boolean gestiona = com.sibim.session.Permisos.gestionaDocumentos();
         for (Button b : new Button[]{btnConcluir, btnAmpliar, btnRescindir})
             if (b != null) { b.setVisible(gestiona); b.setManaged(gestiona); }
-        setupDateFilterBar(
-            () -> ReporteService.getInstance().exportComodatosExcel(exportTarget()),
-            () -> ReporteService.getInstance().exportComodatosCsv(exportTarget())
-        );
+        setupFiltros("Por la fecha en que empezó el comodato");
         setupSearchListener();
 
         table.setOnKeyPressed(ev -> {
@@ -157,7 +226,6 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         }
 
         restoreFilterPrefs();
-        restoreEstadoFilter(estadoFilter);
         Platform.runLater(() -> {
             if (searchField != null) searchField.requestFocus();
             if (offline && rootPane.getScene() != null)
@@ -249,10 +317,10 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
     // ── Private helpers ──────────────────────────────────────────────────────
 
     private void setupStatCardFilters() {
-        makeStatFilter(statCardVigentes,   "Vigentes");
-        makeStatFilter(statCardVencidos,   "Vencidos");
-        makeStatFilter(statCardConcluidos, "Concluidos");
-        makeStatFilter(statCardTotal,      "Todos");
+        makeStatFilter(statCardVigentes,   VIGENTES);
+        makeStatFilter(statCardVencidos,   VENCIDOS);
+        makeStatFilter(statCardConcluidos, CONCLUIDOS);
+        makeStatFilter(statCardTotal,      TODOS_LOS_ESTADOS);
     }
 
     private void makeStatFilter(VBox card, String filterVal) {
@@ -260,7 +328,7 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         card.getStyleClass().add("rich-stat-card-clickable");
         card.setOnMouseClicked(e -> {
             String cur = estadoFilter.getValue();
-            estadoFilter.setValue(filterVal.equals(cur) ? "Todos" : filterVal);
+            estadoFilter.setValue(filterVal.equals(cur) ? TODOS_LOS_ESTADOS : filterVal);
         });
         AccessibilityUtils.asButton(card, "Filtro rápido: " + filterVal);
     }
@@ -269,38 +337,46 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         for (VBox c : List.of(statCardVigentes, statCardVencidos, statCardConcluidos, statCardTotal)) {
             if (c != null) c.getStyleClass().remove("rich-stat-card-filter-active");
         }
-        VBox active = switch (estado == null ? "Todos" : estado) {
-            case "Vigentes"   -> statCardVigentes;
-            case "Vencidos"   -> statCardVencidos;
-            case "Concluidos" -> statCardConcluidos;
-            default           -> null;
+        VBox active = estado == null ? null : switch (estado) {
+            case VIGENTES   -> statCardVigentes;
+            case VENCIDOS   -> statCardVencidos;
+            case CONCLUIDOS -> statCardConcluidos;
+            default         -> null;
         };
         if (active != null) active.getStyleClass().add("rich-stat-card-filter-active");
     }
 
     @Override protected boolean isFilterActive() {
-        return super.isFilterActive() || (estadoFilter != null && !"Todos".equals(estadoFilter.getValue()));
+        return super.isFilterActive() || (estadoFilter != null && !TODOS_LOS_ESTADOS.equals(estadoFilter.getValue()));
     }
 
     @Override protected void clearFilters() {
         super.clearFilters();
-        if (estadoFilter != null) estadoFilter.setValue("Todos");
+        if (estadoFilter != null) estadoFilter.setValue(TODOS_LOS_ESTADOS);
+    }
+
+    /** A tab was clicked: it is the estado list that filters. */
+    @Override protected void alCambiarPestana(String clave) {
+        if (estadoFilter != null) estadoFilter.setValue(clave);
+    }
+
+    static boolean enEstado(Comodato c, String estado) {
+        return estado == null ? true : switch (estado) {
+            case VIGENTES    -> Comodato.ESTADO_VIGENTE.equals(c.getEstado()) && !c.isVencido();
+            case VENCIDOS    -> Comodato.ESTADO_VENCIDO.equals(c.getEstado()) || c.isVencido();
+            case CONCLUIDOS  -> Comodato.ESTADO_CONCLUIDO.equals(c.getEstado());
+            case RESCINDIDOS -> Comodato.ESTADO_RESCINDIDO.equals(c.getEstado());
+            default          -> true;
+        };
     }
 
     @Override
     protected void applyFilter() {
         String q      = searchField != null ? searchField.getText() : "";
-        String estado = estadoFilter != null ? estadoFilter.getValue() : "Todos";
+        String estado = estadoFilter != null ? estadoFilter.getValue() : TODOS_LOS_ESTADOS;
         LocalDate desde = dpDesde != null ? dpDesde.getValue() : null;
         LocalDate hasta = dpHasta != null ? dpHasta.getValue() : null;
         List<Comodato> filtered = allData.stream()
-            .filter(c -> switch (estado == null ? "Todos" : estado) {
-                case "Vigentes"    -> Comodato.ESTADO_VIGENTE.equals(c.getEstado()) && !c.isVencido();
-                case "Vencidos"    -> Comodato.ESTADO_VENCIDO.equals(c.getEstado()) || c.isVencido();
-                case "Concluidos"  -> Comodato.ESTADO_CONCLUIDO.equals(c.getEstado());
-                case "Rescindidos" -> Comodato.ESTADO_RESCINDIDO.equals(c.getEstado());
-                default            -> true;
-            })
             .filter(c -> {
                 LocalDate f = c.getFechaInicio();
                 if (desde != null && (f == null || f.isBefore(desde))) return false;
@@ -312,12 +388,27 @@ public class ComodatosController extends BaseDocumentController<Comodato> {
         // Without accents, every word, the ones that start with it first (as in Resguardos).
         java.util.Map<String, Producto> bienes = bienPorId;
         filtered = DialogUtil.coincidencias(filtered, c -> textoDeBusqueda(c, bienes.get(c.getProductoId())), q);
+        // Each tab with how many it has with the other filters; then the chosen estado.
+        elegirPestana(estado);
+        filtered = enLaPestana(filtered);
+        if (estadoFilter == null || pestanaElegida() == null)
+            filtered = filtered.stream().filter(c -> enEstado(c, estado)).toList();
         data.setAll(filtered);
         updateCount(filtered.size(), allData.size());
         saveFilterPrefs(q, estado, desde, hasta);
     }
 
     // ── FXML actions ─────────────────────────────────────────────────────────
+
+    @FXML
+    private void onExportarExcel() {
+        doListExport(() -> ReporteService.getInstance().exportComodatosExcel(exportTarget()), "No se pudo exportar el Excel");
+    }
+
+    @FXML
+    private void onExportarCsv() {
+        doListExport(() -> ReporteService.getInstance().exportComodatosCsv(exportTarget()), "No se pudo exportar el CSV");
+    }
 
     @FXML
     private void onNuevoComodato() {

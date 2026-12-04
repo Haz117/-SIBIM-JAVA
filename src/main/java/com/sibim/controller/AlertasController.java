@@ -4,14 +4,12 @@ import com.sibim.model.Comodato;
 import com.sibim.model.Producto;
 import org.kordamp.ikonli.javafx.FontIcon;
 import com.sibim.service.ComodatoService;
-import com.sibim.service.EmailService;
 import com.sibim.service.MovimientoService;
 import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
 import com.sibim.controller.dialogs.ProductoDetailDialog;
 import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AnimationUtils;
-import com.sibim.util.AppExecutor;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.EmptyStateUtil;
 import com.sibim.util.FormatUtils;
@@ -180,8 +178,9 @@ public class AlertasController implements Refreshable {
         AlertasColumnSetup.configureGarantias(colGaNombre, colGaCodigo, colGaFecha, colGaDias);
         colGaArea.setCellValueFactory(c -> new SimpleStringProperty(
             c.getValue().getArea() != null ? c.getValue().getArea() : ""));
-        com.sibim.util.CeldaArea.instalar(colGaArea);
-        com.sibim.util.CeldaArea.instalar(colMantArea);
+        com.sibim.util.CeldaArea.instalar(colGaArea, "mdi2o-office-building-outline");
+        com.sibim.util.CeldaArea.instalar(colMantArea, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.titulo(colGaArea, "mdi2o-office-building-outline");
         tableGarantias.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         tableMantenimiento.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
@@ -263,8 +262,10 @@ public class AlertasController implements Refreshable {
         SearchUtils.debounce(searchField, 260, q -> { STICKY.put("search", q != null ? q : ""); applySearch(q); });
         String savedSearch = STICKY.get("search", "");
         if (!savedSearch.isBlank()) searchField.setText(savedSearch);
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
         if (areaFilter != null) {
             FiltroArea.configurar(areaFilter);
+            com.sibim.util.ConIconos.campo(areaFilter, "mdi2o-office-building-outline");
             areaFilter.valueProperty().addListener((o, a, b) -> applySearch(searchField.getText()));
         }
     }
@@ -326,8 +327,8 @@ public class AlertasController implements Refreshable {
                 allComodatosVencidos = data.comodatosVencidos();
                 allPendientes        = data.pendientesPatrimoniales();
 
-                final List<Producto> ga = data.garantias();
-                AppExecutor.submit(() -> new EmailService().enviarAlertas(ga));
+                // The garantías go by email once a day with the other avisos (SchedulerService):
+                // here an email went out every time anybody opened or refreshed Alertas.
 
                 updateSumCards();
                 applySearch(searchField.getText());

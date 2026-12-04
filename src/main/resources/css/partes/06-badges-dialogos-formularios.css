@@ -123,6 +123,18 @@
 .cat-count-active { -fx-text-fill: sibim-green-dark; -fx-font-weight: bold; }
 .cat-hex-label    { -fx-font-size: 12px; -fx-text-fill: sibim-slate-600; }
 
+/* Categorías (3-dic-2026, «A»): the icon on a square of its color, the name and its partida,
+   and the bienes with a bar against the category with the most. */
+.cat-tabla .cat-chip    { -fx-background-radius: 8; }
+.cat-tabla .cat-nombre  { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.cat-tabla .cat-partida { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+.cat-tabla .cat-num     { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.cat-tabla .cat-num.cell-muted { -fx-font-weight: normal; -fx-text-fill: sibim-slate-500; }
+.cat-tabla .cat-barra.avance-pista, .dep-tabla .cat-barra.avance-pista,
+.cat-tabla .cat-barra .avance-relleno, .dep-tabla .cat-barra .avance-relleno { -fx-min-height: 7; -fx-pref-height: 7; -fx-max-height: 7; }
+.cat-tabla .cat-barra.avance-pista, .dep-tabla .cat-barra.avance-pista       { -fx-background-color: #F1E4E8; }
+.cat-tabla .cat-barra .avance-relleno, .dep-tabla .cat-barra .avance-relleno { -fx-background-color: linear-gradient(to right, #9F2241, #691C32); }
+
 /* Category dialog: color swatch picker (replaces raw hex/RGBA entry) */
 .color-swatch {
     -fx-min-width: 30; -fx-min-height: 30;
@@ -524,3 +536,139 @@
 .combo-box-base.campo-fijo:disabled .list-cell,
 .combo-box-base.campo-fijo:disabled .text-field { -fx-text-fill: sibim-slate-700; -fx-opacity: 1; -fx-background-color: transparent; }
 .combo-box-base.campo-fijo:disabled .arrow-button { -fx-opacity: 0; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   BIENES «A» (4-dic-2026): «fácil de ver, de entender y con íconos».
+   The same icons and colors as Categorías; one guinda (#691C32) for what is chosen.
+   ═══════════════════════════════════════════════════════════════════ */
+/* Each filter with its drawing inside, at the left: the text starts after it. */
+.campo-icono { -fx-icon-size: 17; -fx-icon-color: #691C32; }
+.search-field.campo-con-icono { -fx-padding: 7 30 7 38; }
+.combo-box.campo-con-icono > .text-field { -fx-padding: 5 8 5 30; }
+.combo-box.campo-con-icono > .list-cell  { -fx-padding: 4 10 4 32; }
+
+/* The tabs over a table (util.Pestanas): a white card each, the chosen one in guinda.
+   Bienes first; since 4-dic-2026 every list with them. */
+.pestanas .pestana {
+    -fx-background-color: white;
+    -fx-border-color: sibim-slate-200;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 7 14 7 10;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.05), 3, 0, 0, 1);
+}
+.pestanas .pestana:hover { -fx-border-color: sibim-indigo; }
+.pestana-icono { -fx-icon-size: 18; -fx-icon-color: #691C32; }
+.pestana-aviso .pestana-icono { -fx-icon-color: #B45309; }
+.pestana-gris .pestana-icono { -fx-icon-color: #64748B; }
+.pestana-nombre { -fx-font-size: 13px; -fx-text-fill: sibim-slate-600; }
+.pestana-numero { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.pestanas .pestana:selected { -fx-background-color: #691C32; -fx-border-color: #691C32; }
+.pestanas .pestana:selected .pestana-icono { -fx-icon-color: white; }
+.pestanas .pestana:selected .pestana-nombre,
+.pestanas .pestana:selected .pestana-numero { -fx-text-fill: white; }
+
+/* The rows: the photo of 44 px with air above and below. */
+.bienes-tabla .table-cell { -fx-padding: 5 14 5 14; }
+.bien-celda-nombre { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.bien-celda-barras { -fx-icon-size: 14; -fx-icon-color: sibim-slate-500; }
+.bien-linea-icono  { -fx-icon-size: 13; -fx-icon-color: sibim-slate-500; }
+
+/* The photo, and the badge of its categoría in its corner (color in code). */
+.bien-foto-marco { -fx-background-color: #F5F3F4; -fx-background-radius: 10; }
+.bien-foto-sin-marco {
+    -fx-border-color: #D9CDD2;
+    -fx-border-style: segments(3, 3);
+    -fx-border-radius: 10;
+}
+.bien-foto-sin { -fx-icon-color: #A99AA1; }
+.bien-foto-clic { -fx-cursor: hand; }
+.bien-foto-clic:hover { -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.45), 6, 0.3, 0, 0); }
+.bien-insignia {
+    -fx-background-radius: 99;
+    -fx-border-color: white;
+    -fx-border-width: 2;
+    -fx-border-radius: 99;
+}
+.bien-insignia-icono { -fx-icon-color: white; }
+
+/* The categoría as a pill: its color, light, behind (in code). */
+.bien-cat { -fx-background-radius: 99; -fx-padding: 3 10 3 4; }
+.bien-cat-nombre { -fx-font-size: 12.5px; -fx-font-weight: bold; }
+
+/* Who holds it: initials in a pink circle; amber when nobody has signed for it. */
+.bien-iniciales {
+    -fx-background-color: #FBEFF3;
+    -fx-background-radius: 99;
+    -fx-border-color: #F0BCCB;
+    -fx-border-radius: 99;
+}
+.bien-iniciales-texto { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #691C32; }
+.bien-iniciales.bien-iniciales-sin { -fx-background-color: #FEF3C7; -fx-border-color: #FDE68A; }
+.bien-iniciales-sin .bien-iniciales-texto { -fx-text-fill: #92400E; }
+.bien-iniciales-nadie { -fx-icon-size: 17; -fx-icon-color: #92400E; }
+.bien-persona { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.bien-persona.bien-persona-nadie { -fx-font-weight: normal; -fx-text-fill: sibim-slate-500; }
+.bien-sin-resguardo-icono { -fx-icon-size: 13; -fx-icon-color: #92400E; }
+.bien-sin-resguardo { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #92400E; }
+
+/* Costo to the right; «sin costo» in gray with its drawing. */
+.bien-costo { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; -fx-graphic-text-gap: 4; }
+.bien-costo.bien-sin-costo { -fx-font-size: 12px; -fx-font-weight: normal; -fx-text-fill: #94A3B8; }
+.bien-sin-costo-icono { -fx-icon-size: 14; -fx-icon-color: #94A3B8; }
+
+/* Estado físico: drawing and word in a pill. */
+.bien-estado { -fx-background-radius: 99; -fx-padding: 3 11 3 7; }
+.bien-estado .label { -fx-font-size: 12px; -fx-font-weight: bold; }
+.bien-estado-bueno   { -fx-background-color: #DCFCE7; }
+.bien-estado-bueno .label     { -fx-text-fill: #065F46; }
+.bien-estado-bueno .ikonli-font-icon   { -fx-icon-color: #059669; }
+.bien-estado-regular { -fx-background-color: #FEF3C7; }
+.bien-estado-regular .label   { -fx-text-fill: #78350F; }
+.bien-estado-regular .ikonli-font-icon { -fx-icon-color: #B45309; }
+.bien-estado-malo    { -fx-background-color: #FEE2E2; }
+.bien-estado-malo .label      { -fx-text-fill: #7F1D1D; }
+.bien-estado-malo .ikonli-font-icon    { -fx-icon-color: #B91C1C; }
+.bien-estado-otro    { -fx-background-color: #F1F5F9; }
+.bien-estado-otro .label      { -fx-text-fill: #334155; }
+.bien-estado-otro .ikonli-font-icon    { -fx-icon-color: #64748B; }
+
+/* Each column title with its drawing, in the pink of the titles. */
+.data-table .column-header .col-titulo-icono { -fx-icon-size: 14; -fx-icon-color: sibim-indigo-200; }
+
+/* Bottom bar: which bien the buttons act on. */
+.bienes-pista-icono { -fx-icon-size: 17; -fx-icon-color: #691C32; }
+.bienes-pista-texto { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+.bienes-pista-texto.bienes-pista-elegido { -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   ÍCONOS EN TODAS LAS LISTAS (4-dic-2026): lo de Bienes «A» en Movimientos, Resguardos,
+   Préstamos, Comodatos, Entrega-recepción, Bajas, Alertas y Depreciación.
+   ═══════════════════════════════════════════════════════════════════ */
+/* Any field may carry its drawing (util.ConIconos.campo), not only the search boxes. */
+.text-field.campo-con-icono { -fx-padding: 7 12 7 36; }
+.search-field.campo-con-icono { -fx-padding: 7 30 7 38; }
+
+/* The pill of an estado with its drawing before the word, in the pill's own color. */
+.cell-badge.con-icono, .cell-badge-ok.con-icono, .cell-badge-muted.con-icono { -fx-padding: 3 10 3 7; -fx-graphic-text-gap: 4; }
+.pastilla-icono { -fx-icon-size: 14; -fx-icon-color: #475569; }
+.cell-badge-success .pastilla-icono, .cell-badge-ok .pastilla-icono { -fx-icon-color: #059669; }
+.cell-badge-warning .pastilla-icono { -fx-icon-color: #B45309; }
+.cell-badge-danger .pastilla-icono  { -fx-icon-color: #B91C1C; }
+.cell-badge-muted .pastilla-icono, .cell-badge-blue .pastilla-icono { -fx-icon-color: #64748B; }
+.cell-badge-purple .pastilla-icono  { -fx-icon-color: #7D6230; }
+.cell-badge-teal .pastilla-icono    { -fx-icon-color: #1B4A3F; }
+.cell-badge-indigo { -fx-background-color: #E0E7FF; -fx-text-fill: #3730A3; }
+.cell-badge-indigo .pastilla-icono { -fx-icon-color: #4338CA; }
+/* Movimientos: the tipo in one gray pill, its drawing in guinda tells them apart. */
+.cell-badge.mov-tipo { -fx-background-color: #EEF2F7; -fx-text-fill: #334155; -fx-background-radius: 8; }
+.mov-tipo .pastilla-icono { -fx-icon-size: 15; -fx-icon-color: #691C32; }
+
+/* Bajas: the solicitud, the dictamen and the acta at a glance. */
+.baja-papel { -fx-alignment: CENTER; -fx-spacing: 1; }
+.baja-papel-icono { -fx-icon-size: 18; -fx-icon-color: #B8C1CF; }
+.baja-papel-texto { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #94A3B8; }
+.baja-papel-si .baja-papel-icono { -fx-icon-color: #047857; }
+.baja-papel-si .baja-papel-texto { -fx-text-fill: #475569; }

@@ -56,6 +56,30 @@ class FilterPresetStoreTest {
         assertEquals("Activo", p.estado());
     }
 
+    /** 3-dic-2026: the dates and «sin etiquetar» are kept too (a filtro of dates was saved empty). */
+    @Test
+    void saveAndLoad_fechasYSinEtiquetar() {
+        FilterPresetStore.save(List.of(new FilterPreset("Noviembre", "", null, null, null, "Todos",
+            "2026-11-01", "2026-11-30", Boolean.TRUE)));
+        FilterPreset p = FilterPresetStore.load().get(0);
+        assertEquals("2026-11-01", p.desde());
+        assertEquals("2026-11-30", p.hasta());
+        assertEquals(Boolean.TRUE, p.sinEtiquetar());
+    }
+
+    /** One saved by an earlier version, without the new fields, still opens. */
+    @Test
+    void load_deUnaVersionAnterior() throws IOException {
+        Path f = tempHome.resolve(".sibim").resolve("presets-bienes.json");
+        Files.createDirectories(f.getParent());
+        Files.writeString(f, "[{\"name\":\"Viejo\",\"search\":\"silla\",\"categoriaId\":null,\"area\":null,"
+            + "\"resguardante\":null,\"estado\":\"Todos\"}]");
+        FilterPreset p = FilterPresetStore.load().get(0);
+        assertEquals("silla", p.search());
+        assertNull(p.desde());
+        assertNull(p.sinEtiquetar());
+    }
+
     @Test
     void saveAndLoad_nullOptionalFields_roundTrip() {
         FilterPreset preset = new FilterPreset("Solo nombre", "", null, null, null, "Todos");

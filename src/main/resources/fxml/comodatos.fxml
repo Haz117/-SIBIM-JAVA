@@ -19,19 +19,30 @@
             <Label text="Préstamos a entidades externas: el bien sigue siendo municipal" styleClass="page-subtitle" wrapText="true" minHeight="-Infinity"/>
         </VBox>
         <ProgressIndicator fx:id="spinner" prefWidth="22" prefHeight="22" visible="false" managed="false"/>
-        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost"
+        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost, cede-primero"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar lista de comodatos desde la base de datos"/></tooltip>
         </Button>
+        <!-- 3-dic-2026 («A»): up here as in Resguardos; it was an icon alone at the end of the filters. -->
+        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary, cede-primero"
+                    contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2d-download" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="La lista como se ve; si marcas varios comodatos, solo esos" wrapText="true" maxWidth="260"/></tooltip>
+            <items>
+                <MenuItem text="Excel" onAction="#onExportarExcel">
+                    <graphic><FontIcon iconLiteral="mdi2m-microsoft-excel"/></graphic>
+                </MenuItem>
+                <MenuItem text="CSV" onAction="#onExportarCsv">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline"/></graphic>
+                </MenuItem>
+            </items>
+        </MenuButton>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Muestra u oculta las tarjetas de resumen para dar más espacio a la tabla" wrapText="true" maxWidth="240"/></tooltip>
         </Button>
-        <Label fx:id="helpResumen" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Oculta las tarjetas de resumen para darle más espacio a la tabla — se puede volver a mostrar con el mismo botón." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Button fx:id="btnNuevo" text="Nuevo Comodato" onAction="#onNuevoComodato" styleClass="btn-primary"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2p-plus" styleClass="btn-icon"/></graphic>
@@ -93,23 +104,29 @@
     </HBox>
     </VBox>
 
-    <!-- ══ TOOLBAR ════════════════════════════════════════════════════ -->
-    <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-purple">
-        <TextField fx:id="searchField" promptText="Folio, código o entidad…" minWidth="210"
-                   styleClass="search-field" HBox.hgrow="ALWAYS"/>
-        <ComboBox fx:id="estadoFilter" prefWidth="140" minWidth="-Infinity" promptText="Todos los estados"/>
-    </HBox>
+    <!-- ══ FILTERS (3-dic-2026, «A», as Resguardos): search, estado, área and periodo in one
+         row; «Entre fechas…» opens the two dates in a second. ══ -->
+    <VBox spacing="8" styleClass="filter-bar, filter-bar-purple">
+        <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10">
+            <TextField fx:id="searchField" promptText="Folio, bien o entidad…" styleClass="search-field"
+                       prefWidth="300" minWidth="140" maxWidth="420" HBox.hgrow="SOMETIMES"/>
+            <ComboBox fx:id="estadoFilter" prefWidth="160" minWidth="-Infinity"/>
+        </HBox>
+        <HBox fx:id="fechasBox" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false"/>
+    </VBox>
 
-    <!-- ══ TABLE ══════════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table">
+    <!-- ══ TABLE: two lines a row; «Columnas» and «Restaurar columnas» in its ⋮ ══ -->
+    <!-- ══ TABS: Todos · Vigentes · Vencidos · Concluidos · Rescindidos with how many
+         (4-dic-2026); they are the estado list, which is no longer shown ══ -->
+    <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
+
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table, doc-tabla" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colNumero"    text="Folio"            prefWidth="140" minWidth="132"/>
-            <TableColumn fx:id="colBien"      text="Bien"             prefWidth="240" maxWidth="320"/>
-            <TableColumn fx:id="colEntidad"   text="Entidad"          prefWidth="200" maxWidth="260"/>
-            <TableColumn fx:id="colContacto"  text="Contacto"         prefWidth="150"/>
-            <TableColumn fx:id="colFechaInicio" text="Inicio"         prefWidth="100" minWidth="96"/>
-            <TableColumn fx:id="colFechaFin"  text="Fin"              prefWidth="100" minWidth="96"/>
-            <TableColumn fx:id="colEstado"    text="Estado"           prefWidth="118" minWidth="110"/>
+            <TableColumn fx:id="colBien"     text="Bien"    prefWidth="300" minWidth="200"/>
+            <TableColumn fx:id="colEntidad"  text="Entidad" prefWidth="290" minWidth="160" maxWidth="400"/>
+            <TableColumn fx:id="colPeriodo"  text="Periodo" prefWidth="210" minWidth="180" maxWidth="260"/>
+            <TableColumn fx:id="colNumero"   text="Folio"   prefWidth="160" minWidth="150" maxWidth="190"/>
+            <TableColumn fx:id="colEstado"   text="Estado"  prefWidth="116" minWidth="108" maxWidth="140"/>
         </columns>
         <placeholder>
             <Label text="No hay comodatos registrados. Las filas en amarillo indican comodatos vencidos."
@@ -119,7 +136,8 @@
 
     <!-- ══ What to do with the selected one: below, as in Resguardos ══ -->
     <HBox alignment="CENTER_LEFT" spacing="8" styleClass="bottom-action-bar">
-        <Label text="Selecciona uno o varios comodatos: aquí se activa lo que puedes hacer con ellos" styleClass="muted-sm"/>
+        <!-- «1 vigente · 1 vencido · 2 concluidos»: it was «4 registros» loose above the table. -->
+        <Label fx:id="lblCuenta" styleClass="muted-sm" minWidth="-Infinity"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnExportarPdf" text="PDF" onAction="#onExportarPdf" styleClass="btn-secondary"
                 contentDisplay="LEFT" graphicTextGap="8">

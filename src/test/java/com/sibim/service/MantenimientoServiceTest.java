@@ -116,31 +116,37 @@ class MantenimientoServiceTest {
         verify(mockRepo).eliminar("a-3");
     }
 
-    // ── getProximasGlobal() ───────────────────────────────────────────────────
+    // ── comoRevisiones() ──────────────────────────────────────────────────────
 
+    /** Each pending task of a bien the account sees is a row for Alertas, with its date and words. */
     @Test
-    void getProximasGlobal_mapeaATriosDeString() {
-        when(mockRepo.findProximas(365)).thenReturn(List.of(
-            new ProductoMantenimientoRepository.AlertaGlobal(
-                "p1", "Mantenimiento urgente", LocalDate.of(2020, 1, 1))));
+    void comoRevisiones_unRenglonPorTareaDeLosBienesQueSeVen() {
+        when(mockRepo.findProximas(30)).thenReturn(List.of(
+            new ProductoMantenimientoRepository.AlertaGlobal("p1", "Cambiar aceite", LocalDate.of(2026, 12, 10)),
+            new ProductoMantenimientoRepository.AlertaGlobal("p1", "Afinación", LocalDate.of(2026, 11, 2)),
+            new ProductoMantenimientoRepository.AlertaGlobal("p-ajeno", "Limpieza", LocalDate.of(2026, 12, 5))));
+        com.sibim.model.Producto bien = new com.sibim.model.Producto();
+        bien.setId("p1");
+        bien.setNombre("CAMIONETA");
+        bien.setNotasMantenimiento("lo suyo");
 
-        List<String[]> proximas = service.getProximasGlobal(365);
+        List<com.sibim.model.Producto> r = service.comoRevisiones(30, java.util.Map.of("p1", bien));
 
-        assertEquals(1, proximas.size());
-        assertEquals("p1", proximas.get(0)[0]);
-        assertEquals("Mantenimiento urgente", proximas.get(0)[1]);
-        assertEquals("2020-01-01", proximas.get(0)[2]);
+        assertEquals(2, r.size(), "la de un bien que no se ve no sale");
+        assertEquals("Cambiar aceite", r.get(0).getNotasMantenimiento());
+        assertEquals(LocalDate.of(2026, 12, 10), r.get(0).getProximaRevision());
+        assertEquals("CAMIONETA", r.get(1).getNombre());
+        assertNull(bien.getProximaRevision(), "el bien mismo no cambia");
+        assertEquals("lo suyo", bien.getNotasMantenimiento());
     }
 
     @Test
-    void getProximasGlobal_sinResultados_retornaListaVacia() {
-        when(mockRepo.findProximas(7)).thenReturn(List.of());
-        assertTrue(service.getProximasGlobal(7).isEmpty());
-    }
-
-    @Test
-    void getProximasGlobal_delegaLosDiasCorrectos() {
-        service.getProximasGlobal(30);
-        verify(mockRepo).findProximas(30);
+    void juntas_ordenaPorFecha() {
+        com.sibim.model.Producto a = new com.sibim.model.Producto(), b = new com.sibim.model.Producto();
+        a.setProximaRevision(LocalDate.of(2026, 12, 20));
+        b.setProximaRevision(LocalDate.of(2026, 11, 1));
+        List<com.sibim.model.Producto> r = MantenimientoService.juntas(List.of(a), List.of(b));
+        assertSame(b, r.get(0));
+        assertSame(a, r.get(1));
     }
 }

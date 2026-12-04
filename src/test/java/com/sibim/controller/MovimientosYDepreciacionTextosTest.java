@@ -27,11 +27,39 @@ class MovimientosYDepreciacionTextosTest {
         assertTrue(col.getComparator().compare(octubre, noviembre) < 0, "el 31 de octubre va antes que el 13 de noviembre");
     }
 
+    /** 3-dic-2026: Estado was a green tick on all 133 transfers while none had been received. */
     @Test
     void elEstado_enPalabras() {
-        assertEquals("Aprobado", MovimientosColumnSetup.estadoEnPalabras(Movimiento.ESTADO_APROBADO));
-        assertEquals("Pendiente: espera que el área lo reciba", MovimientosColumnSetup.estadoEnPalabras(Movimiento.ESTADO_PENDIENTE));
-        assertEquals("Rechazado", MovimientosColumnSetup.estadoEnPalabras(Movimiento.ESTADO_RECHAZADO));
+        Movimiento t = new Movimiento();
+        t.setTipo(com.sibim.model.enums.TipoMovimiento.TRANSFERENCIA);
+        t.setAreaDestino("Mercado Municipal");
+        assertEquals("Por recibir", MovimientosColumnSetup.estadoDe(t).palabra());
+        assertTrue(MovimientosColumnSetup.estadoDe(t).explicacion().contains("Mercado Municipal"));
+        t.setRecibidoEn(LocalDateTime.of(2026, 12, 1, 17, 5));
+        t.setRecibidoPor("Encargada del mercado");
+        assertEquals("Recibido", MovimientosColumnSetup.estadoDe(t).palabra());
+        assertTrue(MovimientosColumnSetup.estadoDe(t).explicacion().contains("Encargada del mercado"));
+
+        Movimiento entrada = new Movimiento();
+        entrada.setTipo(com.sibim.model.enums.TipoMovimiento.ENTRADA);
+        assertEquals("Registrado", MovimientosColumnSetup.estadoDe(entrada).palabra());
+        entrada.setEstado(Movimiento.ESTADO_PENDIENTE);
+        assertEquals("Por aprobar", MovimientosColumnSetup.estadoDe(entrada).palabra());
+        entrada.setEstado(Movimiento.ESTADO_RECHAZADO);
+        assertEquals("Rechazado", MovimientosColumnSetup.estadoDe(entrada).palabra());
+    }
+
+    @Test
+    void elPeriodo_seCuentaDesdeHoy() {
+        java.time.LocalDate hoy = java.time.LocalDate.of(2026, 12, 3);
+        assertArrayEquals(new java.time.LocalDate[]{ hoy, hoy }, MovimientosController.fechasDe(MovimientosController.HOY, hoy));
+        assertArrayEquals(new java.time.LocalDate[]{ java.time.LocalDate.of(2026, 11, 27), hoy },
+            MovimientosController.fechasDe(MovimientosController.SIETE_DIAS, hoy));
+        assertArrayEquals(new java.time.LocalDate[]{ java.time.LocalDate.of(2026, 12, 1), hoy },
+            MovimientosController.fechasDe(MovimientosController.ESTE_MES, hoy));
+        assertArrayEquals(new java.time.LocalDate[]{ null, null },
+            MovimientosController.fechasDe(MovimientosController.TODO_EL_HISTORIAL, hoy));
+        assertNull(MovimientosController.fechasDe(MovimientosController.ENTRE_FECHAS, hoy), "las fechas escritas se quedan");
     }
 
     @Test

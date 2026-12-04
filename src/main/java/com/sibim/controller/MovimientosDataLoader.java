@@ -16,10 +16,12 @@ class MovimientosDataLoader {
         List<String> categorias,
         List<Movimiento> page,
         int count,
-        MovimientoRepository.MovimientoStats stats
+        MovimientoRepository.MovimientoStats stats,
+        int[] pestanas
     ) {}
 
-    record LoadPageResult(List<Movimiento> page, int count) {}
+    /** {@code pestanas}: how many «Todos», «Por recibir» and «Recibidos» have with the other filters. */
+    record LoadPageResult(List<Movimiento> page, int count, int[] pestanas) {}
 
     private final MovimientoService movimientoService;
 
@@ -28,15 +30,16 @@ class MovimientosDataLoader {
     }
 
     void loadData(LocalDate desde, LocalDate hasta, String query, String tipo, String categoria, String area,
-                  int limit, int offset,
+                  MovimientoRepository.Recepcion recepcion, int limit, int offset,
                   Consumer<LoadDataResult> onSuccess, Consumer<Throwable> onError) {
         AppExecutor.submit(new Task<LoadDataResult>() {
             @Override protected LoadDataResult call() throws Exception {
                 List<String> cats  = movimientoService.getCategorias(desde, hasta);
-                List<Movimiento> p = movimientoService.getPaginated(desde, hasta, query, tipo, categoria, area, limit, offset);
-                int cnt            = movimientoService.countFiltrado(desde, hasta, query, tipo, categoria, area);
+                List<Movimiento> p = movimientoService.getPaginated(desde, hasta, query, tipo, categoria, area, recepcion, limit, offset);
+                int cnt            = movimientoService.countFiltrado(desde, hasta, query, tipo, categoria, area, recepcion);
                 MovimientoRepository.MovimientoStats st = movimientoService.getStats(desde, hasta);
-                return new LoadDataResult(cats, p, cnt, st);
+                int[] tabs         = movimientoService.contarPestanas(desde, hasta, query, tipo, categoria, area);
+                return new LoadDataResult(cats, p, cnt, st, tabs);
             }
             @Override protected void succeeded() { onSuccess.accept(getValue()); }
             @Override protected void failed()    { onError.accept(getException()); }
@@ -44,13 +47,14 @@ class MovimientosDataLoader {
     }
 
     void loadPage(LocalDate desde, LocalDate hasta, String query, String tipo, String categoria, String area,
-                  int limit, int offset,
+                  MovimientoRepository.Recepcion recepcion, int limit, int offset,
                   Consumer<LoadPageResult> onSuccess, Consumer<Throwable> onError) {
         AppExecutor.submit(new Task<LoadPageResult>() {
             @Override protected LoadPageResult call() throws Exception {
-                List<Movimiento> p = movimientoService.getPaginated(desde, hasta, query, tipo, categoria, area, limit, offset);
-                int cnt            = movimientoService.countFiltrado(desde, hasta, query, tipo, categoria, area);
-                return new LoadPageResult(p, cnt);
+                List<Movimiento> p = movimientoService.getPaginated(desde, hasta, query, tipo, categoria, area, recepcion, limit, offset);
+                int cnt            = movimientoService.countFiltrado(desde, hasta, query, tipo, categoria, area, recepcion);
+                int[] tabs         = movimientoService.contarPestanas(desde, hasta, query, tipo, categoria, area);
+                return new LoadPageResult(p, cnt, tabs);
             }
             @Override protected void succeeded() { onSuccess.accept(getValue()); }
             @Override protected void failed()    { onError.accept(getException()); }

@@ -20,19 +20,42 @@
             <Label text="Historial de entradas, salidas, ajustes y transferencias" styleClass="page-subtitle"/>
         </VBox>
         <ProgressIndicator fx:id="spinner" prefWidth="24" prefHeight="24" visible="false" managed="false"/>
-        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost"
+        <!-- «cede-primero»: at 1366 these two keep only their icon, so «Mostrar resumen», «Por
+             recibir» and «Transferir bienes» keep their names (3-dic-2026). -->
+        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost, cede-primero"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar desde la base de datos (F5)"/></tooltip>
         </Button>
+        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary, cede-primero"
+                    contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2d-download-outline" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="Exportar los movimientos de la lista filtrada, o solo los seleccionados (Ctrl+clic o Shift+clic para elegir varios)" wrapText="true" maxWidth="260"/></tooltip>
+            <items>
+                <MenuItem text="Lista filtrada — CSV" onAction="#onExportCsv">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
+                </MenuItem>
+                <MenuItem text="Lista filtrada — Excel" onAction="#onExportExcel">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
+                </MenuItem>
+                <SeparatorMenuItem/>
+                <Menu fx:id="btnExportarSeleccion" text="Solo los seleccionados" disable="true">
+                    <items>
+                        <MenuItem text="CSV" onAction="#onExportSeleccionCsv">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
+                        </MenuItem>
+                        <MenuItem text="Excel" onAction="#onExportSeleccionExcel">
+                            <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
+                        </MenuItem>
+                    </items>
+                </Menu>
+            </items>
+        </MenuButton>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Muestra u oculta las tarjetas de resumen para dar más espacio a la tabla" wrapText="true" maxWidth="240"/></tooltip>
         </Button>
-        <Label fx:id="helpResumen" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Oculta las tarjetas de resumen para darle más espacio a la tabla — se puede volver a mostrar con el mismo botón." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Button fx:id="btnPorRecibir" text="Por recibir" onAction="#onVerPorRecibir"
                 styleClass="btn-secondary" visible="false" managed="false"
                 contentDisplay="LEFT" graphicTextGap="8">
@@ -131,14 +154,13 @@
     </HBox>
     </VBox>
 
-    <!-- ══ BUSCAR Y FILTRAR ════════════════════════════════════════ -->
-    <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar-purple"/>
-        <Label text="BUSCAR Y FILTRAR" styleClass="dash-section-label"/>
-        <!-- Search stays in this row so collapsing the filters never hides it. -->
-        <StackPane prefWidth="340" maxWidth="460" HBox.hgrow="SOMETIMES">
+    <!-- ══ FILTERS: one row, as in Auditoría and Resguardos (3-dic-2026). Before: «BUSCAR Y
+         FILTRAR», the filters in two rows and «TABLA DE MOVIMIENTOS» left 7 rows at 1366×768. ══ -->
+    <VBox spacing="8" styleClass="filter-bar, filter-bar-purple">
+    <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10">
+        <StackPane prefWidth="300" minWidth="140" maxWidth="420" HBox.hgrow="SOMETIMES">
             <TextField fx:id="searchField"
-                       promptText="Buscar por bien, motivo o referencia..."
+                       promptText="Bien, número, motivo o referencia…"
                        maxWidth="Infinity" styleClass="search-field"/>
             <Button fx:id="btnClearSearch" text="" styleClass="search-clear-btn"
                     StackPane.alignment="CENTER_RIGHT" visible="false"
@@ -147,125 +169,62 @@
                 <tooltip><Tooltip text="Limpiar búsqueda"/></tooltip>
             </Button>
         </StackPane>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="btnToggleFiltros" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
-            <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
-        </Button>
-    </HBox>
-
-    <!-- ══ FILTER BAR (collapsible) ════════════════════════════════════════════════ -->
-    <FlowPane fx:id="filterBar" hgap="10" vgap="8" alignment="CENTER_LEFT" styleClass="filter-bar, filter-bar-purple">
-        <!-- Tipo filter chips (populated by controller) -->
-        <HBox fx:id="tipoChipsBar" spacing="5" alignment="CENTER_LEFT"/>
-        <Label fx:id="helpTipoChips" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Filtra por tipo de movimiento:&#10;• Entrada — suma a la cantidad&#10;• Salida — resta de la cantidad&#10;• Ajuste — corrección manual&#10;• Transferencia — traslado entre áreas (requiere aprobación)" wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
-        <Separator orientation="VERTICAL"/>
-        <ComboBox fx:id="categoriaFilter" promptText="Todas las categorías" prefWidth="170">
-            <tooltip><Tooltip text="Filtrar por la categoría del bien involucrado en el movimiento"/></tooltip>
+        <ComboBox fx:id="tipoFilter" prefWidth="178" minWidth="-Infinity" accessibleText="Tipo de movimiento">
+            <tooltip><Tooltip text="Entrada: suma piezas · Salida: las resta · Ajuste: corrección a mano · Transferencia: de un área a otra" wrapText="true" maxWidth="260"/></tooltip>
         </ComboBox>
-        <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="220">
+        <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="190" minWidth="-Infinity">
             <tooltip><Tooltip text="Movimientos de los bienes de un área, o transferencias que salieron o llegaron ahí" wrapText="true" maxWidth="260"/></tooltip>
         </ComboBox>
-        <Separator orientation="VERTICAL"/>
-        <!-- The whole range wraps as one (as in Bienes): «Desde» used to stay at the end of one
-             line with «Hasta» on the next. -->
-        <HBox spacing="6" alignment="CENTER_LEFT">
-            <Label text="Desde:" styleClass="muted"/>
-            <DatePicker fx:id="desdeFilter" prefWidth="130" promptText="dd/mm/aaaa">
-                <tooltip><Tooltip text="Fecha inicial del rango"/></tooltip>
-            </DatePicker>
-            <Label text="Hasta:" styleClass="muted"/>
-            <DatePicker fx:id="hastaFilter" prefWidth="130" promptText="dd/mm/aaaa">
-                <tooltip><Tooltip text="Fecha final del rango"/></tooltip>
-            </DatePicker>
-        </HBox>
-        <HBox spacing="6" alignment="CENTER_LEFT">
-            <Button fx:id="btnPresetHoy"    text="Hoy"    onAction="#onPresetHoy"    styleClass="btn-preset">
-                <tooltip><Tooltip text="Ver movimientos de hoy"/></tooltip>
-            </Button>
-            <Button fx:id="btnPresetSemana" text="Semana" onAction="#onPresetSemana" styleClass="btn-preset">
-                <tooltip><Tooltip text="Ver movimientos de los últimos 7 días"/></tooltip>
-            </Button>
-            <Button fx:id="btnPresetMes"    text="Mes"    onAction="#onPresetMes"    styleClass="btn-preset">
-                <tooltip><Tooltip text="Ver movimientos del mes actual"/></tooltip>
-            </Button>
-            <Button text="" onAction="#onLimpiarFechas" styleClass="btn-preset-clear">
-                <graphic><FontIcon iconLiteral="mdi2c-close"/></graphic>
-                <tooltip><Tooltip text="Limpiar filtros de fecha"/></tooltip>
-            </Button>
-        </HBox>
-        <Label fx:id="helpFechaMov" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Filtra por la fecha en que se registró el movimiento. Usa los accesos rápidos (Hoy/Semana/Mes) o elige un rango manual con Desde/Hasta." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
-        <Separator orientation="VERTICAL"/>
+        <ComboBox fx:id="categoriaFilter" promptText="Categoría" prefWidth="160" minWidth="-Infinity">
+            <tooltip><Tooltip text="Filtrar por la categoría del bien involucrado en el movimiento"/></tooltip>
+        </ComboBox>
+        <ComboBox fx:id="periodoFilter" prefWidth="170" minWidth="-Infinity" accessibleText="Periodo">
+            <tooltip><Tooltip text="Por la fecha en que se registró: hoy, los últimos 7 días, este mes o entre dos fechas" wrapText="true" maxWidth="260"/></tooltip>
+        </ComboBox>
+        <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnClearFilters" text="Limpiar filtros" onAction="#onClearFilters"
-                styleClass="btn-secondary" visible="false" managed="false"
+                styleClass="btn-secondary" visible="false" managed="false" minWidth="-Infinity"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2c-close" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Quitar todos los filtros activos"/></tooltip>
         </Button>
-    </FlowPane>
-
-    <!-- ══ SECCIÓN TABLA ════════════════════════════════════════════ -->
-    <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar-purple"/>
-        <Label text="TABLA DE MOVIMIENTOS" styleClass="dash-section-label"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <!-- Here and not in the header, which had no room for them and left bare icons. -->
-        <Button fx:id="btnNuevo" text="Agregar o quitar" onAction="#onNuevoMovimiento" styleClass="btn-secondary"
-                contentDisplay="LEFT" graphicTextGap="8">
-            <graphic><FontIcon iconLiteral="mdi2p-plus-minus" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Sumar o restar piezas a la cantidad de un bien  (Ctrl+N)"/></tooltip>
-        </Button>
-        <Button fx:id="btnResetColumns" text="Restaurar columnas" styleClass="btn-secondary"
-                contentDisplay="LEFT" graphicTextGap="8">
-            <graphic><FontIcon iconLiteral="mdi2t-table-refresh" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Restaurar ancho y orden de columnas a su configuración original  (para visibilidad, clic derecho en el encabezado)"
-                              wrapText="true" maxWidth="270"/></tooltip>
-        </Button>
-        <MenuButton fx:id="btnExportar" text="Exportar" styleClass="btn-secondary"
-                    contentDisplay="LEFT" graphicTextGap="8">
-            <graphic><FontIcon iconLiteral="mdi2d-download-outline" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Exportar los movimientos de la lista filtrada, o solo los seleccionados (Ctrl+clic o Shift+clic para elegir varios)" wrapText="true" maxWidth="260"/></tooltip>
-            <items>
-                <MenuItem text="Lista filtrada — CSV" onAction="#onExportCsv">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
-                </MenuItem>
-                <MenuItem text="Lista filtrada — Excel" onAction="#onExportExcel">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
-                </MenuItem>
-                <SeparatorMenuItem/>
-                <Menu fx:id="btnExportarSeleccion" text="Solo los seleccionados" disable="true">
-                    <items>
-                        <MenuItem text="CSV" onAction="#onExportSeleccionCsv">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-delimited-outline" styleClass="report-export-icon-csv"/></graphic>
-                        </MenuItem>
-                        <MenuItem text="Excel" onAction="#onExportSeleccionExcel">
-                            <graphic><FontIcon iconLiteral="mdi2f-file-excel-outline" styleClass="report-export-icon-excel"/></graphic>
-                        </MenuItem>
-                    </items>
-                </Menu>
-            </items>
-        </MenuButton>
     </HBox>
+    <!-- Only with «Entre fechas…», in a row of its own: beside the rest it cut every list
+         («Todas las ár…») and the date itself at 1366. -->
+    <HBox fx:id="fechasBox" spacing="8" alignment="CENTER_LEFT" visible="false" managed="false">
+        <Label text="Entre" styleClass="muted"/>
+        <DatePicker fx:id="desdeFilter" prefWidth="150" minWidth="-Infinity" promptText="dd/mm/aaaa" accessibleText="Desde">
+            <tooltip><Tooltip text="Fecha inicial del rango"/></tooltip>
+        </DatePicker>
+        <Label text="y" styleClass="muted"/>
+        <DatePicker fx:id="hastaFilter" prefWidth="150" minWidth="-Infinity" promptText="dd/mm/aaaa" accessibleText="Hasta">
+            <tooltip><Tooltip text="Fecha final del rango"/></tooltip>
+        </DatePicker>
+    </HBox>
+    </VBox>
+
+    <!-- ══ TABS: Todos · Por recibir · Recibidos, with how many each has (4-dic-2026) ══ -->
+    <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
 
     <!-- ══ DATA TABLE ════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table" tableMenuButtonVisible="true">
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table, mov-tabla" tableMenuButtonVisible="true">
         <columns>
             <!-- 19-nov-2026: at 1366 the bien, the motivo («Separación d…») and the usuario («Administr…»)
                  were cut while Cant. and Estado said «1» and «Aprobado» on every row. Motivo goes last
                  and takes what is left; Estado is its icon (its word on hover); Cuándo is a date. -->
             <!-- 27-nov-2026: at 1366 «Bien» read «ESCRITORIO CHA IRMA A...» beside a «Quién» of 168 px that
                  says the same name in almost every row (its whole text, on hover): 40 px went to «Bien». -->
-            <TableColumn fx:id="colProducto"   text="Bien"        prefWidth="254" maxWidth="640" sortable="true" minWidth="170"/>
-            <TableColumn fx:id="colTipo"       text="Tipo"        prefWidth="126" sortable="true" minWidth="124"/>
-            <TableColumn fx:id="colCantidad"   text="Cant."       prefWidth="52"  sortable="true" minWidth="50" maxWidth="70"/>
-            <TableColumn fx:id="colStock"      text="Qué cambió"  prefWidth="196" sortable="false" minWidth="186"/>
-            <TableColumn fx:id="colFecha"      text="Cuándo"      prefWidth="110" sortable="true" minWidth="108" maxWidth="130"/>
-            <TableColumn fx:id="colUsuario"    text="Quién"       prefWidth="128" sortable="true" minWidth="110"/>
-            <TableColumn fx:id="colEstado"     text="Estado"      prefWidth="60"  sortable="true" minWidth="58" maxWidth="70"/>
-            <TableColumn fx:id="colMotivo"     text="Motivo"      prefWidth="162" sortable="true" minWidth="110"/>
+            <!-- 3-dic-2026 (the one she chose, «A»): two lines a row and nothing cut where it
+                 matters: the bien in two lines, its números and from which área to which, the
+                 hour with who did it below (its own column said «Administrador…» on every row),
+                 and Estado in words: the green tick said nothing while all 133 were por recibir. -->
+            <TableColumn fx:id="colProducto"   text="Bien"        prefWidth="224" maxWidth="640" sortable="true" minWidth="170"/>
+            <TableColumn fx:id="colTipo"       text="Tipo"        prefWidth="128" sortable="true" minWidth="126"/>
+            <TableColumn fx:id="colCantidad"   text="Cant."       prefWidth="56"  sortable="true" minWidth="50" maxWidth="70"/>
+            <TableColumn fx:id="colStock"      text="Qué cambió"  prefWidth="250" sortable="false" minWidth="200"/>
+            <TableColumn fx:id="colFecha"      text="Cuándo"      prefWidth="166" sortable="true" minWidth="162" maxWidth="210"/>
+            <TableColumn fx:id="colEstado"     text="Estado"      prefWidth="108" sortable="true" minWidth="104" maxWidth="130"/>
+            <TableColumn fx:id="colMotivo"     text="Motivo"      prefWidth="160" sortable="true" minWidth="110"/>
         </columns>
         <placeholder>
             <VBox alignment="CENTER" spacing="8">

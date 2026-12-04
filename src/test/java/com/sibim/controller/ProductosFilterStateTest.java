@@ -94,6 +94,16 @@ class ProductosFilterStateTest {
         assertFalse(f.incluirBaja());
     }
 
+    @Test
+    void pestana_cuentaComoFiltro_yLlegaAlRepositorio() {
+        ProductosFilterState s = state(2, 50).conPendiente(ProductoFiltro.Pendiente.SIN_COSTO);
+        assertTrue(s.hasActiveFilters(), "una pestaña vacía no es «no hay bienes»");
+        assertEquals(ProductoFiltro.Pendiente.SIN_COSTO, s.toFiltro().pendiente());
+        assertEquals(100, s.offset(), "cambiar de pestaña no cambia la página por sí solo");
+        assertFalse(s.conPendiente(null).hasActiveFilters(), "sin la pestaña, no hay más filtros");
+        assertNull(state(0, 20).toFiltro().pendiente());
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────
 
     private static ProductosFilterState state(int page, int size) {

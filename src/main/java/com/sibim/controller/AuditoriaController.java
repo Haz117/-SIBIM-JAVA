@@ -1,13 +1,13 @@
 package com.sibim.controller;
 
-import com.sibim.util.EtiquetasAuditoria;
 import com.sibim.model.AuditLog;
 import com.sibim.repository.AuditLogRepository;
+import com.sibim.service.HistoriaAuditoria;
 import com.sibim.service.ReporteService;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppExecutor;
 import com.sibim.util.DialogUtil;
-import com.sibim.util.EmptyStateUtil;
+import com.sibim.util.EtiquetasAuditoria;
 import com.sibim.util.NotificacionUtil;
 import com.sibim.util.SearchUtils;
 import javafx.animation.PauseTransition;
@@ -27,25 +27,26 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.prefs.Preferences;
 
-/** Auditoría: who did what and when (19-nov-2026 redesign: the acciones as chips that filter,
- *  the filters in one row, the columns saying which bien, its área and what changed). */
+/** Auditoría: who did what and when. Since 2-dic-2026 told as a story by day, one sentence per
+ *  thing with its icon (a change of person, written three times in the bitácora, in one), and the
+ *  table of what changed, before and after, at the side of the one chosen. The filters, the acción
+ *  chips and «Ver todo lo de SSPCR/19» are the ones of 19-nov-2026. */
 public class AuditoriaController {
 
     private static final Logger log = LoggerFactory.getLogger(AuditoriaController.class);
 
-    private static final int DEFAULT_PAGE_SIZE = 50;
+    /** How many entries each read brings («Ver 50 más» brings the next ones). */
+    static final int POR_VEZ = 50;
     /** How many acción chips show before «Más acciones». */
-    static final int CHIPS_A_LA_VISTA = 5;
+    static final int CHIPS_A_LA_VISTA = 4;
 
-    @FXML private VBox filterBar;
+    @FXML private HBox filterBar;
     @FXML private FlowPane chipsAccion;
     @FXML private Button btnLimpiar;
     @FXML private Button btnSoloBien;
@@ -57,28 +58,14 @@ public class AuditoriaController {
     @FXML private DatePicker desdeField;
     @FXML private DatePicker hastaField;
     @FXML private Label lblTotal;
-    @FXML private TableView<AuditLog> table;
-    @FXML private TableColumn<AuditLog, LocalDateTime> colCuando;
-    @FXML private TableColumn<AuditLog, String> colSobre;
-    @FXML private TableColumn<AuditLog, String> colArea;
-    @FXML private TableColumn<AuditLog, String> colAccion;
-    @FXML private TableColumn<AuditLog, String> colQuien;
-    @FXML private TableColumn<AuditLog, String> colCambio;
+    @FXML private ListView<HistoriaAuditoria.Renglon> lista;
+    @FXML private VBox panel;
     @FXML private Label lblPagina;
-    @FXML private Button btnPrimera;
-    @FXML private Button btnAnterior;
     @FXML private Button btnSiguiente;
-    @FXML private Button btnUltima;
     @FXML private MenuButton btnExportar;
     @FXML private ProgressIndicator loadSpinner;
     @FXML private Button btnRefresh;
-    @FXML private Button btnResetColumns;
-    @FXML private ComboBox<Integer> pageSizeBox;
     @FXML private HBox paginationBar;
-
-    /** Column widths and sort, kept between sessions (a new node: the columns changed on 19-nov-2026). */
-    private static final Preferences STICKY =
-        Preferences.userRoot().node("sibim/filters/auditoria-2");
 
     /** The filters, kept while SIBIM is open (leaving the screen and coming
      *  back) but not between sessions: remembered in the registry, a filter
@@ -103,10 +90,9 @@ public class AuditoriaController {
         };
     }
 
-    /** Each loadData() takes a number; a response that isn't the latest is
-     *  dropped. Several reads go out together (opening the screen, a combo
-     *  filled in the background, quick changes), and one that came back late
-     *  put another filter's rows under the current one. */
+    /** Each read takes a number; a response that isn't the latest is dropped. Several reads go
+     *  out together (opening the screen, a combo filled in the background, quick changes), and
+     *  one that came back late put another filter's rows under the current one. */
     private long consulta;
     /** While the controls are being filled or restored, changing them doesn't reload. */
     private boolean ajustando;
@@ -119,30 +105,30 @@ public class AuditoriaController {
     private final AuditLogRepository auditRepo    = new AuditLogRepository();
     private final ReporteService      reporteService = new ReporteService();
 
-    private int currentPage = 0;
-    private int pageSize    = DEFAULT_PAGE_SIZE;
-    private int totalCount  = 0;
+    /** The entries read so far, newest first («Ver 50 más» adds to them). */
+    private final List<AuditLog> cargados = new ArrayList<>();
+    private int totalCount = 0;
 
     private PauseTransition searchDebounce;
+    private AuditoriaPanel detalle;
 
     @FXML
     public void initialize() {
         ajustando = true;
-        DialogUtil.setupColumnReset(table, btnResetColumns, STICKY);
-        AuditoriaColumnSetup.configure(table, colCuando, colSobre, colArea, colAccion, colQuien, colCambio, STICKY);
-        com.sibim.util.ColumnasLegibles.fijas(colCuando, colAccion);
-        com.sibim.util.ColumnasLegibles.crecen(colSobre, colArea, colCambio);
         setupComboFilter(entidadFilter, TODAS_ENTIDADES, "entidad", auditRepo::findDistinctEntidades,
             EtiquetasAuditoria::entidadPlural);
         setupComboFilter(usuarioFilter, TODOS_USUARIOS, "usuario", auditRepo::findDistinctUsuarios, u -> u);
-        setupPageSizeBox();
+        // A drawing in each filter, as in the other lists (4-dic-2026).
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
+        com.sibim.util.ConIconos.campo(entidadFilter, "mdi2f-folder-outline");
+        com.sibim.util.ConIconos.campo(usuarioFilter, "mdi2a-account-outline");
+        com.sibim.util.ConIconos.campo(periodoBox, "mdi2c-calendar-range");
         setupPeriodo();
 
         searchDebounce = new PauseTransition(Duration.millis(280));
         searchDebounce.setOnFinished(e -> {
             guardarFiltros();
-            currentPage = 0;
-            loadData();
+            loadData(false);
         });
 
         // The filters of this session (see FILTROS).
@@ -156,44 +142,63 @@ public class AuditoriaController {
         loadSpinner.setManaged(false);
         btnExportar.setDisable(true);
 
+        detalle = new AuditoriaPanel(panel, this::verTodoDe);
+        AuditoriaHistoriaCelda.instalar(lista);
+        lista.getSelectionModel().selectedIndexProperty().addListener((o, antes, ahora) -> {
+            int i = ahora.intValue();
+            if (i >= 0 && i < lista.getItems().size() && lista.getItems().get(i) instanceof HistoriaAuditoria.Dia) {
+                // A day's heading isn't something to choose: the next one (or the one above, going up).
+                int paso = antes.intValue() > i ? -1 : 1;
+                int otro = i + paso;
+                if (otro < 0 || otro >= lista.getItems().size()) otro = i - paso;
+                int destino = otro;
+                Platform.runLater(() -> {
+                    if (destino >= 0 && destino < lista.getItems().size()) lista.getSelectionModel().select(destino);
+                    else lista.getSelectionModel().clearSelection();
+                });
+                return;
+            }
+            detalle.mostrar(elegido());
+        });
+        lista.setPlaceholder(com.sibim.util.EmptyStateUtil.build("mdi2s-shield-lock-outline", "Sin registros con estos filtros",
+            "Quita algún filtro, o cambia el periodo"));
+
         AnimationUtils.fadeInDown(filterBar, 220, 0);
         ajustando = false;
-        loadData();
+        loadData(false);
 
-        SearchUtils.setupSearchHistory("sibim/search-history/auditoria", searchField, () -> {
-            currentPage = 0;
-            loadData();
-        });
+        SearchUtils.setupSearchHistory("sibim/search-history/auditoria", searchField, () -> loadData(false));
         Platform.runLater(() -> searchField.requestFocus());
         searchField.sceneProperty().addListener((obs, old, scene) -> {
             if (scene == null) return;
             scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.CONTROL_DOWN),
                 () -> { searchField.requestFocus(); searchField.selectAll(); });
-            scene.getAccelerators().put(new KeyCodeCombination(KeyCode.LEFT, KeyCombination.CONTROL_DOWN), this::onAnterior);
             scene.getAccelerators().put(new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.CONTROL_DOWN), this::onSiguiente);
-            scene.getAccelerators().put(new KeyCodeCombination(KeyCode.HOME, KeyCombination.CONTROL_DOWN), this::onPrimera);
-            scene.getAccelerators().put(new KeyCodeCombination(KeyCode.END, KeyCombination.CONTROL_DOWN), this::onUltima);
+            scene.getAccelerators().put(new KeyCodeCombination(KeyCode.HOME, KeyCombination.CONTROL_DOWN),
+                () -> { if (!lista.getItems().isEmpty()) lista.scrollTo(0); });
         });
 
-        table.setPlaceholder(EmptyStateUtil.build("mdi2s-shield-lock-outline", "Sin registros con estos filtros",
-            "Quita algún filtro, o cambia el periodo"));
-        com.sibim.util.Esqueleto.conCirculo(table, loadSpinner);
-        table.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2) {
-                AuditLog sel = table.getSelectionModel().getSelectedItem();
-                if (sel != null) showDetalle(sel);
-            }
+        lista.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2 && elegido() != null) showDetalle(elegido());
         });
-        table.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.F5) { loadData(); e.consume(); }
-            else if (e.getCode() == KeyCode.ENTER) {
-                AuditLog sel = table.getSelectionModel().getSelectedItem();
-                if (sel != null) { showDetalle(sel); e.consume(); }
-            } else if (e.getCode() == KeyCode.ESCAPE) {
-                table.getSelectionModel().clearSelection(); e.consume();
-            }
+        lista.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.F5) { loadData(false); e.consume(); }
+            else if (e.getCode() == KeyCode.ENTER && elegido() != null) { showDetalle(elegido()); e.consume(); }
+            else if (e.getCode() == KeyCode.ESCAPE) { lista.getSelectionModel().clearSelection(); detalle.mostrar(null); e.consume(); }
         });
-        table.setContextMenu(AuditoriaContextMenu.build(table, this::showDetalle, this::verTodoDe));
+        lista.setContextMenu(AuditoriaContextMenu.build(lista, () -> {
+            HistoriaAuditoria.Evento ev = elegido();
+            return ev == null ? null : ev.principal();
+        }, this::showDetalle, this::verTodoDe));
+    }
+
+    /** The event chosen in the list, or null. */
+    private HistoriaAuditoria.Evento elegido() {
+        return lista.getSelectionModel().getSelectedItem() instanceof HistoriaAuditoria.Evento e ? e : null;
+    }
+
+    private void showDetalle(HistoriaAuditoria.Evento ev) {
+        AuditoriaDetailDialog.show(ev.principal(), this::verTodoDe);
     }
 
     private void showDetalle(AuditLog entry) {
@@ -214,8 +219,7 @@ public class AuditoriaController {
         ajustando = false;
         mostrarSoloBien();
         guardarFiltros();
-        currentPage = 0;
-        loadData();
+        loadData(false);
     }
 
     @FXML private void onQuitarSoloBien() {
@@ -223,8 +227,7 @@ public class AuditoriaController {
         soloEtiqueta = null;
         mostrarSoloBien();
         guardarFiltros();
-        currentPage = 0;
-        loadData();
+        loadData(false);
     }
 
     private void mostrarSoloBien() {
@@ -241,7 +244,7 @@ public class AuditoriaController {
     /** A filter combo whose options are the values the bitácora actually has
      *  (a fixed list knew 7 of the 17 entidades SIBIM logs), shown by
      *  {@code etiqueta}; {@code todas} is "no filter". Filled in the background
-     *  and set back to this session's choice without reloading the table. */
+     *  and set back to this session's choice without reloading. */
     private void setupComboFilter(ComboBox<String> combo, String todas, String clave,
                                   Valores valores, java.util.function.Function<String, String> etiqueta) {
         javafx.util.Callback<ListView<String>, ListCell<String>> celdas = lv -> new ListCell<>() {
@@ -256,13 +259,13 @@ public class AuditoriaController {
         combo.getSelectionModel().selectFirst();
         AppExecutor.submit(() -> {
             try {
-                List<String> lista = valores.leer();
+                List<String> opciones = valores.leer();
                 Platform.runLater(() -> {
                     boolean antes = ajustando;
                     ajustando = true;
                     List<String> items = new ArrayList<>();
                     items.add(todas);
-                    items.addAll(lista);
+                    items.addAll(opciones);
                     combo.getItems().setAll(items);
                     // People: type to find one (5-nov-2026); "Todos…" stays the first option.
                     if (combo == usuarioFilter && combo.getProperties().putIfAbsent("sibim.escribible", items) == null)
@@ -272,7 +275,7 @@ public class AuditoriaController {
                     else combo.setValue(todas);
                     ajustando = antes;
                     // A filter of this session that the first read didn't have yet.
-                    if (elegido != null && items.contains(elegido)) { currentPage = 0; loadData(); }
+                    if (elegido != null && items.contains(elegido)) loadData(false);
                 });
             } catch (Exception ignored) {
                 log.debug("No se pudieron leer las opciones del filtro '{}' de Auditoría", clave, ignored);
@@ -309,15 +312,6 @@ public class AuditoriaController {
         fechasBox.setManaged(entre);
     }
 
-    private void setupPageSizeBox() {
-        pageSizeBox.getItems().addAll(25, 50, 100, 250);
-        pageSizeBox.getSelectionModel().select(Integer.valueOf(DEFAULT_PAGE_SIZE));
-        pageSizeBox.setOnAction(e -> {
-            Integer sel = pageSizeBox.getSelectionModel().getSelectedItem();
-            if (sel != null) { pageSize = sel; currentPage = 0; loadData(); }
-        });
-    }
-
     /** What the controls say now. */
     AuditLogRepository.Filtro filtro() {
         String periodo = periodoBox.getValue();
@@ -332,38 +326,42 @@ public class AuditoriaController {
             valor(usuarioFilter, TODOS_USUARIOS), desde, hasta, soloId);
     }
 
-    private void loadData() {
+    /** Reads the bitácora with the filters: from the start, or ({@code mas}) the next ones under these. */
+    private void loadData(boolean mas) {
         loadSpinner.setVisible(true);
         loadSpinner.setManaged(true);
         AuditLogRepository.Filtro f = filtro();
-        int offset = currentPage * pageSize;
+        int offset = mas ? cargados.size() : 0;
         long mia = ++consulta;
         actualizarLimpiar();
+        btnSiguiente.setDisable(true);
 
         AppExecutor.submit(() -> {
             try {
                 int total = auditRepo.countFiltrado(f);
-                List<AuditLog> rows = auditRepo.findPaginated(pageSize, offset, f);
-                LinkedHashMap<String, Integer> porAccion = auditRepo.contarPorAccion(f);
+                List<AuditLog> rows = auditRepo.findPaginated(POR_VEZ, offset, f);
+                LinkedHashMap<String, Integer> porAccion = mas ? null : auditRepo.contarPorAccion(f);
                 Platform.runLater(() -> {
                     if (mia != consulta) return;   // a newer read is on its way
                     loadSpinner.setVisible(false);
                     loadSpinner.setManaged(false);
                     totalCount = total;
-                    table.getItems().setAll(rows);
-                    AnimationUtils.staggerTableRows(table);
-                    updatePaginationUI();
-                    btnExportar.setDisable(rows.isEmpty());
-                    pintarChips(porAccion);
+                    HistoriaAuditoria.Evento antes = elegido();
+                    if (!mas) cargados.clear();
+                    cargados.addAll(rows);
+                    pintar(mas ? antes : null);
+                    btnExportar.setDisable(cargados.isEmpty());
+                    if (porAccion != null) pintarChips(porAccion);
                 });
             } catch (SecurityException se) {
                 Platform.runLater(() -> {
                     if (mia != consulta) return;
                     loadSpinner.setVisible(false);
                     loadSpinner.setManaged(false);
-                    table.getItems().clear();
+                    cargados.clear();
+                    lista.getItems().clear();
                     lblTotal.setText("Acceso denegado — se requiere rol Administrador");
-                    updatePaginationDisabled();
+                    lblPagina.setText("");
                     btnExportar.setDisable(true);
                 });
             } catch (Exception ex) {
@@ -372,11 +370,33 @@ public class AuditoriaController {
                     if (mia != consulta) return;
                     loadSpinner.setVisible(false);
                     loadSpinner.setManaged(false);
-                    Scene scene = table.getScene();
+                    btnSiguiente.setDisable(false);
+                    Scene scene = lista.getScene();
                     if (scene != null) NotificacionUtil.error(scene, "No se pudo cargar el registro de auditoría");
                 });
             }
         });
+    }
+
+    /** The story of what is loaded; {@code seguir} stays chosen (after «Ver 50 más»). */
+    private void pintar(HistoriaAuditoria.Evento seguir) {
+        List<HistoriaAuditoria.Renglon> renglones = HistoriaAuditoria.conDias(HistoriaAuditoria.eventos(cargados));
+        lista.getItems().setAll(renglones);
+        int elegir = -1;
+        if (seguir != null)
+            for (int i = 0; i < renglones.size(); i++)
+                if (renglones.get(i) instanceof HistoriaAuditoria.Evento e && e.principal() == seguir.principal()) { elegir = i; break; }
+        if (elegir >= 0) lista.getSelectionModel().select(elegir);
+        else { lista.getSelectionModel().clearSelection(); detalle.mostrar(null); lista.scrollTo(0); }
+        lblTotal.setText("Del más nuevo al más viejo");
+        boolean faltan = cargados.size() < totalCount;
+        lblPagina.setText(cargados.isEmpty() ? "" : (faltan
+            ? String.format("Se ven %,d de %,d · Enter o doble clic: el detalle, para copiarlo", cargados.size(), totalCount)
+            : String.format("Son todos (%,d) · Enter o doble clic: el detalle, para copiarlo", cargados.size())));
+        btnSiguiente.setText("Ver " + Math.min(POR_VEZ, Math.max(0, totalCount - cargados.size())) + " más");
+        btnSiguiente.setVisible(faltan);
+        btnSiguiente.setManaged(faltan);
+        btnSiguiente.setDisable(!faltan);
     }
 
     /** «Todas · 3,794», then each acción with its count, the most first; the rest under
@@ -385,10 +405,10 @@ public class AuditoriaController {
         List<javafx.scene.Node> chips = new ArrayList<>();
         int todas = porAccion.values().stream().mapToInt(Integer::intValue).sum();
         chips.add(chip("Todas", todas, null));
-        List<Map.Entry<String, Integer>> lista = new ArrayList<>(porAccion.entrySet());
+        List<Map.Entry<String, Integer>> todasLasAcciones = new ArrayList<>(porAccion.entrySet());
         List<Map.Entry<String, Integer>> resto = new ArrayList<>();
         int i = 0;
-        for (Map.Entry<String, Integer> e : lista) {
+        for (Map.Entry<String, Integer> e : todasLasAcciones) {
             if (i++ < CHIPS_A_LA_VISTA || e.getKey().equals(accion)) chips.add(chip(EtiquetasAuditoria.accion(e.getKey()), e.getValue(), e.getKey()));
             else resto.add(e);
         }
@@ -420,8 +440,7 @@ public class AuditoriaController {
     private void elegirAccion(String valor) {
         accion = valor;
         guardarFiltros();
-        currentPage = 0;
-        loadData();
+        loadData(false);
     }
 
     private static String valor(ComboBox<String> combo, String todas) {
@@ -448,34 +467,13 @@ public class AuditoriaController {
         if (valor == null) FILTROS.remove(clave); else FILTROS.put(clave, valor);
     }
 
-    /** "Limpiar filtros" only while there is something to clear. */
+    /** The clear button only while there is something to clear. */
     private void actualizarLimpiar() {
         boolean hay = !searchField.getText().isBlank()
             || valor(entidadFilter, TODAS_ENTIDADES) != null || valor(usuarioFilter, TODOS_USUARIOS) != null
             || accion != null || soloId != null || !TODO.equals(periodoBox.getValue());
         btnLimpiar.setVisible(hay);
         btnLimpiar.setManaged(hay);
-    }
-
-    private void updatePaginationUI() {
-        int totalPages = totalCount == 0 ? 1 : (int) Math.ceil((double) totalCount / pageSize);
-        lblTotal.setText(totalCount == 1 ? "1 registro" : String.format("%,d registros", totalCount));
-        lblPagina.setText("Página " + String.format("%,d", currentPage + 1) + " de " + String.format("%,d", totalPages));
-        boolean isFirst = currentPage == 0;
-        boolean isLast  = currentPage >= totalPages - 1;
-        btnPrimera.setDisable(isFirst);
-        btnAnterior.setDisable(isFirst);
-        btnSiguiente.setDisable(isLast);
-        btnUltima.setDisable(isLast);
-    }
-
-    private void updatePaginationDisabled() {
-        lblTotal.setText("");
-        lblPagina.setText("—");
-        btnPrimera.setDisable(true);
-        btnAnterior.setDisable(true);
-        btnSiguiente.setDisable(true);
-        btnUltima.setDisable(true);
     }
 
     @FXML private void onSearch() {
@@ -486,8 +484,7 @@ public class AuditoriaController {
     @FXML private void onFilter() {
         if (ajustando) return;
         guardarFiltros();
-        currentPage = 0;
-        loadData();
+        loadData(false);
     }
 
     @FXML private void onLimpiar() {
@@ -504,11 +501,11 @@ public class AuditoriaController {
         ajustando = false;
         mostrarSoloBien();
         FILTROS.clear();
-        currentPage = 0;
-        loadData();
+        loadData(false);
+        searchField.requestFocus();
     }
 
-    @FXML private void onRefresh() { loadData(); }
+    @FXML private void onRefresh() { loadData(false); }
 
     /** "Desde" after "Hasta" found nothing and said nothing: the two are swapped. */
     @FXML private void onFiltroFecha() {
@@ -544,7 +541,7 @@ public class AuditoriaController {
     }
 
     private void exportar(Callable<File> task) {
-        Scene scene = table.getScene();
+        Scene scene = lista.getScene();
         if (scene == null) return;
         DialogUtil.runAsyncWithProgress(scene, "Generando reporte…",
             task::call,
@@ -555,29 +552,9 @@ public class AuditoriaController {
             e -> NotificacionUtil.error(scene, "Error al generar el reporte de auditoría"));
     }
 
-    @FXML private void onPrimera() {
-        if (currentPage == 0) return;
-        currentPage = 0;
-        loadData();
-    }
-
-    @FXML private void onAnterior() {
-        if (currentPage <= 0) return;
-        currentPage--;
-        loadData();
-    }
-
+    /** «Ver 50 más»: the next ones, older, under these. */
     @FXML private void onSiguiente() {
-        int totalPages = (int) Math.ceil((double) totalCount / pageSize);
-        if (currentPage >= totalPages - 1) return;
-        currentPage++;
-        loadData();
-    }
-
-    @FXML private void onUltima() {
-        int totalPages = totalCount == 0 ? 1 : (int) Math.ceil((double) totalCount / pageSize);
-        if (currentPage >= totalPages - 1) return;
-        currentPage = totalPages - 1;
-        loadData();
+        if (cargados.size() >= totalCount || btnSiguiente.isDisabled()) return;
+        loadData(true);
     }
 }

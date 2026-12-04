@@ -86,4 +86,13 @@ class EmailServiceTest {
 
         assertNotNull(result, "Should return an error message when destino is blank");
     }
+
+    /** «Mandar un correo de prueba» tries what is written on the screen, not what was saved. */
+    @Test
+    void probarConexion_conLoEscrito_noLeeLoGuardado() {
+        String r = service.probarConexion("smtp.example.com", "587", "sibim@example.com", "x", "  ");
+        assertNotNull(r);
+        assertTrue(r.contains("Configura"), r);
+        verifyNoInteractions(mockConfig);
+    }
 }

@@ -42,6 +42,15 @@ class AlertasDataLoader {
         }
     }
 
+    /** The bienes whose «Próxima revisión» is near, and the tasks added in their fichas (which
+     *  until 3-dic-2026 showed nowhere but there); only those of the bienes this account sees. */
+    private List<Producto> mantenimiento(List<Producto> todos) throws java.sql.SQLException {
+        java.util.Map<String, Producto> porId = new java.util.HashMap<>();
+        for (Producto p : todos) porId.put(p.getId(), p);
+        return com.sibim.service.MantenimientoService.juntas(productoService.getProximasRevisiones(30),
+            new com.sibim.service.MantenimientoService().comoRevisiones(30, porId));
+    }
+
     void load(Consumer<AlertasResult> onSuccess, Consumer<Exception> onError) {
         DialogUtil.runAsync(
             () -> {
@@ -49,11 +58,12 @@ class AlertasDataLoader {
                 // If only that write fails, the screen still has what to show.
                 try { comodatoService.actualizarVencidos(); }
                 catch (Exception e) { log.warn("No se pudo actualizar el estado de los comodatos vencidos: {}", e.getMessage()); }
+                List<Producto> todos = productoService.getAll();
                 return new AlertasResult(
                     productoService.getVencidosProximos(30),
-                    productoService.getProximasRevisiones(30),
+                    mantenimiento(todos),
                     comodatoService.getVencidos(),
-                    AlertasPatrimonialesSection.pendientes(productoService.getAll(), enResguardo())
+                    AlertasPatrimonialesSection.pendientes(todos, enResguardo())
                 );
             },
             onSuccess,

@@ -130,7 +130,19 @@ final class GuiaEscenas {
         para(GuiaEscenas::deshacer, "Botones que dicen lo que hacen", "Todo más parejo", "Detalles que se arreglaron");
         para(GuiaEscenas::textoGrande, "Menos tecleo y texto más grande", "Más fácil de leer", "Se lee mejor", "Se ve mejor");
         para(GuiaEscenas::masEspacio, "Más espacio, menos bajar", "Más espacio donde hacía falta", "Las ventanas, más claras");
-        para(GuiaEscenas::historial, "El detalle, más claro", "Auditoría, más clara");
+        para(GuiaEscenas::historial, "El detalle, más claro");
+        para(GuiaEscenas::bienesConFoto, "Bienes, con su foto y lo que le falta");
+        para(GuiaEscenas::listasConDibujos, "Las demás listas, con dibujos y pestañas");
+        para(GuiaEscenas::auditoria, "Auditoría, como una historia");
+        para(GuiaEscenas::conTeclado, "Más fácil con el teclado");
+        para(GuiaEscenas::guiaImpresa, "La guía para imprimir, con ejemplos");
+        para(GuiaEscenas::loPocoUsado, "Lo que casi no se usaba, ya funciona");
+        para(GuiaEscenas::movimientosALaVista, "Movimientos, con todo a la vista");
+        para(GuiaEscenas::tarjetasParejas, "Las Tarjetas del Organigrama, parejas");
+        para(GuiaEscenas::resguardosALaVista, "Resguardos, con todo a la vista");
+        para(GuiaEscenas::categoriasJuntas, "Categorías, más juntas");
+        para(GuiaEscenas::documentosALaVista, "Préstamos, Comodatos y Entrega-recepción, a la vista");
+        para(GuiaEscenas::depreciacionTabla, "La tabla de Depreciación, en dos líneas");
         para(GuiaEscenas::prestar, "Prestar varios a la vez");
         para(GuiaEscenas::temporal, "En lo que llega la persona nueva");
         para(GuiaEscenas::loQueSeFirma, "Resguardo con fotografías, cilindraje y borrar un error", "Acta de entrega de quien se va");
@@ -1119,6 +1131,159 @@ final class GuiaEscenas {
         return e;
     }
 
+    private static GuiaEscena guiaImpresa() {
+        GuiaEscena e = new GuiaEscena("el menú de tu cuenta saca la guía para imprimir: cada tema con sus pasos y un ejemplo");
+        e.caja(12, 16, 156, 102, "white", LINEA, 8);
+        e.texto(24, 26, 136, "Guías y tutorial (F2)", 10, false, TINTA);
+        Pieza g = e.chip(18, 50, 144, "Guía para imprimir", ROSA, GUINDA), m = e.marco(g);
+        e.texto(24, 88, 136, "Acerca de SIBIM", 10, false, GRIS);
+        Pieza h = e.oculto(e.hoja(196, 8, 200, 118, "GUÍA RÁPIDA DE SIBIM", false));
+        e.llevaRenglones(h, 3);
+        Pieza ej = e.oculto(e.chip(204, 66, 150, "Un ejemplo por tema", ROSA, GUINDA));
+        Pieza k = e.oculto(e.chip(204, 96, 110, "Si algo no sale", "#EEF2F7", TINTA));
+        e.aparece(m).clic(g).sube(h).espera(200).sube(ej).espera(150).sube(k);
+        return e;
+    }
+
+    private static GuiaEscena loPocoUsado() {
+        GuiaEscena e = new GuiaEscena("lo que casi no se usaba ya funciona: el mantenimiento sale en Alertas y restaurar dice de cuándo es el respaldo");
+        Pieza a = e.oculto(e.chip(16, 14, 184, "Mantenimiento en Alertas", ROSA, GUINDA));
+        Pieza b = e.oculto(e.chip(212, 14, 184, "Filtros con sus fechas", ROSA, GUINDA));
+        Pieza c = e.oculto(e.chip(16, 50, 184, "Un correo de prueba", "#EEF2F7", TINTA));
+        Pieza d = e.oculto(e.chip(212, 50, 184, "Reportes: Generar ahora", "#EEF2F7", TINTA));
+        Pieza r = e.oculto(e.chip(16, 92, 380, "Restaurar: de cuándo es, y una copia de lo de hoy", ROSA, GUINDA));
+        e.sube(a).espera(120).sube(b).espera(120).sube(c).espera(120).sube(d).espera(250).sube(r).late(r);
+        return e;
+    }
+
+    // ── Bienes «A» (4-dic-2026) ───────────────────────────────────────────────
+
+    private static GuiaEscena bienesConFoto() {
+        GuiaEscena e = new GuiaEscena("en Bienes, cada renglón con su foto y quién lo tiene; las pestañas dicen cuántos no tienen foto, costo o resguardo");
+        Pieza todos = e.chip(16, 10, 112, "Todos  2,981", GUINDA, "white");
+        Pieza todosNo = e.oculto(e.chip(16, 10, 112, "Todos  2,981", "#EEF2F7", TINTA));
+        Pieza sinFoto = e.chip(136, 10, 112, "Sin foto  267", "#EEF2F7", TINTA);
+        Pieza sinFotoSi = e.oculto(e.chip(136, 10, 112, "Sin foto  267", GUINDA, "white"));
+        e.chip(256, 10, 140, "En mal estado  85", "#EEF2F7", TINTA);
+        // A bien with its photo...
+        Pieza foto = e.oculto(e.foto(16, 46, 44, 44, SILLA, "#B56576"));
+        Pieza n = e.oculto(e.texto(70, 48, 170, "SILLA SECRETARIAL", 12, true, TINTA));
+        Pieza c = e.oculto(e.texto(70, 68, 170, "TES/12 · REQUIEZ", 11, false, GRIS));
+        Pieza ini = e.oculto(e.chip(250, 56, 28, "AE", ROSA, GUINDA));
+        Pieza p = e.oculto(e.texto(286, 48, 116, ANA, 11, true, TINTA));
+        Pieza a = e.oculto(e.texto(286, 68, 116, "Tesorería", 11, false, GRIS));
+        // ...and, on «Sin foto», one without.
+        Pieza hueco = e.oculto(e.caja(16, 46, 44, 44, "#F8FAFC", "#B9C4D3", 6));
+        Pieza camara = e.oculto(e.icono(26, 56, "mdi2c-camera-off", 20, GRIS));
+        Pieza k = e.oculto(e.texto(16, 104, 380, "Un clic en la foto la abre en grande; en la persona, su ficha", 11, false, GRIS));
+        e.sube(foto).sube(n).sube(c).espera(150).sube(ini).sube(p).sube(a).espera(400)
+            .clic(sinFoto).junto(() -> e.desaparece(todos), () -> e.aparece(todosNo), () -> e.aparece(sinFotoSi),
+                () -> e.desaparece(foto), () -> e.aparece(hueco), () -> e.aparece(camara),
+                () -> e.cambia(n, "ESCRITORIO EN L"), () -> e.cambia(c, "TES/13 · GEBESA"))
+            .late(sinFotoSi).sube(k);
+        return e;
+    }
+
+    /** 4-dic-2026: the icons and tabs of Bienes in the other lists. */
+    private static GuiaEscena listasConDibujos() {
+        GuiaEscena e = new GuiaEscena("en las demás listas, pestañas con su número y cada bien con el dibujo de su categoría en su color");
+        Pieza todos = e.chip(16, 10, 112, "Todos  133", GUINDA, "white");
+        Pieza todosNo = e.oculto(e.chip(16, 10, 112, "Todos  133", "#EEF2F7", TINTA));
+        Pieza por = e.chip(136, 10, 130, "Por recibir  12", AMBAR_F, AMBAR);
+        Pieza porSi = e.oculto(e.chip(136, 10, 130, "Por recibir  12", GUINDA, "white"));
+        e.chip(274, 10, 122, "Recibidos  121", "#EEF2F7", TINTA);
+        // A bien with the drawing of its categoría, and where it went.
+        Pieza fondo = e.oculto(e.caja(16, 50, 32, 32, "#DBEAFE", "#DBEAFE", 8));
+        Pieza dibujo = e.oculto(e.icono(23, 57, "mdi2l-laptop", 18, "#1D4ED8"));
+        Pieza n = e.oculto(e.texto(58, 48, 220, "COMPUTADORA PORTÁTIL", 12, true, TINTA));
+        Pieza edificio = e.oculto(e.icono(56, 66, "mdi2o-office-building-outline", 12, GRIS));
+        Pieza a = e.oculto(e.texto(74, 68, 200, "de Tesorería a Catastro", 11, false, GRIS));
+        Pieza estado = e.oculto(e.chip(286, 56, 110, "Por recibir", AMBAR_F, AMBAR));
+        Pieza k = e.oculto(e.texto(16, 104, 380, "Con el mouse sobre el dibujo dice su categoría: «Equipo de cómputo»", 11, false, GRIS));
+        e.sube(fondo).sube(dibujo).sube(n).espera(120).sube(edificio).sube(a).espera(200).aparece(estado).espera(400)
+            .clic(por).junto(() -> e.desaparece(todos), () -> e.aparece(todosNo), () -> e.aparece(porSi))
+            .late(porSi).sube(k);
+        return e;
+    }
+
+    private static GuiaEscena movimientosALaVista() {
+        GuiaEscena e = new GuiaEscena("en Movimientos cada renglón dice de qué área a cuál, quién lo hizo y si ya lo recibieron");
+        Pieza f = e.oculto(e.chip(16, 14, 380, "Buscar · Tipo · Área · Categoría · Periodo", "#EEF2F7", TINTA));
+        Pieza n = e.oculto(e.texto(16, 56, 250, "TES/67 → DCAT/80", 13, true, GUINDA));
+        Pieza d = e.oculto(e.texto(16, 78, 250, "de Tesorería a Dirección de Catastro", 11, false, GRIS));
+        Pieza q = e.oculto(e.texto(16, 98, 250, "25 nov 10:44 · Patrimonio", 11, false, GRIS));
+        Pieza por = e.oculto(e.chip(286, 62, 110, "Por recibir", "#FEF3C7", "#78350F"));
+        Pieza rec = e.oculto(e.chip(286, 62, 110, "Recibido", "#D1FAE5", "#064E3B"));
+        e.sube(f).espera(200).sube(n).sube(d).sube(q).espera(150).aparece(por).espera(500)
+            .junto(() -> e.desaparece(por), () -> e.aparece(rec)).late(rec);
+        return e;
+    }
+
+    private static GuiaEscena resguardosALaVista() {
+        GuiaEscena e = new GuiaEscena("en Resguardos cada renglón dice quién, su cargo, cuántos bienes y cuál es el primero");
+        Pieza f = e.oculto(e.chip(16, 14, 380, "Vigentes  320 · Con temporales  4 · Cancelados  36", "#EEF2F7", TINTA));
+        Pieza n = e.oculto(e.texto(16, 56, 250, "11 bienes", 13, true, TINTA));
+        Pieza b = e.oculto(e.texto(16, 78, 250, "PRES/47 ESCRITORIO…  y 10 más", 11, false, GRIS));
+        Pieza q = e.oculto(e.texto(16, 98, 250, "RSG-2026-000357 · 1 dic 2026", 11, false, GRIS));
+        Pieza v = e.oculto(e.chip(286, 62, 110, "Vigente", "#D1FAE5", "#064E3B"));
+        e.sube(f).espera(200).sube(n).sube(b).sube(q).espera(150).aparece(v).late(v);
+        return e;
+    }
+
+    private static GuiaEscena categoriasJuntas() {
+        GuiaEscena e = new GuiaEscena("en Categorías, el nombre con su partida y una barra con cuántos bienes tiene");
+        Pieza c = e.oculto(e.caja(16, 18, 30, 30, "#EDE9FE", "#EDE9FE", 8));
+        Pieza n = e.oculto(e.texto(56, 18, 220, "Muebles de Oficina y Estantería", 12, true, TINTA));
+        Pieza p = e.oculto(e.texto(56, 36, 220, "Partida 511 · 1.2.4.1.1.511", 11, false, GRIS));
+        Pieza k = e.oculto(e.texto(16, 74, 60, "1,307", 14, true, TINTA));
+        Pieza pista = e.oculto(e.caja(82, 80, 300, 7, "#F1E4E8", "#F1E4E8", 4));
+        Pieza lleno = e.oculto(e.caja(82, 80, 300, 7, GUINDA, GUINDA, 4));
+        e.sube(c).sube(n).sube(p).espera(200).sube(k).aparece(pista).aparece(lleno).late(lleno);
+        return e;
+    }
+
+    private static GuiaEscena documentosALaVista() {
+        GuiaEscena e = new GuiaEscena("en Préstamos cada renglón dice el bien con su número, cuándo se devuelve y cuántos días faltan");
+        Pieza f = e.oculto(e.chip(16, 12, 380, "Buscar · Estado · Área · Periodo", "#EEF2F7", TINTA));
+        Pieza n = e.oculto(e.texto(16, 50, 220, "SILLAS NEGRAS CROMADAS", 12, true, TINTA));
+        Pieza c = e.oculto(e.texto(16, 68, 220, "RMP/70 · Jornada de vacunación", 11, false, GUINDA));
+        Pieza d = e.oculto(e.texto(232, 50, 90, "15 dic 2026", 12, false, TINTA));
+        Pieza q = e.oculto(e.texto(232, 68, 90, "faltan 12 días", 11, false, GRIS));
+        Pieza v = e.oculto(e.chip(320, 54, 80, "Prestado", VERDE_F, VERDE));
+        Pieza q2 = e.oculto(e.texto(232, 68, 90, "venció ayer", 11, true, AMBAR));
+        Pieza v2 = e.oculto(e.chip(320, 54, 80, "Vencido", AMBAR_F, AMBAR));
+        Pieza k = e.oculto(e.texto(16, 104, 380, "5 prestados · 1 vencido · 1 devuelto", 11, false, GRIS));
+        e.sube(f).espera(200).sube(n).sube(c).espera(150).sube(d).sube(q).aparece(v).espera(400)
+            .junto(() -> e.desaparece(q), () -> e.desaparece(v), () -> e.aparece(q2), () -> e.aparece(v2)).late(v2).sube(k);
+        return e;
+    }
+
+    private static GuiaEscena depreciacionTabla() {
+        GuiaEscena e = new GuiaEscena("en Depreciación, el bien con su categoría y área, lo que le queda de vida útil y una barra con lo depreciado");
+        Pieza n = e.oculto(e.texto(16, 22, 200, "ADAPTADOR MONTURA", 12, true, TINTA));
+        Pieza a = e.oculto(e.texto(16, 40, 200, "Cámaras · Comunicación Social", 11, false, GRIS));
+        Pieza v = e.oculto(e.texto(222, 22, 90, "3 años", 12, false, TINTA));
+        Pieza q = e.oculto(e.texto(222, 40, 90, "le queda 1 año", 11, false, GRIS));
+        Pieza m = e.oculto(e.texto(16, 80, 120, "$5,958.78", 13, true, TINTA));
+        Pieza pista = e.oculto(e.caja(140, 86, 200, 7, "#F1E4E8", "#F1E4E8", 4));
+        Pieza lleno = e.oculto(e.caja(140, 86, 88, 7, GUINDA, GUINDA, 4));
+        Pieza pct = e.oculto(e.texto(350, 80, 50, "44 %", 12, true, TINTA));
+        e.sube(n).sube(a).espera(150).sube(v).sube(q).espera(200).sube(m).aparece(pista).aparece(lleno).aparece(pct).late(lleno);
+        return e;
+    }
+
+    private static GuiaEscena tarjetasParejas() {
+        GuiaEscena e = new GuiaEscena("las tarjetas del Organigrama, de tres en tres y del mismo alto, con sus cifras dichas");
+        Pieza t1 = e.oculto(e.caja(16, 14, 120, 104, "white", GUINDA, 10));
+        Pieza t2 = e.oculto(e.caja(146, 14, 120, 104, "white", LINEA, 10));
+        Pieza t3 = e.oculto(e.caja(276, 14, 120, 104, "white", LINEA, 10));
+        Pieza c = e.oculto(e.texto(28, 28, 100, "312", 18, true, TINTA));
+        Pieza l = e.oculto(e.texto(28, 54, 100, "bienes", 11, false, GRIS));
+        Pieza a = e.oculto(e.chip(26, 84, 100, "1 alerta", "#FEE2E2", "#7F1D1D"));
+        e.junto(() -> e.sube(t1), () -> e.sube(t2), () -> e.sube(t3)).sube(c).sube(l).espera(200).aparece(a).late(a);
+        return e;
+    }
+
     private static GuiaEscena atajos() {
         GuiaEscena e = new GuiaEscena("los atajos del teclado: Ctrl + K busca, Ctrl + N crea, F2 abre las guías");
         Pieza c1 = e.tecla(20, 14, 48, "Ctrl"), k = e.tecla(74, 14, 34, "K"), c2 = e.tecla(20, 54, 48, "Ctrl"), n = e.tecla(74, 54, 34, "N"), f2 = e.tecla(74, 94, 34, "F2");
@@ -1171,6 +1336,55 @@ final class GuiaEscenas {
             Pieza t = e.oculto(e.texto(50, y, 170, q[k], 11.5, true, TINTA)), v = e.oculto(e.texto(50, y + 16, 260, d[k], 11, false, GRIS));
             e.junto(() -> e.aparece(p), () -> e.aparece(ic), () -> e.sube(t), () -> e.sube(v)).espera(220);
         }
+        return e;
+    }
+
+    // ── Auditoría (2-dic-2026) ───────────────────────────────────────────────
+
+    private static GuiaEscena auditoria() {
+        GuiaEscena e = new GuiaEscena("la Auditoría cuenta cada cosa en una frase, por día; al elegir una, al lado sale qué cambió: antes y ahora");
+        e.texto(12, 2, 120, "AYER", 10, true, GUINDA);
+        Pieza luz = e.oculto(e.caja(6, 18, 242, 46, ROSA, ROSA, 8));
+        String[][] r = {{"23:39", "mdi2s-swap-horizontal", "TES/12 SILLA pasó de", ANA + " a " + LUIS}, {"22:08", "mdi2p-plus", "Se registró TES/40", "TALADRO · Tesorería"}};
+        String[][] tono = {{DORADO_F, DORADO}, {VERDE_F, VERDE}};
+        Pieza primera = null;
+        for (int i = 0; i < 2; i++) {
+            double y = 22 + i * 50;
+            Pieza h = e.oculto(e.texto(12, y + 8, 40, r[i][0], 10, false, GRIS));
+            Pieza d = e.oculto(e.caja(48, y + 2, 26, 26, tono[i][0], tono[i][0], 13));
+            Pieza ic = e.oculto(e.icono(53, y + 7, r[i][1], 15, tono[i][1]));
+            Pieza t1 = e.oculto(e.texto(82, y, 166, r[i][2], 10.5, true, TINTA));
+            Pieza t2 = e.oculto(e.texto(82, y + 15, 166, r[i][3], 10.5, i == 0, i == 0 ? GUINDA : GRIS));
+            if (i == 0) primera = t1;
+            e.junto(() -> e.aparece(h), () -> e.aparece(d), () -> e.aparece(ic), () -> e.sube(t1), () -> e.sube(t2)).espera(160);
+        }
+        e.caja(258, 6, 146, 122, "white", LINEA, 10);
+        Pieza vacio = e.texto(268, 58, 130, "Elige un renglón", 10.5, false, GRIS);
+        Pieza q = e.oculto(e.texto(268, 14, 130, "QUÉ CAMBIÓ", 9.5, true, GRIS));
+        Pieza c = e.oculto(e.caja(266, 32, 130, 64, FONDO, LINEA, 8));
+        Pieza campo = e.oculto(e.texto(274, 37, 116, "Resguardante", 10, true, TINTA));
+        Pieza antes = e.oculto(e.texto(274, 53, 116, ANA, 10.5, false, "#8A94A6"));
+        Pieza ahora = e.oculto(e.texto(274, 71, 116, "→ " + LUIS, 10.5, true, TINTA));
+        e.espera(300).clic(primera).junto(() -> e.aparece(luz), () -> e.desaparece(vacio));
+        e.junto(() -> e.aparece(q), () -> e.sube(c), () -> e.sube(campo)).espera(120).sube(antes).espera(160).sube(ahora);
+        return e;
+    }
+
+    private static GuiaEscena conTeclado() {
+        GuiaEscena e = new GuiaEscena("con Tab llegas a cada barra de la gráfica y Enter abre sus bienes; el estado de un resguardo se lee completo");
+        e.texto(12, 2, 200, "Bienes por área", 11, true, TINTA);
+        String[] a = {"Seguridad Pública", "Obras Públicas", "Presidencia"};
+        double[] w = {150, 110, 74};
+        Pieza[] b = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double y = 24 + i * 26;
+            e.texto(12, y + 2, 110, a[i], 10, false, GRIS);
+            b[i] = e.caja(124, y, w[i], 18, i == 0 ? GUINDA : "#C9A3AF", i == 0 ? GUINDA : "#C9A3AF", 4);
+        }
+        Pieza tab = e.tecla(300, 26, 50, "Tab ⇥"), enter = e.tecla(300, 62, 64, "Enter ↵");
+        Pieza m1 = e.oculto(e.marco(b[0])), m2 = e.oculto(e.marco(b[1]));
+        Pieza ok = e.oculto(e.chip(124, 106, 210, "Bienes de Obras Públicas", VERDE_F, VERDE));
+        e.pulsa(tab).aparece(m1).espera(250).pulsa(tab).junto(() -> e.desaparece(m1), () -> e.aparece(m2)).espera(250).pulsa(enter).sube(ok);
         return e;
     }
 

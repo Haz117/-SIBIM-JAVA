@@ -29,7 +29,6 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.util.Duration;
 import javafx.geometry.Insets;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
@@ -50,35 +49,32 @@ public class MovimientosController {
         Preferences.userRoot().node("sibim/filters/movimientos");
     /** The table's widths, sort and reset: by column position, and the columns moved on 19-nov-2026
      *  (the old widths would land on other columns). -3 since 27-nov-2026: «Bien» got 40 px from
-     *  «Quién», and the widths every PC had saved by just using the screen would have kept it at 179. */
+     *  «Quién», and the widths every PC had saved by just using the screen would have kept it at 179.
+     *  -4 since 3-dic-2026: «Quién» went under the hour, so every column after it moved one place. */
     private static final Preferences STICKY_TABLA =
-        Preferences.userRoot().node("sibim/filters/movimientos-tabla-3");
+        Preferences.userRoot().node("sibim/filters/movimientos-tabla-4");
 
     @FXML private VBox rootPane;
-    @FXML private FlowPane filterBar;
-    @FXML private Button btnToggleFiltros;
+    @FXML private HBox filterBar;
     @FXML private VBox resumenBox;
     @FXML private Button btnToggleResumen;
     @FXML private TextField searchField;
-    @FXML private HBox tipoChipsBar;
+    @FXML private ComboBox<String> tipoFilter;
+    @FXML private ComboBox<String> periodoFilter;
+    @FXML private HBox fechasBox;
+    @FXML private Button btnClearFilters;
     @FXML private DatePicker desdeFilter;
     @FXML private DatePicker hastaFilter;
     @FXML private TableView<Movimiento> table;
-    @FXML private Button btnResetColumns;
     @FXML private TableColumn<Movimiento, String>  colProducto;
     @FXML private TableColumn<Movimiento, String>  colTipo;
     @FXML private TableColumn<Movimiento, Integer> colCantidad;
     @FXML private TableColumn<Movimiento, String>  colStock;
     @FXML private TableColumn<Movimiento, String>  colMotivo;
-    @FXML private TableColumn<Movimiento, String>  colUsuario;
     @FXML private TableColumn<Movimiento, java.time.LocalDateTime> colFecha;
     @FXML private TableColumn<Movimiento, String>  colEstado;
     @FXML private Label lblTotal;
     @FXML private ProgressIndicator spinner;
-    @FXML private Button btnNuevo;
-    @FXML private Button btnPresetHoy;
-    @FXML private Button btnPresetSemana;
-    @FXML private Button btnPresetMes;
     @FXML private ComboBox<Integer> pageSizeBox;
     @FXML private Label lblPage;
     @FXML private Button btnPrev;
@@ -100,15 +96,35 @@ public class MovimientosController {
     @FXML private Button btnPorRecibir;
     private Label pendientesBadge;
     @FXML private Label helpAjustes;
-    @FXML private Label helpResumen;
-    @FXML private Label helpTipoChips;
-    @FXML private Label helpFechaMov;
     @FXML private Label helpTotalMov;
     @FXML private Label helpEntradas;
     @FXML private Label helpSalidas;
     @FXML private ComboBox<String> categoriaFilter;
     @FXML private ComboBox<String> areaFilter;
+    /** Todos · Por recibir · Recibidos, with how many each has (4-dic-2026). */
+    @FXML private HBox pestanas;
+    private com.sibim.util.Pestanas<MovimientoRepository.Recepcion> tabs;
+    private MovimientoRepository.Recepcion recepcion;
     private static final String TODAS_LAS_AREAS = "Todas las áreas";
+    /** The tipo filter keeps the stored label («Entrada»…) and shows it in plural. */
+    private static final String TODOS = "Todos";
+    private static final java.util.Map<String, String> TIPOS = new java.util.LinkedHashMap<>();
+    static {
+        TIPOS.put(TODOS, "Todos los tipos");
+        TIPOS.put("Entrada", "Entradas");
+        TIPOS.put("Salida", "Salidas");
+        TIPOS.put("Ajuste", "Ajustes");
+        TIPOS.put("Transferencia", "Transferencias");
+    }
+    static final String TODO_EL_HISTORIAL = "Todo el historial";
+    static final String HOY = "Hoy";
+    static final String SIETE_DIAS = "Últimos 7 días";
+    static final String ESTE_MES = "Este mes";
+    static final String ENTRE_FECHAS = "Entre fechas…";
+    /** While the periodo list sets both dates (each one reloads by itself otherwise). */
+    private boolean poniendoFechas = false;
+    /** While the saved filters are put back: initialize() loads once afterwards. */
+    private boolean restaurando = false;
 
     private final MovimientoService movimientoService = new MovimientoService();
     private final ProductoService   productoService   = new ProductoService();
@@ -122,7 +138,6 @@ public class MovimientosController {
     private int currentPage = 0;
     private int pageSize    = 25;
     private int totalFiltered = 0;
-    private ToggleGroup tipoChipGroup;
     private String  pendingHighlightId;
     private Label   emptyStateMsg;
     private Label   emptyStateHint;
@@ -136,15 +151,15 @@ public class MovimientosController {
     public void initialize() {
         dataLoader = new MovimientosDataLoader(movimientoService);
 
-        if (btnToggleFiltros != null && filterBar != null)
-            DialogUtil.makeCollapsible("movimientos.filtros.colapsado", btnToggleFiltros, filterBar);
         if (btnToggleResumen != null && resumenBox != null)
             DialogUtil.makeCollapsible("movimientos.resumen.colapsado", btnToggleResumen, resumenBox,
                 "Mostrar resumen", "Ocultar resumen");
 
         setupTable();
+        setupTipoYPeriodo();
         setupFilters();
-        setupTipoChips();
+        setupIconos();
+        setupPestanas();
         setupPagination();
         setupHelpBadges();
         setupPermissions();
@@ -172,9 +187,51 @@ public class MovimientosController {
 
     // ── Setup helpers ──────────────────────────────────────────────────────────
 
+    /** A drawing in each filter and before each title, as in Bienes (4-dic-2026). */
+    private void setupIconos() {
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
+        com.sibim.util.ConIconos.campo(tipoFilter, "mdi2s-swap-horizontal");
+        com.sibim.util.ConIconos.campo(areaFilter, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.campo(categoriaFilter, "mdi2s-shape-outline");
+        com.sibim.util.ConIconos.campo(periodoFilter, "mdi2c-calendar-range");
+        com.sibim.util.ConIconos.titulo(colProducto, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(colTipo, "mdi2s-swap-horizontal");
+        com.sibim.util.ConIconos.titulo(colCantidad, "mdi2p-pound");
+        com.sibim.util.ConIconos.titulo(colStock, "mdi2s-swap-vertical");
+        com.sibim.util.ConIconos.titulo(colFecha, "mdi2c-calendar-outline");
+        com.sibim.util.ConIconos.titulo(colEstado, "mdi2c-clipboard-check-outline");
+        com.sibim.util.ConIconos.titulo(colMotivo, "mdi2f-file-document-edit-outline");
+    }
+
+    /** Todos · Por recibir · Recibidos over the table: the 133 por recibir were found by
+     *  reading the Estado of each row. */
+    private void setupPestanas() {
+        if (pestanas == null) return;
+        tabs = new com.sibim.util.Pestanas<>(pestanas);
+        tabs.agregar(null, "mdi2f-format-list-bulleted", "Todos",
+                "Todos los movimientos con los filtros de arriba", com.sibim.util.Pestanas.Tono.NORMAL)
+            .agregar(MovimientoRepository.Recepcion.POR_RECIBIR, "mdi2c-clock-outline", "Por recibir",
+                "Transferencias que el área que recibe el bien todavía no confirma que lo tiene",
+                com.sibim.util.Pestanas.Tono.AVISO)
+            .agregar(MovimientoRepository.Recepcion.RECIBIDOS, "mdi2c-check-circle-outline", "Recibidos",
+                "Transferencias que el área que recibe ya confirmó", com.sibim.util.Pestanas.Tono.NORMAL);
+        tabs.alCambiar(que -> {
+            if (que == recepcion) return;
+            recepcion = que;
+            currentPage = 0;
+            loadPage();
+        });
+    }
+
+    private void ponerPestanas(int[] n) {
+        if (tabs == null || n == null || n.length < 3) return;
+        tabs.numero(null, n[0]);
+        tabs.numero(MovimientoRepository.Recepcion.POR_RECIBIR, n[1]);
+        tabs.numero(MovimientoRepository.Recepcion.RECIBIDOS, n[2]);
+    }
+
     private void setupHelpBadges() {
-        for (Label badge : new Label[]{ helpAjustes, helpTotalMov, helpEntradas,
-                helpSalidas, helpResumen, helpTipoChips, helpFechaMov }) {
+        for (Label badge : new Label[]{ helpAjustes, helpTotalMov, helpEntradas, helpSalidas }) {
             if (badge != null) DialogUtil.enableClickToShowTooltip(badge);
         }
     }
@@ -184,7 +241,6 @@ public class MovimientosController {
         // confirm what they receive. "Pendientes" is Patrimonio's inbox of transfers
         // requested before the áreas stopped requesting them.
         boolean admin = SessionManager.isAdmin();
-        btnNuevo.setVisible(admin); btnNuevo.setManaged(admin);
         if (btnArrastrar != null) { btnArrastrar.setVisible(admin); btnArrastrar.setManaged(admin); }
         if (btnPendientes != null) {
             // Shown only while an old request is waiting (loadPendientesCount):
@@ -270,25 +326,46 @@ public class MovimientosController {
     }
 
     private void restoreStickyFilters() {
+        restaurando = true;
+        try {
+            restaurarFiltros();
+        } finally {
+            restaurando = false;
+        }
+    }
+
+    private void restaurarFiltros() {
         String savedSearch = STICKY.get("search", "");
         if (!savedSearch.isBlank() && searchField != null) searchField.setText(savedSearch);
+        // «Hoy», «Últimos 7 días» and «Este mes» are counted again from today; only
+        // «Entre fechas…» keeps the two dates it had.
+        String savedPeriodo = STICKY.get("periodo", "");
         String savedDesde = STICKY.get("desde", "");
         String savedHasta = STICKY.get("hasta", "");
-        if (!savedDesde.isBlank() && desdeFilter != null)
-            try { desdeFilter.setValue(LocalDate.parse(savedDesde)); } catch (Exception ignored) {
-                log.debug("Could not restore sticky 'desde' date filter value '{}'", savedDesde, ignored);
+        if (savedPeriodo.isBlank() && (!savedDesde.isBlank() || !savedHasta.isBlank())) savedPeriodo = ENTRE_FECHAS;
+        if (ENTRE_FECHAS.equals(savedPeriodo)) {
+            poniendoFechas = true;
+            try {
+                if (!savedDesde.isBlank()) desdeFilter.setValue(LocalDate.parse(savedDesde));
+                if (!savedHasta.isBlank()) hastaFilter.setValue(LocalDate.parse(savedHasta));
+            } catch (Exception ignored) {
+                log.debug("Could not restore sticky date filter values '{}' / '{}'", savedDesde, savedHasta, ignored);
+            } finally {
+                poniendoFechas = false;
             }
-        if (!savedHasta.isBlank() && hastaFilter != null)
-            try { hastaFilter.setValue(LocalDate.parse(savedHasta)); } catch (Exception ignored) {
-                log.debug("Could not restore sticky 'hasta' date filter value '{}'", savedHasta, ignored);
-            }
+        }
+        if (periodoFilter != null && periodoFilter.getItems().contains(savedPeriodo)) periodoFilter.setValue(savedPeriodo);
         String savedCategoria = STICKY.get("categoria", "");
         if (!savedCategoria.isBlank() && categoriaFilter != null) categoriaFilter.setValue(savedCategoria);
-        String savedTipo = STICKY.get("tipo", "Todos");
-        if (!savedTipo.equals("Todos") && tipoChipGroup != null)
-            tipoChipGroup.getToggles().stream()
-                .filter(t -> savedTipo.equals(((ToggleButton) t).getText()))
-                .findFirst().ifPresent(t -> t.setSelected(true));
+        String savedTipo = STICKY.get("tipo", TODOS);
+        if (tipoFilter != null && TIPOS.containsKey(savedTipo)) tipoFilter.setValue(savedTipo);
+        try {
+            String r = STICKY.get("recepcion", "");
+            recepcion = r.isBlank() ? null : MovimientoRepository.Recepcion.valueOf(r);
+        } catch (IllegalArgumentException e) {
+            recepcion = null;
+        }
+        if (tabs != null) tabs.elegir(recepcion);
     }
 
     private void setupTable() {
@@ -298,13 +375,12 @@ public class MovimientosController {
         MovimientosColumnSetup.configureCantidad(colCantidad);
         MovimientosColumnSetup.configureStock(colStock);
         MovimientosColumnSetup.configureMotivo(colMotivo);
-        MovimientosColumnSetup.configureUsuario(colUsuario);
         MovimientosColumnSetup.configureFecha(colFecha);
         MovimientosColumnSetup.configureEstado(colEstado);
         // «Qué cambió» too (27-nov-2026): with «Texto: Extra» it shrank to its title and the
         // transfer's números read «SGM/54 → SOP/2…».
         com.sibim.util.ColumnasLegibles.fijas(colTipo, colCantidad, colFecha, colEstado, colStock);
-        com.sibim.util.ColumnasLegibles.crecen(colProducto, colStock, colUsuario, colMotivo);
+        com.sibim.util.ColumnasLegibles.crecen(colProducto, colStock, colMotivo);
         MovimientosColumnSetup.configureRowFactory(table, () -> pendingHighlightId);
 
         table.getSortOrder().clear();
@@ -336,28 +412,75 @@ public class MovimientosController {
         table.setPlaceholder(emptyState);
         DialogUtil.setupColumnVisibilityMenu("movimientos.cols", table,
             List.of(colProducto, colTipo, colFecha));
-        DialogUtil.setupColumnReset(table, btnResetColumns, STICKY_TABLA);
+        Runnable restaurarColumnas = DialogUtil.captureColumnReset(table, STICKY_TABLA);
         DialogUtil.persistTableSort(table, STICKY_TABLA, "sort");
         DialogUtil.persistColumnWidths(table, STICKY_TABLA, "colW");
+        instalarMenuDeLaTabla(restaurarColumnas);
     }
 
-    private void setupTipoChips() {
-        tipoChipGroup = new ToggleGroup();
-        String[][] chips = {
-            {"Todos",         null},
-            {"Entrada",       "filter-chip-green"},
-            {"Salida",        "filter-chip-danger"},
-            {"Ajuste",        "filter-chip-amber"},
-            {"Transferencia", "filter-chip-teal"}
+    /** The table's «⋮» (its top-right corner): «Agregar o quitar piezas», which columns to show
+     *  and «Restaurar columnas». They were two buttons in a row of their own above the table,
+     *  and that row is three movements at 1366×768 (3-dic-2026). Right-click on the titles
+     *  still gives the columns too. */
+    private void instalarMenuDeLaTabla(Runnable restaurarColumnas) {
+        List<MenuItem> primero = new ArrayList<>();
+        if (SessionManager.isAdmin()) {
+            MenuItem piezas = new MenuItem("Agregar o quitar piezas…  (Ctrl+N)", new FontIcon("mdi2p-plus-minus"));
+            piezas.setOnAction(e -> onNuevoMovimiento());
+            primero.add(piezas);
+        }
+        com.sibim.util.MenuDeLaTabla.instalar(table, primero,
+            List.of(colCantidad, colStock, colEstado, colMotivo), restaurarColumnas,
+            "Agregar o quitar piezas, columnas que se ven y Restaurar columnas");
+    }
+
+    /** Tipo and periodo as lists in the one filter row (3-dic-2026): they were five chips and
+     *  «Desde / Hasta / Hoy / Semana / Mes» in a second row. */
+    private void setupTipoYPeriodo() {
+        tipoFilter.getItems().setAll(TIPOS.keySet());
+        tipoFilter.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(String t) { return t == null ? TIPOS.get(TODOS) : TIPOS.getOrDefault(t, t); }
+            @Override public String fromString(String s) {
+                return TIPOS.entrySet().stream().filter(e -> e.getValue().equals(s)).map(java.util.Map.Entry::getKey)
+                    .findFirst().orElse(TODOS);
+            }
+        });
+        tipoFilter.setValue(TODOS);
+        tipoFilter.valueProperty().addListener((o, a, b) -> { if (!restaurando) { currentPage = 0; applyFilters(); } });
+
+        periodoFilter.getItems().setAll(TODO_EL_HISTORIAL, HOY, SIETE_DIAS, ESTE_MES, ENTRE_FECHAS);
+        periodoFilter.setValue(TODO_EL_HISTORIAL);
+        periodoFilter.valueProperty().addListener((o, a, b) -> elegirPeriodo(b));
+    }
+
+    /** The dates of a periodo, counted from {@code hoy}; null for «Todo el historial» and for
+     *  «Entre fechas…», which keeps the ones written. */
+    static LocalDate[] fechasDe(String periodo, LocalDate hoy) {
+        if (periodo == null) return null;
+        return switch (periodo) {
+            case HOY        -> new LocalDate[]{ hoy, hoy };
+            case SIETE_DIAS -> new LocalDate[]{ hoy.minusDays(6), hoy };
+            case ESTE_MES   -> new LocalDate[]{ hoy.withDayOfMonth(1), hoy };
+            case TODO_EL_HISTORIAL -> new LocalDate[]{ null, null };
+            default -> null;
         };
-        for (String[] entry : chips) {
-            ToggleButton chip = new ToggleButton(entry[0]);
-            chip.setToggleGroup(tipoChipGroup);
-            chip.getStyleClass().add("filter-chip");
-            if (entry[1] != null) chip.getStyleClass().add(entry[1]);
-            if ("Todos".equals(entry[0])) chip.setSelected(true);
-            chip.setOnAction(e -> { currentPage = 0; applyFilters(); });
-            tipoChipsBar.getChildren().add(chip);
+    }
+
+    private void elegirPeriodo(String periodo) {
+        boolean entre = ENTRE_FECHAS.equals(periodo);
+        if (fechasBox != null) { fechasBox.setVisible(entre); fechasBox.setManaged(entre); }
+        LocalDate[] f = fechasDe(periodo, LocalDate.now());
+        if (f != null) {
+            poniendoFechas = true;
+            try {
+                desdeFilter.setValue(f[0]);
+                hastaFilter.setValue(f[1]);
+            } finally {
+                poniendoFechas = false;
+            }
+            if (!restaurando) { currentPage = 0; loadData(); }
+        } else if (entre && !restaurando) {
+            Platform.runLater(() -> desdeFilter.requestFocus());
         }
     }
 
@@ -365,8 +488,8 @@ public class MovimientosController {
         SearchUtils.debounce(searchField, 280, q -> { currentPage = 0; applyFilters(); });
         desdeFilter.setConverter(FormatUtils.datePickerConverter());
         hastaFilter.setConverter(FormatUtils.datePickerConverter());
-        desdeFilter.valueProperty().addListener((o, a, b) -> { currentPage = 0; loadData(); setActivePreset(null); });
-        hastaFilter.valueProperty().addListener((o, a, b) -> { currentPage = 0; loadData(); setActivePreset(null); });
+        desdeFilter.valueProperty().addListener((o, a, b) -> { if (!poniendoFechas) { currentPage = 0; loadData(); } });
+        hastaFilter.valueProperty().addListener((o, a, b) -> { if (!poniendoFechas) { currentPage = 0; loadData(); } });
         if (categoriaFilter != null)
             categoriaFilter.valueProperty().addListener((o, a, b) -> { currentPage = 0; applyFilters(); });
         if (areaFilter != null) {
@@ -403,7 +526,7 @@ public class MovimientosController {
         int limit  = pageSize == Integer.MAX_VALUE ? Integer.MAX_VALUE : pageSize;
         int offset = currentPage * (pageSize == Integer.MAX_VALUE ? 0 : pageSize);
 
-        dataLoader.loadData(desde, hasta, query, tipo, categoria, areaElegida(), limit, offset,
+        dataLoader.loadData(desde, hasta, query, tipo, categoria, areaElegida(), recepcion, limit, offset,
             r -> {
                 loading.set(false);
                 if (skeletonPulse != null) { skeletonPulse.stop(); skeletonPulse = null; }
@@ -420,10 +543,12 @@ public class MovimientosController {
                 AnimationUtils.staggerTableRows(table);
                 updateTablePage();
                 updateMovStats(r.stats());
+                ponerPestanas(r.pestanas());
 
                 boolean hasFilters = hasActiveFilters();
                 updateEmptyState(hasFilters);
                 if (btnEmptyLimpiar != null) { btnEmptyLimpiar.setVisible(hasFilters); btnEmptyLimpiar.setManaged(hasFilters); }
+                if (btnClearFilters != null) { btnClearFilters.setVisible(hasFilters); btnClearFilters.setManaged(hasFilters); }
                 if (spinner != null) { spinner.setVisible(false); spinner.setManaged(false); }
                 if (refreshing) { NotificacionUtil.info(table.getScene(), "Lista actualizada"); refreshing = false; }
             },
@@ -450,26 +575,29 @@ public class MovimientosController {
         STICKY.put("desde",     desde          != null ? desde.toString()    : "");
         STICKY.put("hasta",     hasta          != null ? hasta.toString()    : "");
         STICKY.put("categoria", categoria      != null ? categoria           : "");
-        STICKY.put("tipo",      tipo           != null ? tipo                : "Todos");
+        STICKY.put("tipo",      tipo           != null ? tipo                : TODOS);
+        STICKY.put("periodo",   periodoFilter  != null && periodoFilter.getValue() != null ? periodoFilter.getValue() : "");
+        STICKY.put("recepcion", recepcion      != null ? recepcion.name()    : "");
 
-        dataLoader.loadPage(desde, hasta, query, tipo, categoria, areaElegida(), limit, offset,
+        dataLoader.loadPage(desde, hasta, query, tipo, categoria, areaElegida(), recepcion, limit, offset,
             r -> {
                 totalFiltered = r.count();
+                ponerPestanas(r.pestanas());
                 filteredData.setAll(r.page());
                 AnimationUtils.staggerTableRows(table);
                 updateTablePage();
                 boolean hasFilters = hasActiveFilters();
                 updateEmptyState(hasFilters);
                 if (btnEmptyLimpiar != null) { btnEmptyLimpiar.setVisible(hasFilters); btnEmptyLimpiar.setManaged(hasFilters); }
+                if (btnClearFilters != null) { btnClearFilters.setVisible(hasFilters); btnClearFilters.setManaged(hasFilters); }
             },
             err -> NotificacionUtil.error(table.getScene(), "No se pudo cargar la página")
         );
     }
 
     private String getSelectedTipoLabel() {
-        if (tipoChipGroup == null) return "Todos";
-        Toggle t = tipoChipGroup.getSelectedToggle();
-        return t == null ? "Todos" : ((ToggleButton) t).getText();
+        String t = tipoFilter != null ? tipoFilter.getValue() : null;
+        return t == null ? TODOS : t;
     }
 
     private boolean hasActiveFilters() {
@@ -478,8 +606,8 @@ public class MovimientosController {
         LocalDate desde = desdeFilter    != null ? desdeFilter.getValue()     : null;
         LocalDate hasta = hastaFilter    != null ? hastaFilter.getValue()     : null;
         String cat      = categoriaFilter != null ? categoriaFilter.getValue() : null;
-        return !query.isBlank() || !tipo.equals("Todos") || desde != null || hasta != null || cat != null
-            || areaElegida() != null;
+        return !query.isBlank() || !tipo.equals(TODOS) || desde != null || hasta != null || cat != null
+            || areaElegida() != null || recepcion != null;
     }
 
     /** The área picked in the filter, or null for all of them. */
@@ -656,34 +784,6 @@ public class MovimientosController {
         );
     }
 
-    @FXML private void onPresetHoy() {
-        LocalDate hoy = LocalDate.now();
-        desdeFilter.setValue(hoy); hastaFilter.setValue(hoy);
-        setActivePreset(btnPresetHoy);
-    }
-    @FXML private void onPresetSemana() {
-        LocalDate hoy = LocalDate.now();
-        desdeFilter.setValue(hoy.minusDays(6)); hastaFilter.setValue(hoy);
-        setActivePreset(btnPresetSemana);
-    }
-    @FXML private void onPresetMes() {
-        LocalDate hoy = LocalDate.now();
-        desdeFilter.setValue(hoy.withDayOfMonth(1)); hastaFilter.setValue(hoy);
-        setActivePreset(btnPresetMes);
-    }
-    @FXML private void onLimpiarFechas() {
-        desdeFilter.setValue(null); hastaFilter.setValue(null);
-        setActivePreset(null);
-    }
-
-    private void setActivePreset(Button active) {
-        for (Button b : new Button[]{btnPresetHoy, btnPresetSemana, btnPresetMes}) {
-            if (b == null) continue;
-            b.getStyleClass().remove("btn-preset-active");
-            if (b == active) b.getStyleClass().add("btn-preset-active");
-        }
-    }
-
     @FXML private void onNuevoMovimiento() {
         if (!SessionManager.isAdmin()) return;   // movements are Patrimonio's alone
         showMovimientoDialog(null, null, null);
@@ -729,18 +829,22 @@ public class MovimientosController {
 
     @FXML
     private void onClearFilters() {
-        if (searchField    != null) searchField.clear();
-        if (desdeFilter    != null) desdeFilter.setValue(null);
-        if (hastaFilter    != null) hastaFilter.setValue(null);
-        if (categoriaFilter != null) categoriaFilter.setValue(null);
-        if (areaFilter != null) areaFilter.setValue(null);
-        setActivePreset(null);
-        if (tipoChipGroup != null)
-            tipoChipGroup.getToggles().stream()
-                .filter(t -> "Todos".equals(((ToggleButton) t).getText()))
-                .findFirst().ifPresent(t -> t.setSelected(true));
+        poniendoFechas = true;
+        try {
+            if (searchField    != null) searchField.clear();
+            if (periodoFilter  != null) periodoFilter.setValue(TODO_EL_HISTORIAL);
+            if (desdeFilter    != null) desdeFilter.setValue(null);
+            if (hastaFilter    != null) hastaFilter.setValue(null);
+            if (categoriaFilter != null) categoriaFilter.setValue(null);
+            if (areaFilter != null) areaFilter.setValue(null);
+            if (tipoFilter != null) tipoFilter.setValue(TODOS);
+            recepcion = null;
+            if (tabs != null) tabs.elegir(null);
+        } finally {
+            poniendoFechas = false;
+        }
         STICKY.put("search", ""); STICKY.put("desde", ""); STICKY.put("hasta", "");
-        STICKY.put("categoria", ""); STICKY.put("tipo", "Todos");
+        STICKY.put("categoria", ""); STICKY.put("tipo", TODOS); STICKY.put("periodo", "");
         currentPage = 0;
         loadData();
     }

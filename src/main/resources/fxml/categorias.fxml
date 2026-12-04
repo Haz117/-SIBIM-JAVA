@@ -26,20 +26,11 @@
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar lista de categorías (F5)"/></tooltip>
         </Button>
-        <Button fx:id="btnResetColumns" styleClass="btn-icon-only" contentDisplay="GRAPHIC_ONLY"
-                accessibleText="Restaurar columnas">
-            <graphic><FontIcon iconLiteral="mdi2t-table-refresh" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Restaurar columnas de la tabla a su configuración original (orden, ancho y visibilidad)"
-                              wrapText="true" maxWidth="260"/></tooltip>
-        </Button>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Muestra u oculta las tarjetas de resumen para dar más espacio a la tabla" wrapText="true" maxWidth="240"/></tooltip>
         </Button>
-        <Label fx:id="helpResumen" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Oculta las tarjetas de resumen para darle más espacio a la tabla — se puede volver a mostrar con el mismo botón." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Button fx:id="btnNueva" text="Nueva Categoría" onAction="#onNuevaCategoria" styleClass="btn-primary"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2p-plus" styleClass="btn-icon"/></graphic>
@@ -109,22 +100,11 @@
     </HBox>
     </VBox>
 
-    <!-- ══ SECCIÓN TABLA ════════════════════════════════════════════ -->
-    <HBox alignment="CENTER_LEFT" spacing="10">
-        <Region styleClass="dash-section-bar-teal"/>
-        <Label text="LISTADO DE CATEGORÍAS" styleClass="dash-section-label"/>
-        <Label fx:id="helpCategorias" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Las categorías clasifican los bienes del inventario (Mobiliario, Vehículos, etc.). La columna Bienes cuenta cuántos bienes activos tiene cada una; solo se puede eliminar una categoría si no tiene bienes asignados." wrapText="true" maxWidth="280"/></tooltip>
-        </Label>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="lblTotal" text="0 categorías" styleClass="muted"/>
-    </HBox>
-
-    <!-- ══ FILTER BAR ════════════════════════════════════════════════ -->
+    <!-- ══ FILTER BAR (3-dic-2026, «A»: the count at its right, no «LISTADO DE CATEGORÍAS» row) ══ -->
     <HBox spacing="10" alignment="CENTER_LEFT" styleClass="filter-bar, filter-bar-teal">
-        <StackPane prefWidth="280">
+        <StackPane prefWidth="300" minWidth="140">
             <TextField fx:id="searchField"
-                       promptText="Buscar por nombre o descripción..."
+                       promptText="Buscar por nombre, partida o descripción…"
                        maxWidth="Infinity" styleClass="search-field"/>
             <Button fx:id="btnClearSearch" text="" styleClass="search-clear-btn"
                     StackPane.alignment="CENTER_RIGHT" visible="false"
@@ -134,16 +114,14 @@
             </Button>
         </StackPane>
         <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="lblTotal" text="0 categorías" styleClass="muted" minWidth="-Infinity"/>
     </HBox>
 
-    <!-- ══ DATA TABLE ════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table" tableMenuButtonVisible="true">
+    <!-- ══ DATA TABLE: as tall as its rows; the rest stays below it ══ -->
+    <TableView fx:id="table" styleClass="data-table, cat-tabla" tableMenuButtonVisible="true" minHeight="160">
         <columns>
-            <TableColumn fx:id="colColor"       text="Color"       prefWidth="140" minWidth="138" sortable="false"/>
-            <TableColumn fx:id="colIcono"       text="Ícono"       prefWidth="70"  sortable="false"/>
-            <TableColumn fx:id="colNombre"      text="Nombre"      prefWidth="200" sortable="true"/>
-            <TableColumn fx:id="colDescripcion" text="Descripción" prefWidth="310" sortable="true"/>
-            <TableColumn fx:id="colProductos"   text="Bienes"      prefWidth="80"  sortable="true"/>
+            <TableColumn fx:id="colCategoria" text="Categoría" prefWidth="480" minWidth="260" maxWidth="560" sortable="true"/>
+            <TableColumn fx:id="colProductos" text="Bienes"    prefWidth="320" minWidth="150" sortable="true"/>
         </columns>
         <placeholder>
             <VBox alignment="CENTER" spacing="8">
@@ -153,6 +131,7 @@
             </VBox>
         </placeholder>
     </TableView>
+    <Region VBox.vgrow="ALWAYS" minHeight="0"/>
 
     <!-- ══ BOTTOM ACTION BAR ══════════════════════════════════════════ -->
     <HBox spacing="8" alignment="CENTER_LEFT" styleClass="bottom-action-bar">

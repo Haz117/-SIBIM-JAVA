@@ -2,11 +2,9 @@ package com.sibim.controller;
 
 import com.sibim.model.Producto;
 import com.sibim.service.MovimientoService;
-import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.DialogUtil;
-import com.sibim.util.NotificacionUtil;
 import com.sibim.util.PaginationUtils;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -32,14 +30,17 @@ import java.util.function.Supplier;
 class ProductosTableManager {
 
     private final TableView<Producto> table;
-    private final TableColumn<Producto, String> colFoto;
     private final TableColumn<Producto, String> colNombre;
     private final TableColumn<Producto, String> colCodigo;
     private final TableColumn<Producto, String> colCategoria;
     private final TableColumn<Producto, String> colArea;
+    private final TableColumn<Producto, String> colResguardante;
     private final TableColumn<Producto, Integer> colStock;
-    private final TableColumn<Producto, String> colValor;
+    private final TableColumn<Producto, java.math.BigDecimal> colValor;
+    private final TableColumn<Producto, String> colEstadoFisico;
     private final TableColumn<Producto, String> colEstado;
+    /** The bienes of the page in a resguardo in force (null: it can't be known). */
+    private final Supplier<java.util.Set<String>> enResguardo;
     private final ComboBox<Integer> pageSizeBox;
     private final Label lblTotal;
     private final Label lblPage;
@@ -78,14 +79,16 @@ class ProductosTableManager {
 
     ProductosTableManager(
             TableView<Producto> table,
-            TableColumn<Producto, String> colFoto,
             TableColumn<Producto, String> colNombre,
             TableColumn<Producto, String> colCodigo,
             TableColumn<Producto, String> colCategoria,
             TableColumn<Producto, String> colArea,
+            TableColumn<Producto, String> colResguardante,
             TableColumn<Producto, Integer> colStock,
-            TableColumn<Producto, String> colValor,
+            TableColumn<Producto, java.math.BigDecimal> colValor,
+            TableColumn<Producto, String> colEstadoFisico,
             TableColumn<Producto, String> colEstado,
+            Supplier<java.util.Set<String>> enResguardo,
             ComboBox<Integer> pageSizeBox,
             Label lblTotal, Label lblPage,
             Button btnPrev, Button btnNext,
@@ -108,14 +111,16 @@ class ProductosTableManager {
             ReporteService reporteService,
             MovimientoService movimientoService) {
         this.table = table;
-        this.colFoto = colFoto;
         this.colNombre = colNombre;
         this.colCodigo = colCodigo;
         this.colCategoria = colCategoria;
         this.colArea = colArea;
+        this.colResguardante = colResguardante;
         this.colStock = colStock;
         this.colValor = colValor;
+        this.colEstadoFisico = colEstadoFisico;
         this.colEstado = colEstado;
+        this.enResguardo = enResguardo;
         this.pageSizeBox = pageSizeBox;
         this.lblTotal = lblTotal;
         this.lblPage = lblPage;
@@ -146,13 +151,25 @@ class ProductosTableManager {
     /** Full table setup — called once from initialize(). */
     void setup() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        ProductosColumnSetup.configureFoto(colFoto, table, thumbnailCache, log);
-        ProductosColumnSetup.configureNombre(colNombre);
+        // 4-dic-2026, «A»: the photo inside the bien, with its categoría's icon in a corner.
+        ProductosCeldas.bien(colNombre, thumbnailCache, log, !com.sibim.session.Permisos.veValores());
         ProductosColumnSetup.configureCodigo(colCodigo);
-        ProductosColumnSetup.configureCategoria(colCategoria);
+        ProductosCeldas.categoria(colCategoria);
+        ProductosCeldas.quien(colResguardante, enResguardo);
         ProductosColumnSetup.configureArea(colArea);
-        ProductosColumnSetup.configureStockYValor(colStock, colValor);
+        ProductosColumnSetup.configureStock(colStock);
+        ProductosCeldas.costo(colValor);
+        ProductosCeldas.estadoFisico(colEstadoFisico);
         ProductosColumnSetup.configureEstado(colEstado);
+        // Each title with its drawing, as the tabs and the filters.
+        titulo(colNombre, "mdi2c-cube-outline");
+        titulo(colCodigo, "mdi2b-barcode");
+        titulo(colCategoria, "mdi2s-shape-outline");
+        titulo(colResguardante, "mdi2a-account-outline");
+        titulo(colArea, "mdi2o-office-building-outline");
+        titulo(colValor, "mdi2c-currency-usd");
+        titulo(colEstadoFisico, "mdi2c-clipboard-check-outline");
+        titulo(colEstado, "mdi2s-shield-check-outline");
         ProductosColumnSetup.configureRowFactory(table, pendingHighlightIdSupplier);
         setupTableListeners();
         table.setContextMenu(ProductosContextMenu.build(
@@ -161,16 +178,19 @@ class ProductosTableManager {
             exportarEtiquetaFisica, onEdit, onDelete));
         setupEmptyState();
         setupPagination();
-        // A dirección sees only its own área: the column said the same on every row and
-        // took the room of the name. Hidden by default; the header menu shows it again.
-        if (com.sibim.session.SessionManager.isDireccion()) colArea.setVisible(false);
-        // Right-click on header → toggle secondary columns
-        // 18-nov-2026: 1 of 2,961 bienes has a garantía and 47 more than one piece; at
-        // 1366 px «Garantía» (all «—») and «Cantidad» (all «1») took ~200 px while the
-        // categoría read «Cámaras …». Garantía starts hidden and comes back from this menu.
-        // «Cant.» too since 1-dic-2026 (1 in almost all): the pieces of a lot are said under its name.
-        DialogUtil.setupColumnVisibilityMenu("bienes.cols", table,
-            List.of(colFoto, colNombre));
+        // Right-click on header → toggle secondary columns; the ⋮ of the table too (controller).
+        // 18-nov-2026: 1 of 2,961 bienes has a garantía and 47 more than one piece: Garantía and
+        // «Cant.» start hidden (the pieces of a lot are said under its costo). 4-dic-2026: Código
+        // is under the name and Área under the person, so they start hidden too; «bienes.cols-2»
+        // so that the columns chosen for the old table don't hide the new ones.
+        DialogUtil.setupColumnVisibilityMenu("bienes.cols-2", table, List.of(colNombre));
+    }
+
+    private static void titulo(TableColumn<Producto, ?> col, String icono) {
+        if (col == null) return;
+        FontIcon f = new FontIcon(icono);
+        f.getStyleClass().add("col-titulo-icono");
+        col.setGraphic(f);
     }
 
     private void setupTableListeners() {

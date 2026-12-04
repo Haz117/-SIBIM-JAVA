@@ -83,24 +83,60 @@ class ConfiguracionBackupManager {
 
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Restaurar desde un archivo de respaldo");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON", "*.json"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Respaldo de SIBIM (*.json)", "*.json"));
+        // The daily ones of this PC are where it looks first.
+        File automaticos = com.sibim.service.RespaldoAutomatico.carpeta().toFile();
+        if (automaticos.isDirectory()) chooser.setInitialDirectory(automaticos);
         File origen = chooser.showOpenDialog(MainApp.getPrimaryStage());
         if (origen == null) return;
 
-        if (!ConfirmacionUtil.confirmarPeligro("Restaurar base de datos",
-                "Esto reemplaza TODOS los datos actuales (bienes, movimientos, usuarios, categorías, "
-                + "auditoría y conteos) con el contenido de \"" + origen.getName() + "\". "
-                + "Esta acción no se puede deshacer. ¿Continuar?", "Restaurar y reemplazar"))
-            return;
-
+        // The password first, to say what the backup holds before asking to replace everything.
         Optional<char[]> passwordOpt = promptBackupPassword(false);
         if (passwordOpt.isEmpty()) return;
         char[] password = passwordOpt.get();
 
-        DialogUtil.runAsyncWithProgress(scene(), "Restaurando base de datos…",
-            () -> { backupService.restore(origen, password); Arrays.fill(password, '\0'); return null; },
+        DialogUtil.runAsyncWithProgress(scene(), "Abriendo el respaldo…",
+            () -> new BackupService.Contenido[]{ backupService.contenido(origen, password), backupService.actual() },
+            c -> confirmarYRestaurar(origen, password, c[0], c[1]),
+            e -> {
+                Arrays.fill(password, '\0');
+                NotificacionUtil.error(scene(), mensajeDe(e, "No se pudo abrir el respaldo"));
+            });
+    }
+
+    private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
+
+    /** Says what the backup has against what there is now; before replacing, a copy of what there
+     *  is now goes, with the same password, next to the daily backups: the way back if the file
+     *  was the wrong one («esta acción no se puede deshacer» was all there was). */
+    private void confirmarYRestaurar(File origen, char[] password, BackupService.Contenido respaldo, BackupService.Contenido hoy) {
+        String deCuando = respaldo.exportadoEn() != null ? "del " + respaldo.exportadoEn().format(FECHA_HORA) : "sin fecha";
+        if (!ConfirmacionUtil.confirmarPeligro("Restaurar base de datos",
+                "El respaldo «" + origen.getName() + "» es " + deCuando + " y tiene " + cuenta(respaldo) + ".\n"
+                + "Hoy hay " + cuenta(hoy) + ".\n\n"
+                + "Se reemplaza todo con el respaldo: lo que se hizo después se pierde, en todas las computadoras. "
+                + "Antes, SIBIM guarda una copia de lo de hoy (con esta misma contraseña) en:\n"
+                + com.sibim.service.RespaldoAutomatico.carpeta() + "\n\n¿Restaurar?", "Restaurar y reemplazar")) {
+            Arrays.fill(password, '\0');
+            return;
+        }
+        File copia = com.sibim.service.RespaldoAutomatico.carpeta().resolve("antes-de-restaurar-"
+            + java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".json").toFile();
+        DialogUtil.runAsyncWithProgress(scene(), "Guardando una copia de lo de hoy y restaurando…",
+            () -> {
+                try {
+                    java.nio.file.Files.createDirectories(copia.toPath().getParent());
+                    // Without the copy, nothing is replaced.
+                    backupService.backup(copia, password);
+                    backupService.restore(origen, password);
+                    return null;
+                } finally {
+                    Arrays.fill(password, '\0');
+                }
+            },
             v -> {
                 NotificacionUtil.restauracionCompletada(scene(), origen.getName());
+                NotificacionUtil.info(scene(), "Lo de antes quedó en " + copia.getName());
                 PauseTransition delay =
                     new PauseTransition(Duration.seconds(2));
                 delay.setOnFinished(e -> {
@@ -110,14 +146,19 @@ class ConfiguracionBackupManager {
                 });
                 delay.play();
             },
-            e -> {
-                Arrays.fill(password, '\0');
-                NotificacionUtil.error(scene(),
-                    e instanceof BackupEncryption.WrongPasswordException
-                        ? "Contraseña incorrecta para este respaldo"
-                        : e instanceof SQLException ? e.getMessage() : "No se pudo restaurar el respaldo");
-            }
+            e -> NotificacionUtil.error(scene(), mensajeDe(e, "No se pudo restaurar el respaldo; la base quedó como estaba"))
         );
+    }
+
+    static String cuenta(BackupService.Contenido c) {
+        return com.sibim.util.FormatUtils.miles(c.bienes()) + " bienes, "
+            + com.sibim.util.FormatUtils.miles(c.resguardos()) + " resguardos y "
+            + com.sibim.util.FormatUtils.miles(c.movimientos()) + " movimientos";
+    }
+
+    private static String mensajeDe(Throwable e, String otro) {
+        return e instanceof BackupEncryption.WrongPasswordException ? "Contraseña incorrecta para este respaldo"
+            : e instanceof SQLException || e instanceof java.io.IOException ? e.getMessage() : otro;
     }
 
     private javafx.scene.Scene scene() {
@@ -203,7 +244,7 @@ class ConfiguracionBackupManager {
         form.setPadding(new Insets(18, 22, 20, 22));
         dialog.getDialogPane().setContent(new VBox(header, form));
 
-        ButtonType btnOk = new ButtonType(confirmar ? "Cifrar y guardar" : "Restaurar", ButtonBar.ButtonData.OK_DONE);
+        ButtonType btnOk = new ButtonType(confirmar ? "Cifrar y guardar" : "Abrir el respaldo", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().setAll(btnOk, ButtonType.CANCEL);
         Node okBtn = dialog.getDialogPane().lookupButton(btnOk);
         DialogUtil.styleButton(dialog.getDialogPane(), btnOk, AppColors.PRIMARY_D);

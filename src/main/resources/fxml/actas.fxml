@@ -19,19 +19,27 @@
             <Label text="Documentos para cambio de administración · captura el inventario completo" styleClass="page-subtitle"/>
         </VBox>
         <ProgressIndicator fx:id="spinner" prefWidth="22" prefHeight="22" visible="false" managed="false"/>
-        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost"
+        <Button text="Actualizar" onAction="#onRefresh" styleClass="btn-ghost, cede-primero"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2r-refresh" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Actualizar lista de actas desde la base de datos"/></tooltip>
         </Button>
+        <!-- 3-dic-2026 («A»): up here as in Resguardos; it was beside the search. -->
+        <MenuButton fx:id="btnExportarPdf" text="Exportar" styleClass="btn-secondary, cede-primero"
+                    contentDisplay="LEFT" graphicTextGap="8">
+            <graphic><FontIcon iconLiteral="mdi2d-download" styleClass="btn-icon"/></graphic>
+            <tooltip><Tooltip text="El PDF del acta seleccionada" wrapText="true" maxWidth="240"/></tooltip>
+            <items>
+                <MenuItem text="PDF" onAction="#onExportarPdf">
+                    <graphic><FontIcon iconLiteral="mdi2f-file-pdf-box" styleClass="report-export-icon-pdf"/></graphic>
+                </MenuItem>
+            </items>
+        </MenuButton>
         <Separator orientation="VERTICAL"/>
         <Button fx:id="btnToggleResumen" styleClass="btn-secondary" contentDisplay="LEFT" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2c-chevron-up" styleClass="btn-icon"/></graphic>
             <tooltip><Tooltip text="Muestra u oculta las tarjetas de resumen para dar más espacio a la tabla" wrapText="true" maxWidth="240"/></tooltip>
         </Button>
-        <Label fx:id="helpResumen" text="?" styleClass="help-badge">
-            <tooltip><Tooltip text="Oculta las tarjetas de resumen para darle más espacio a la tabla — se puede volver a mostrar con el mismo botón." wrapText="true" maxWidth="260"/></tooltip>
-        </Label>
         <Button fx:id="btnNueva" text="Nueva Acta" onAction="#onNuevaActa" styleClass="btn-primary"
                 contentDisplay="LEFT" graphicTextGap="8">
             <graphic><FontIcon iconLiteral="mdi2p-plus" styleClass="btn-icon"/></graphic>
@@ -69,32 +77,30 @@
     </HBox>
     </VBox>
 
-    <!-- ══ TOOLBAR ════════════════════════════════════════════════════ -->
-    <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10" styleClass="filter-bar, filter-bar-blue">
-        <TextField fx:id="searchField" promptText="Folio, persona o área…"
-                   styleClass="search-field" HBox.hgrow="ALWAYS"/>
-        <MenuButton fx:id="btnExportarPdf" text="Exportar" minWidth="-Infinity" styleClass="btn-secondary"
-                    contentDisplay="LEFT" graphicTextGap="8">
-            <graphic><FontIcon iconLiteral="mdi2d-download-outline" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Exportar el registro de actas visible" wrapText="true" maxWidth="240"/></tooltip>
-            <items>
-                <MenuItem text="PDF" onAction="#onExportarPdf">
-                    <graphic><FontIcon iconLiteral="mdi2f-file-pdf-box" styleClass="report-export-icon-pdf"/></graphic>
-                </MenuItem>
-            </items>
-        </MenuButton>
-    </HBox>
+    <!-- ══ FILTERS (3-dic-2026, «A», as Resguardos): the search and the periodo, the count at the
+         right; «Entre fechas…» opens the two dates in a second row. ══ -->
+    <VBox spacing="8" styleClass="filter-bar, filter-bar-blue">
+        <HBox fx:id="filterBar" alignment="CENTER_LEFT" spacing="10">
+            <TextField fx:id="searchField" promptText="Folio, persona o área…" styleClass="search-field"
+                       prefWidth="300" minWidth="140" maxWidth="420" HBox.hgrow="SOMETIMES"/>
+            <Region fx:id="espacioCuenta" HBox.hgrow="ALWAYS"/>
+            <!-- «3 actas»: it was «3 registros» loose above the table. -->
+            <Label fx:id="lblCuenta" styleClass="muted-sm" minWidth="-Infinity"/>
+        </HBox>
+        <HBox fx:id="fechasBox" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false"/>
+    </VBox>
 
-    <!-- ══ TABLE ══════════════════════════════════════════════════════ -->
-    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table">
+    <!-- ══ TABS: Todas · De una persona · De un área · Del municipio with how many (4-dic-2026) ══ -->
+    <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
+
+    <!-- ══ TABLE: two lines a row; «Columnas» and «Restaurar columnas» in its ⋮ ══ -->
+    <TableView fx:id="table" VBox.vgrow="ALWAYS" styleClass="data-table, doc-tabla" tableMenuButtonVisible="true">
         <columns>
-            <TableColumn fx:id="colNumero"    text="Folio"      prefWidth="140" minWidth="132"/>
-            <TableColumn fx:id="colDe"        text="De"         prefWidth="200"/>
-            <TableColumn fx:id="colSaliente"  text="Entrega"    prefWidth="190"/>
-            <TableColumn fx:id="colEntrante"  text="Recibe"     prefWidth="190"/>
-            <TableColumn fx:id="colFecha"     text="Fecha"      prefWidth="100"/>
-            <TableColumn fx:id="colBienes"    text="Bienes"     prefWidth="70"/>
-            <TableColumn fx:id="colValor"     text="Valor Total" prefWidth="130"/>
+            <TableColumn fx:id="colDe"        text="Qué se entrega" prefWidth="330" minWidth="220"/>
+            <TableColumn fx:id="colSaliente"  text="Entrega"        prefWidth="250" minWidth="150" maxWidth="340"/>
+            <TableColumn fx:id="colEntrante"  text="Recibe"         prefWidth="250" minWidth="150" maxWidth="340"/>
+            <TableColumn fx:id="colBienes"    text="Bienes"         prefWidth="170" minWidth="140" maxWidth="220"/>
+            <TableColumn fx:id="colNumero"    text="Folio"          prefWidth="160" minWidth="150" maxWidth="190"/>
         </columns>
         <placeholder>
             <Label text="No hay actas generadas. Crea la primera con &quot;Nueva Acta&quot; (solo Admin)."

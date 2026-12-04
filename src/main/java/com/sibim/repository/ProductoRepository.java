@@ -116,7 +116,108 @@ public class ProductoRepository {
         }
         if (f.desdeReg() != null) { conds.add("p.created_at >= ?"); params.add(Timestamp.valueOf(f.desdeReg().atStartOfDay())); }
         if (f.hastaReg() != null) { conds.add("p.created_at < ?"); params.add(Timestamp.valueOf(f.hastaReg().plusDays(1).atStartOfDay())); }
+        if (f.pendiente() != null) conds.add(condicion(f.pendiente()));
         return conds.isEmpty() ? "" : " WHERE " + String.join(" AND ", conds);
+    }
+
+    // ── The tabs of Bienes: what a bien is missing (3-dic-2026) ──────────────
+
+    /** The SQL of each tab of Bienes; {@link #falta} is the same thing in memory. */
+    static String condicion(ProductoFiltro.Pendiente que) {
+        return switch (que) {
+            case SIN_RESGUARDO -> "NOT EXISTS (SELECT 1 FROM resguardo_items ri JOIN resguardos r ON r.id = ri.resguardo_id"
+                + " WHERE ri.producto_id = p.id AND r.estado = '" + com.sibim.model.Resguardo.ESTADO_ACTIVO + "')";
+            case SIN_FOTO -> "COALESCE(TRIM(p.foto_url), '') = ''";
+            case SIN_COSTO -> "COALESCE(p.precio_compra, 0) <= 1";
+            case MAL_ESTADO -> "UPPER(TRIM(COALESCE(p.estado_fisico, ''))) IN ('MALO', 'DEFICIENTE')";
+        };
+    }
+
+    /** Whether {@code p} is missing what the tab {@code que} looks for.
+     *  @param enResguardo the bienes in a resguardo in force; null when that can't be known
+     *                     (the demo has no resguardos): then nobody is «sin resguardo» */
+    public static boolean falta(Producto p, ProductoFiltro.Pendiente que, Set<String> enResguardo) {
+        return switch (que) {
+            case SIN_RESGUARDO -> enResguardo != null && !enResguardo.contains(p.getId());
+            case SIN_FOTO -> p.getFotoUrl() == null || p.getFotoUrl().isBlank();
+            case SIN_COSTO -> p.getPrecioCompra() == null || p.getPrecioCompra().compareTo(BigDecimal.ONE) <= 0;
+            case MAL_ESTADO -> malEstado(p.getEstadoFisico());
+        };
+    }
+
+    public static boolean malEstado(String estadoFisico) {
+        return estadoFisico != null && (estadoFisico.strip().equalsIgnoreCase("MALO") || estadoFisico.strip().equalsIgnoreCase("DEFICIENTE"));
+    }
+
+    /** How many of the bienes of a filter (its tab left aside) each tab has.
+     *  {@code sinResguardo} is null when it can't be known (the demo has no resguardos). */
+    public record Pendientes(int total, Integer sinResguardo, int sinFoto, int sinCosto, int malEstado) {
+        /** The number of a tab; null for «Todos». */
+        public Integer de(ProductoFiltro.Pendiente que) {
+            if (que == null) return total;
+            return switch (que) {
+                case SIN_RESGUARDO -> sinResguardo;
+                case SIN_FOTO -> sinFoto;
+                case SIN_COSTO -> sinCosto;
+                case MAL_ESTADO -> malEstado;
+            };
+        }
+    }
+
+    public Pendientes contarPendientes(ProductoFiltro f) throws SQLException {
+        ProductoFiltro todos = f.conPendiente(null);
+        LocalDataStore local = DatabaseConfig.getLocalDataStore();
+        if (local != null) {
+            List<Producto> lista = applyClientFilters(findAll(f.incluirBaja()), todos);
+            Set<String> en = enResguardoVigente(lista.stream().map(Producto::getId).toList());
+            int[] n = new int[4];
+            ProductoFiltro.Pendiente[] tabs = ProductoFiltro.Pendiente.values();
+            for (Producto p : lista)
+                for (int i = 0; i < tabs.length; i++) if (falta(p, tabs[i], en)) n[i]++;
+            return new Pendientes(lista.size(), en == null ? null : n[0], n[1], n[2], n[3]);
+        }
+        List<Object> params = new ArrayList<>();
+        String where = buildFiltroWhere(todos, params);
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*)");
+        for (ProductoFiltro.Pendiente que : ProductoFiltro.Pendiente.values())
+            sql.append(", COUNT(*) FILTER (WHERE ").append(condicion(que)).append(")");
+        sql.append(" FROM products p").append(where);
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = buildStatement(conn, sql.toString(), params);
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) return new Pendientes(0, 0, 0, 0, 0);
+            return new Pendientes(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5));
+        }
+    }
+
+    /** Which of {@code ids} are in a resguardo in force, whoever's área it is (the same as
+     *  {@link #condicion} SIN_RESGUARDO); null when that can't be known (the demo). */
+    public Set<String> enResguardoVigente(Collection<String> ids) throws SQLException {
+        if (DatabaseConfig.isDemoMode()) return null;
+        if (ids == null || ids.isEmpty()) return new HashSet<>();
+        if (DatabaseConfig.getLocalDataStore() != null)
+            return new HashSet<>(new ResguardoRepository().foliosActivos(ids).keySet());
+        Set<String> en = new HashSet<>();
+        String sql = "SELECT DISTINCT ri.producto_id FROM resguardo_items ri JOIN resguardos r ON r.id = ri.resguardo_id"
+            + " WHERE r.estado = ? AND ri.producto_id = ANY(?)";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, com.sibim.model.Resguardo.ESTADO_ACTIVO);
+            ps.setArray(2, conn.createArrayOf("text", ids.toArray(new String[0])));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) en.add(rs.getString(1));
+            }
+        }
+        return en;
+    }
+
+    /** {@link #applyClientFilters} and then the tab, which needs the resguardos. */
+    private List<Producto> filtrarLocal(List<Producto> all, ProductoFiltro f) throws SQLException {
+        List<Producto> lista = applyClientFilters(all, f);
+        if (f.pendiente() == null) return lista;
+        Set<String> en = f.pendiente() == ProductoFiltro.Pendiente.SIN_RESGUARDO
+            ? enResguardoVigente(lista.stream().map(Producto::getId).toList()) : null;
+        return lista.stream().filter(p -> falta(p, f.pendiente(), en)).toList();
     }
 
     /** A search comes out by name; without it, what was touched last goes first: by name, the screen of
@@ -137,7 +238,7 @@ public class ProductoRepository {
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) {
             List<Producto> all = findAll(f.incluirBaja());
-            return applyClientFilters(all, f).stream().sorted(ordenDeLista(f)).skip(offset).limit(limit).toList();
+            return filtrarLocal(all, f).stream().sorted(ordenDeLista(f)).skip(offset).limit(limit).toList();
         }
         List<Object> params = new ArrayList<>();
         String where = buildFiltroWhere(f, params);
@@ -152,7 +253,7 @@ public class ProductoRepository {
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) {
             List<Producto> all = findAll(f.incluirBaja());
-            return applyClientFilters(all, f).size();
+            return filtrarLocal(all, f).size();
         }
         List<Object> params = new ArrayList<>();
         String where = buildFiltroWhere(f, params);
@@ -169,7 +270,7 @@ public class ProductoRepository {
     public List<Producto> findAllFiltrado(ProductoFiltro f) throws SQLException {
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) {
-            return applyClientFilters(local.findAllProductos(SessionManager.getAccessibleAreas()), f);
+            return filtrarLocal(local.findAllProductos(SessionManager.getAccessibleAreas()), f);
         }
         List<Object> params = new ArrayList<>();
         String where = buildFiltroWhere(f, params);
