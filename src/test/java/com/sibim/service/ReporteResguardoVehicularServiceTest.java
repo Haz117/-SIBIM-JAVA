@@ -53,8 +53,17 @@ class ReporteResguardoVehicularServiceTest {
         assertEquals("FRONTIER", v.submarca());
         assertEquals("2023", v.anio());
         assertEquals("XX0000X", v.placas());
-        assertEquals("TARJETA DE CIRCULACIÓN", v.documentos());
-        assertEquals("ESTADO FÍSICO: BUENO · ESTATUS: FUNCIONANDO", v.observaciones(frontier()));
+        assertEquals("SÍ", v.tarjeta(), "el renglón dice TARJETA DE CIRCULACIÓN (decía DOCUMENTOS): sí o no, como la lista");
+        assertEquals("ESTADO FÍSICO: BUENO / ESTATUS: FUNCIONANDO / NO. DE INVENTARIO CORREGIDO (ANTES PM-000)", v.observaciones(frontier()),
+            "la nota de que el número se corrigió (7-dic-2026); « / » y no el punto medio, que un visor pintó como cuadrito");
+        Producto conNumero = frontier();
+        conNumero.setNoTarjetaCirculacion(" 13001436419 ");
+        assertEquals("13001436419", ReporteResguardoVehicularService.Vehiculo.de(conNumero).tarjeta(), "con su número, el número");
+        Producto sinAnterior = frontier();
+        sinAnterior.setDescripcion("Placas: XX0000X. Estatus: Funcionando.");
+        assertEquals("", ReporteResguardoVehicularService.Vehiculo.de(sinAnterior).tarjeta(), "sin dato, en blanco");
+        assertEquals("ESTADO FÍSICO: BUENO / ESTATUS: FUNCIONANDO",
+            ReporteResguardoVehicularService.Vehiculo.de(sinAnterior).observaciones(sinAnterior), "sin número anterior no hay nada que corregir");
 
         Producto sinPlacas = frontier();
         sinPlacas.setModelo("GRUA CHASSIS CABINA 3500 2002");
@@ -63,7 +72,7 @@ class ReporteResguardoVehicularServiceTest {
         assertEquals("GRUA CHASSIS CABINA 3500", w.submarca());
         assertEquals("2002", w.anio());
         assertEquals("SIN PLACAS", w.placas());
-        assertEquals("", w.documentos());
+        assertEquals("NO", w.tarjeta());
     }
 
     @Test
@@ -92,7 +101,11 @@ class ReporteResguardoVehicularServiceTest {
             assertTrue(t.contains("RSG-2026-000001") && t.contains("15-oct-26"), t);
             assertTrue(t.contains("XX0000X") && t.contains("FRONTIER") && t.contains("DIRECTORA DE EJEMPLO"), t);
             assertTrue(t.contains("a los 15 días del mes de Octubre de 2026"), t);
-            assertTrue(t.contains("PM-000") && !t.contains("PRES/73"), "el número anterior, no el de SIBIM: " + t);
+            assertTrue(t.replaceAll("\\s+", " ").contains("NO. DE INVENTARIO: 000 ") && !t.contains("PRES/73")
+                    && !t.replace("(ANTES PM-000)", "").contains("PM-000"),
+                "solo el número del inventario anterior (7-dic-2026), no el de SIBIM: " + t);
+            assertTrue(t.contains("TARJETA DE") && t.contains("CIRCULACIÓN") && !t.contains("DOCUMENTOS") && !t.contains("·"),
+                "el renglón dice TARJETA DE CIRCULACIÓN, no DOCUMENTOS, y sin punto medio: " + t);
         }
         assertNull(new ReporteResguardoVehicularService().exportar(List.of()));
     }
@@ -110,6 +123,24 @@ class ReporteResguardoVehicularServiceTest {
         escritorio.setClaveArmonizada("1.2.4.1.1.511");
         escritorio.setDescripcion("Inventario anterior: SGM-RCE-01.");
         assertEquals("RCE/38", ReporteParqueVehicularService.numeroDeInventario(escritorio), "solo los vehículos");
+    }
+
+    /** 7-dic-2026: «solo el 148, como lo tiene Reglamentos»: the resguardo prints the number of
+     *  the old inventory without its letters; the ficha and the V.6 keep it whole. */
+    @Test
+    void elResguardoLlevaSoloElNumero() {
+        Producto cuatrimoto = frontier();
+        cuatrimoto.setDescripcion("Inventario anterior: SGM-RCE-148. CUATRIMOTO HONDA TRX250 TM. Estatus: Funcionando.");
+        assertEquals("148", ReporteResguardoVehicularService.numeroEnResguardo(cuatrimoto));
+        assertEquals("SGM-RCE-148", ReporteParqueVehicularService.numeroDeInventario(cuatrimoto), "la ficha y el V.6, completo");
+        cuatrimoto.setDescripcion("Inventario anterior: SOP-SPL-029. Placas: HT00000.");
+        assertEquals("029", ReporteResguardoVehicularService.numeroEnResguardo(cuatrimoto), "con sus ceros, como está escrito");
+        cuatrimoto.setDescripcion("Inventario anterior: SSP- 161. Placas: HGO00A0.");
+        assertEquals("161", ReporteResguardoVehicularService.numeroEnResguardo(cuatrimoto));
+        cuatrimoto.setDescripcion("Inventario anterior: S/N. Placas: XX0000X.");
+        assertEquals("S/N", ReporteResguardoVehicularService.numeroEnResguardo(cuatrimoto), "sin número al final, como está");
+        cuatrimoto.setDescripcion("Placas: XX0000X.");
+        assertEquals("PRES/73", ReporteResguardoVehicularService.numeroEnResguardo(cuatrimoto), "sin número anterior, el de SIBIM");
     }
 
     /** 7-nov-2026: printing the parque vehicular logged "Element does not fit current area"

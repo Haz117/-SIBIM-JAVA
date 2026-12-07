@@ -31,6 +31,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -136,7 +138,7 @@ public class ReporteResguardoVehicularService extends ReporteService {
         doc.add(t1);
         Table t2 = tabla(1.8f, 6.5f);
         t2.addCell(etiqueta("NO. DE INVENTARIO:", bold));
-        t2.addCell(valor(ReporteParqueVehicularService.numeroDeInventario(p), bold, 17));
+        t2.addCell(valor(numeroEnResguardo(p), bold, 17));
         doc.add(t2);
 
         doc.add(barra("ÁREA RESGUARDANTE", bold));
@@ -146,7 +148,9 @@ public class ReporteResguardoVehicularService extends ReporteService {
         doc.add(t3);
 
         doc.add(barra("DATOS DEL RESGUARDANTE", bold));
-        Table t4 = tabla(1.3f, 3.1f, 1.4f, 3.1f);
+        // The third column fits «TARJETA DE CIRCULACIÓN» on one line (7-dic-2026): on two the sheet
+        // no longer fit on its page. Both tables alike, so their columns line up.
+        Table t4 = tabla(1.3f, 2.8f, 1.7f, 3.1f);
         t4.addCell(etiqueta("NOMBRE:", bold));
         t4.addCell(valor(mayus(p.getResguardante()), bold, 8.5f).setPaddingTop(3).setPaddingBottom(3));
         t4.addCell(etiqueta("CARGO:", bold));
@@ -154,13 +158,13 @@ public class ReporteResguardoVehicularService extends ReporteService {
         doc.add(t4);
 
         doc.add(barra("DATOS DEL VEHÍCULO", bold));
-        Table t5 = tabla(1.3f, 3.1f, 1.4f, 3.1f);
+        Table t5 = tabla(1.3f, 2.8f, 1.7f, 3.1f);
         fila(t5, "TIPO", mayus(p.getTipoBien()), "NO. DE SERIE", mayus(p.getNumeroSerie()), bold);
         fila(t5, "MARCA", mayus(p.getMarca()), "NO. DE MOTOR", mayus(p.getNoMotor()), bold);
         fila(t5, "SUBMARCA", v.submarca(), "COLOR", mayus(p.getColor()), bold);
         fila(t5, "MODELO", v.anio(), "CILINDRAJE", mayus(p.getCilindraje()), bold);
         fila(t5, "FACTURA No.", mayus(p.getNumeroFactura()), "No. DE PLACAS", v.placas(), bold);
-        fila(t5, "ORIGINAL Y/O", hay(p.getNumeroFactura()) || hay(p.getFolioFiscal()) ? "FACTURA" : "", "DOCUMENTOS", v.documentos(), bold);
+        fila(t5, "ORIGINAL Y/O", hay(p.getNumeroFactura()) || hay(p.getFolioFiscal()) ? "FACTURA" : "", "TARJETA DE CIRCULACIÓN", v.tarjeta(), bold);
         fila(t5, "A NOMBRE DE:", "MUNICIPIO DE " + d.municipio().toUpperCase(ES), "VALOR EN LIBROS",
             com.sibim.session.Permisos.pesos(p.getValorTotal()), bold);
         doc.add(t5);
@@ -260,7 +264,7 @@ public class ReporteResguardoVehicularService extends ReporteService {
     }
 
     /** What the vehicle list put in modelo and descripción, apart. */
-    record Vehiculo(String submarca, String anio, String placas, String documentos, String estatus) {
+    record Vehiculo(String submarca, String anio, String placas, String tarjeta, String estatus) {
         private static final Pattern ANIO = Pattern.compile("^(.*?)\\s*\\b((?:19|20)\\d{2})\\s*$");
         private static final Pattern PLACAS = Pattern.compile("(?i)placas:\\s*([^.]+)\\.");
         private static final Pattern TARJETA = Pattern.compile("(?i)tarjeta de circulaci[oó]n:\\s*([^.]+)\\.");
@@ -278,9 +282,11 @@ public class ReporteResguardoVehicularService extends ReporteService {
             String desc = p.getDescripcion() != null ? p.getDescripcion() : "";
             String placas = grupo(PLACAS, desc);
             if (placas.equalsIgnoreCase("NO")) placas = "SIN PLACAS";
-            String tarjeta = hay(p.getNoTarjetaCirculacion()) ? p.getNoTarjetaCirculacion() : grupo(TARJETA, desc);
-            String documentos = tarjeta.isBlank() || tarjeta.equalsIgnoreCase("no") ? "" : "TARJETA DE CIRCULACIÓN";
-            return new Vehiculo(submarca.toUpperCase(ES), anio, placas.toUpperCase(ES), documentos,
+            // 7-dic-2026: the row says TARJETA DE CIRCULACIÓN (it said DOCUMENTOS): its number when
+            // SIBIM has it, else the «si» / «no» the vehicle list wrote.
+            String tarjeta = (hay(p.getNoTarjetaCirculacion()) ? p.getNoTarjetaCirculacion().trim() : grupo(TARJETA, desc)).toUpperCase(ES);
+            if (tarjeta.equals("SI")) tarjeta = "SÍ";
+            return new Vehiculo(submarca.toUpperCase(ES), anio, placas.toUpperCase(ES), tarjeta,
                 grupo(ESTATUS, desc).toUpperCase(ES));
         }
 
@@ -288,7 +294,13 @@ public class ReporteResguardoVehicularService extends ReporteService {
             List<String> partes = new ArrayList<>();
             if (hay(p.getEstadoFisico())) partes.add("ESTADO FÍSICO: " + p.getEstadoFisico().trim().toUpperCase(ES));
             if (!estatus.isBlank()) partes.add("ESTATUS: " + estatus);
-            return String.join(" · ", partes);
+            // 7-dic-2026: «da una nota para que sepan que se corrigió»: whoever holds the old papers
+            // sees why the number is shorter.
+            String anterior = com.sibim.util.ProductoUtils.inventarioAnterior(p), corto = numeroEnResguardo(p);
+            if (anterior != null && corto != null && !corto.equals(anterior))
+                partes.add("NO. DE INVENTARIO CORREGIDO (ANTES " + anterior.toUpperCase(ES) + ")");
+            // « / », not « · »: some PDF viewer drew the middle dot as a box (7-dic-2026, her photo).
+            return String.join(" / ", partes);
         }
 
         private static String grupo(Pattern p, String s) {
@@ -391,4 +403,18 @@ public class ReporteResguardoVehicularService extends ReporteService {
     private static boolean hay(String s) { return s != null && !s.isBlank(); }
 
     private static String mayus(String s) { return hay(s) ? s.trim().toUpperCase(ES) : ""; }
+
+    private static final Pattern NUMERO_AL_FINAL = Pattern.compile("-\\s*(\\d+)\\s*$");
+
+    /** The NO. DE INVENTARIO of the vehicle resguardo: only the number of its old one, as the
+     *  áreas keep it ("SGM-RCE-148" prints «148»; 7-dic-2026, Patrimonio: «solo el 148, como lo
+     *  tiene Reglamentos»). Without an old number, SIBIM's whole. The ficha técnica and the
+     *  V.6 keep the old number whole ({@link ReporteParqueVehicularService#numeroDeInventario}). */
+    static String numeroEnResguardo(Producto p) {
+        String n = ReporteParqueVehicularService.numeroDeInventario(p);
+        if (n == null || com.sibim.util.ProductoUtils.inventarioAnterior(p) == null || !n.equals(com.sibim.util.ProductoUtils.inventarioAnterior(p)))
+            return n;
+        Matcher m = NUMERO_AL_FINAL.matcher(n);
+        return m.find() ? m.group(1) : n;
+    }
 }
