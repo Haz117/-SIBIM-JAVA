@@ -736,13 +736,9 @@ public final class TransferenciaArrastreDialog {
             anotar(r, desde, destino, scene);
         }
         if (!r.errores().isEmpty()) {
-            Alert a = new Alert(Alert.AlertType.WARNING);
-            DialogUtil.applyOwner(a);
-            a.setTitle("Algunos bienes no se movieron");
-            a.setHeaderText(FormatUtils.plural(r.errores().size(), "bien no se pudo transferir", "bienes no se pudieron transferir"));
-            a.setContentText(String.join("\n", r.errores()));
-            DialogUtil.applyStylesheet(a.getDialogPane());
-            a.showAndWait();
+            ConfirmacionUtil.avisarConLista("Algunos bienes no se movieron",
+                FormatUtils.plural(r.errores().size(), "bien no se pudo transferir", "bienes no se pudieron transferir")
+                    + "; siguen donde estaban.", r.errores());
         }
         if (alTransferir != null) alTransferir.run();
         if (r.resguardo() != null && ConfirmacionUtil.elegir("Resguardo " + r.resguardo().getNumero(),
@@ -843,14 +839,10 @@ public final class TransferenciaArrastreDialog {
                     fila.getStyleClass().add("trf-hecho-deshecho");
                 }
                 if (!d.errores().isEmpty()) {
-                    Alert a = new Alert(Alert.AlertType.WARNING);
-                    DialogUtil.applyOwner(a);
-                    a.setTitle("No se deshizo todo");
-                    a.setHeaderText(d.regresados().isEmpty() ? "No se deshizo la transferencia"
-                        : "Algunos bienes no regresaron");
-                    a.setContentText(String.join("\n", d.errores()));
-                    DialogUtil.applyStylesheet(a.getDialogPane());
-                    a.showAndWait();
+                    ConfirmacionUtil.avisarConLista("No se deshizo todo",
+                        d.regresados().isEmpty() ? "No se deshizo la transferencia: los bienes siguen en " + destino + "."
+                            : FormatUtils.plural(d.errores().size(), "bien no regresó", "bienes no regresaron") + "; los demás sí.",
+                        d.errores());
                 }
                 if (alTransferir != null) alTransferir.run();
                 DialogUtil.runAsync(productoService::getAll, lista -> { cargar(lista); cargarResguardos(); },

@@ -372,13 +372,11 @@ public final class ResguardosEnLoteDialog {
     private void avisarYGenerar(Hecho h) {
         List<String> fallidos = h.fallidos();
         if (!fallidos.isEmpty()) {
-            Alert al = new Alert(Alert.AlertType.WARNING);
-            DialogUtil.applyOwner(al);
-            al.setTitle("Algunos no se registraron");
-            al.setHeaderText(FormatUtils.plural(fallidos.size(), "no se registró", "no se registraron"));
-            al.setContentText(String.join("\n", fallidos.stream().limit(8).toList()));
-            DialogUtil.applyStylesheet(al.getDialogPane());
-            al.showAndWait();
+            boolean ninguno = h.nuevos().isEmpty() && h.conMas().isEmpty();
+            ConfirmacionUtil.avisarConLista(ninguno ? "No se registró ninguno" : "Algunos no se registraron",
+                FormatUtils.plural(fallidos.size(), "no se registró", "no se registraron")
+                    + (ninguno ? "." : "; los demás sí quedaron."),
+                fallidos);
         }
         if (h.nuevos().isEmpty() && h.conMas().isEmpty()) return;
         NotificacionUtil.exito(scene, (h.nuevos().isEmpty() ? "" : FormatUtils.plural(h.nuevos().size(), "resguardo registrado", "resguardos registrados"))

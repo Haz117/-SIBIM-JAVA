@@ -2,7 +2,7 @@
 
 Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión del inventario patrimonial del **H. Ayuntamiento de Ixmiquilpan, Hidalgo** (Presidencia Municipal de Ixmiquilpan).
 
-**Versión actual: 1.0.43.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
+**Versión actual: 1.0.44.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
 
 ---
 
@@ -113,6 +113,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 - **Accesibilidad** — texto accesible automático para lectores de pantalla en botones de solo-ícono (toma el texto del tooltip); **tamaño de texto** (Normal / Grande / Extra grande) que agranda todo el texto de la app, menú, barra de estado, diálogos y avisos incluidos (una hoja de estilos generada al arrancar escala cada tamaño del CSS; los botones conservan el suyo para no cortarse) y densidad de filas de tabla (Compacto / Normal / Cómodo), ambos en la barra de estado; las **animaciones** siguen el ajuste "Mostrar animaciones" de Windows y se apagan en Configuración → Accesibilidad y rendimiento, lo que cubre también avisos, cambios de pantalla, tutorial y menú lateral; la ayuda que antes iba en un "?" aparece al pasar el puntero sobre el control que explica, y el lector de pantalla la lee como su ayuda; los selectores de fecha dicen "dd/mm/aaaa"; en las listas con casillas (elegir bienes, etiquetas por área) la **barra espaciadora** marca y desmarca el bien en que está el teclado, y los botones repetidos ("Ver", "Quitar la foto") dicen al lector de pantalla de qué bien son
 - **Guías (F2 o menú de la cuenta)** — menú de guías por tarea (registrar un resguardo, transferir, corregir varios bienes seguidos, conteo…), solo las que la cuenta puede hacer: cada paso lleva a la pantalla, marca el botón y con "Probarlo ahora" abre la ventana; una vez por versión muestra las novedades; las cuentas compartidas tienen un paso sobre quién usa la cuenta. La primera vez que alguien entra, «Conoce el sistema» recorre Inicio (con Por hacer y «Lo seguro, de una vez»), Bienes y su menú «Más», el Organigrama con el avance de las áreas, Movimientos, Reportes y Alertas; una búsqueda arriba del menú encuentra la guía por lo que dice («baja», «etiquetas»). **Cada paso trae una animación que lo enseña (1-dic-2026)**: dibujada (`GuiaEscena`, con `GuiaEscenas` que dice cuál va con cada paso), no un video: sin datos reales, nítida a cualquier tamaño y no envejece cuando cambia un botón. Se ve dos veces y se queda en su final, con un botón para pausarla o repetirla; con las animaciones apagadas o en modo ligero enseña su final y solo se mueve si se lo piden; en una ventana muy baja se quedan sus puntos. `GuiaEscenasTest` falla si un paso se queda sin la suya
 - **Un solo menú "Exportar"** — todas las pantallas exportan desde el mismo menú (PDF / Excel / CSV según la pantalla); en Bienes y Movimientos incluye además "Solo los seleccionados"
+- **Avisos de «no se pudo» en el diseño de SIBIM (7-dic-2026, 1.0.44)** — cuando parte de un lote no pasa (Transferir, deshacer una transferencia, Resguardos en lote) sale la misma ventana que las confirmaciones, ya no la alerta de Windows con el triángulo amarillo: qué pasó en palabras («siguen donde estaban»; «No se registró ninguno» si no pasó ninguno) y cada bien o persona en su renglón, en una lista que se desliza por dentro si son muchos; un solo botón, «Entendido», que también cierran Enter, Esc y la × (`ConfirmacionUtil.avisarConLista`)
 - **Menú lateral adaptable** — en ventanas angostas (menos de 1360 px) el menú lateral se compacta solo a iconos y se vuelve a expandir al agrandar la ventana; en ventanas bajas los iconos se juntan para que quepan todos sin barra de desplazamiento
 - **Ventanas que caben** — un diálogo nunca crece más que la pantalla, y el contenido de todas las confirmaciones, avisos y formularios lleva margen en lugar de quedar pegado al borde
 - **Columnas de tabla restaurables** — en las tablas con menú de columnas (Auditoría, Categorías, Movimientos, Resguardos, Depreciación, Alertas), un botón o el ⋮ de la tabla ("Restaurar columnas") regresa el orden, ancho y visibilidad de las columnas a como estaban originalmente, sin tener que recordar qué se cambió
@@ -135,7 +136,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 | Serialización backup | Jackson (JSON + módulo java.time) |
 | Build | Maven 3.9 (incluido en `/maven-dist`) |
 | Windows | JNA (DPAPI para sellar claves; colores de la barra de título vía DWM) |
-| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,814 tests en la última ejecución) |
+| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,817 tests en la última ejecución) |
 
 ---
 
@@ -461,7 +462,7 @@ El esquema se gestiona con **Flyway** (`src/main/resources/db/migration/`), apli
 ## Tests
 
 ```bash
-# Correr todos los tests (1,814; ~16 min) sin pantalla: las de ventanas corren con Monocle,
+# Correr todos los tests (1,817; ~16 min) sin pantalla: las de ventanas corren con Monocle,
 # sin abrir ventanas ni mover el mouse, así que se puede seguir usando la PC
 maven-dist/apache-maven-3.9.9/bin/mvn.cmd test -Psin-pantalla
 

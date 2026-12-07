@@ -571,7 +571,7 @@ class RevisarDatosVentanasTest extends ApplicationTest {
             DialogPane aviso = (DialogPane) Window.getWindows().stream()
                 .filter(w -> w.getScene().getRoot() instanceof DialogPane d && d != panel && d != confirmar)
                 .findFirst().orElseThrow().getScene().getRoot();
-            if (i == 0) assertTrue(aviso.getContentText().contains("LUIS SOTO"), "dice quién no se registró");
+            if (i == 0) assertTrue(textoDe(aviso).contains("LUIS SOTO"), "dice quién no se registró: " + textoDe(aviso));
             Platform.runLater(() -> ((Button) aviso.lookupButton(aviso.getButtonTypes().get(0))).fire());
             WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> aviso.getScene() == null || !aviso.getScene().getWindow().isShowing());
             WaitForAsyncUtils.waitForFxEvents();
@@ -653,9 +653,17 @@ class RevisarDatosVentanasTest extends ApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         DialogPane aviso = (DialogPane) Window.getWindows().stream()
             .filter(w -> w.getScene().getRoot() instanceof DialogPane d && d != panel && d != confirmar).findFirst().orElseThrow().getScene().getRoot();
-        assertTrue(aviso.getContentText().contains("A/1") && aviso.getContentText().contains("A/2"), aviso.getContentText());
+        assertTrue(textoDe(aviso).contains("A/1") && textoDe(aviso).contains("A/2"), textoDe(aviso));
         Platform.runLater(() -> ((Button) aviso.lookupButton(aviso.getButtonTypes().get(0))).fire());
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> aviso.getScene() == null || !aviso.getScene().getWindow().isShowing());
+    }
+
+    /** What a warning says: since 1.0.44 SIBIM's own window (each reason a label), not Windows' alert. */
+    private static String textoDe(DialogPane d) {
+        StringBuilder sb = new StringBuilder(d.getContentText() == null ? "" : d.getContentText());
+        for (var n : d.lookupAll(".label"))
+            if (n instanceof javafx.scene.control.Label l && l.getText() != null) sb.append('\n').append(l.getText());
+        return sb.toString();
     }
 
     // ── Series ────────────────────────────────────────────────────────────────

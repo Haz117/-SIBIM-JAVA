@@ -263,3 +263,17 @@
 .archivo-listo .al-usb .ikonli-font-icon,
 .archivo-listo .al-mas .ikonli-font-icon { -fx-icon-size: 18; }
 .archivo-listo .al-cerrar { -fx-padding: 8 22; }
+
+/* 7-dic-2026 (1.0.44): what failed in a batch, under the warning (ConfirmacionUtil.avisarConLista). */
+.aviso-lista-marco, .aviso-lista-marco > .viewport {
+    -fx-background-color: #FBF8F9;
+    -fx-background-radius: 8;
+}
+.aviso-lista-marco {
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-radius: 8;
+    -fx-padding: 4;
+}
+.aviso-lista { -fx-padding: 6 8; }
+.aviso-lista-renglon { -fx-font-size: 12.5px; -fx-text-fill: sibim-slate-700; }
+.aviso-lista-icono { -fx-icon-color: sibim-indigo; -fx-icon-size: 14; }

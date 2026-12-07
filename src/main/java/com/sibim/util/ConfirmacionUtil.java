@@ -192,4 +192,80 @@ public class ConfirmacionUtil {
         Optional<ButtonType> result = dialog.showAndWait();
         return result.isPresent() && result.get() == btnConfirm;
     }
+
+    /** When part of a batch didn't go through (some bienes not moved, some resguardos not made):
+     *  the same window as the confirmations, with what failed listed underneath and one button,
+     *  «Entendido». Before 1.0.44 these were Windows' own alert, with its yellow triangle. */
+    public static void avisarConLista(String titulo, String mensaje, java.util.List<String> razones) {
+        avisoConLista(titulo, mensaje, razones).showAndWait();
+    }
+
+    static Dialog<ButtonType> avisoConLista(String titulo, String mensaje, java.util.List<String> razones) {
+        // The only button: a dialog with one button closes with Esc and × too (Dialog's rules),
+        // and OK_DONE makes it the guinda one that Enter presses.
+        ButtonType entendido = new ButtonType("Entendido", ButtonBar.ButtonData.OK_DONE);
+        Dialog<ButtonType> dialog = new Dialog<>();
+        DialogUtil.applyOwner(dialog);
+        dialog.setTitle(titulo);
+        DialogPane pane = dialog.getDialogPane();
+        pane.getButtonTypes().add(entendido);
+        pane.setPrefWidth(460);
+        pane.getStyleClass().add("confirm-pane");
+        pane.getStylesheets().addAll(EscalaTexto.hojas());
+        AccessibilityUtils.applyCurrentTextScaleClass(pane);
+
+        FontIcon icono = new FontIcon("mdi2a-alert-outline");
+        icono.setIconSize(20);
+        icono.getStyleClass().add("confirm-icon-text");
+        StackPane globo = new StackPane(icono);
+        globo.getStyleClass().addAll("confirm-icon-badge", "confirm-icon-badge-default");
+
+        Label lblTitulo = new Label(titulo);
+        lblTitulo.getStyleClass().add("confirm-title");
+        lblTitulo.setWrapText(true);
+        Label lblMensaje = new Label(mensaje);
+        lblMensaje.getStyleClass().add("confirm-msg");
+        lblMensaje.setWrapText(true);
+        VBox textos = new VBox(5, lblTitulo, lblMensaje);
+        textos.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(textos, Priority.ALWAYS);
+        HBox arriba = new HBox(16, globo, textos);
+        arriba.setAlignment(Pos.CENTER_LEFT);
+
+        VBox renglones = new VBox(6);
+        renglones.getStyleClass().add("aviso-lista");
+        for (String r : razones) {
+            FontIcon punto = new FontIcon("mdi2c-close-circle-outline");
+            punto.getStyleClass().add("aviso-lista-icono");
+            Label l = new Label(r, punto);
+            l.getStyleClass().add("aviso-lista-renglon");
+            l.setWrapText(true);
+            l.setGraphicTextGap(8);
+            l.setMaxWidth(Double.MAX_VALUE);
+            renglones.getChildren().add(l);
+        }
+        ScrollPane desliza = new ScrollPane(renglones);
+        desliza.setFitToWidth(true);
+        desliza.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        desliza.getStyleClass().add("aviso-lista-marco");
+        // Up to about six reasons in sight; more scroll inside, the window never grows off the screen.
+        desliza.setPrefViewportHeight(Math.min(razones.size(), 6) * 30 + 8);
+        desliza.setMaxHeight(200);
+
+        VBox raiz = new VBox(16, arriba, desliza);
+        raiz.setPadding(new Insets(22, 22, 16, 22));
+        if (razones.isEmpty()) raiz.getChildren().remove(desliza);
+        // Wrapped, as in showDialog: the stylesheet sets the content's own padding to 0.
+        VBox envoltura = new VBox(raiz);
+        pane.setContent(envoltura);
+        AnimationUtils.springIn(envoltura);
+
+        if (pane.lookupButton(entendido) instanceof Button b) {
+            b.getStyleClass().add("confirm-ok-btn");
+            b.setDefaultButton(true);
+            ButtonBar.setButtonUniformSize(b, false);
+            b.setMinWidth(Region.USE_PREF_SIZE);
+        }
+        return dialog;
+    }
 }
