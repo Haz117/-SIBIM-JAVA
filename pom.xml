@@ -6,7 +6,7 @@
 
     <groupId>com.sibim</groupId>
     <artifactId>sibim-desktop</artifactId>
-    <version>1.0.42</version>
+    <version>1.0.43</version>
     <packaging>jar</packaging>
     <name>SIBIM Desktop</name>
     <description>Sistema Integral de Bienes Municipales - Aplicacion de escritorio Java</description>
@@ -107,6 +107,15 @@
             <version>8.0.5</version>
         </dependency>
 
+        <!-- PDFBox - only to READ the PDFs we generate (iText writes them): the
+             page drawn small in the "PDF generado" window, and printing it with
+             Windows' own print dialog (printer, copies, pages) -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+        </dependency>
+
         <!-- Jackson - JSON serialization for the backup/restore feature
              (dumps/restores every table via generic JDBC + JavaTimeModule
              for LocalDate/Timestamp columns) -->
@@ -143,6 +152,15 @@
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
             <version>1.6.3</version>
+        </dependency>
+        <!-- POI and PDFBox (through commons-logging) write to the Log4j API; without
+             this they found no Log4j and wrote to the console instead of SIBIM's log
+             ("Log4j2 could not find a logging implementation"). Same version as the
+             log4j-api POI brings. -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-to-slf4j</artifactId>
+            <version>2.23.1</version>
         </dependency>
 
         <!-- Dotenv for .env file support -->

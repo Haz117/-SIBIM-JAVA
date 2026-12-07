@@ -153,6 +153,7 @@ final class GuiaEscenas {
         para(GuiaEscenas::tableroDePrestamos, "El tablero de Préstamos, con sus colores");
         para(GuiaEscenas::serieEnElInventario, "La serie en el Inventario por Área");
         para(GuiaEscenas::instalador, "El instalador, en español");
+        para(GuiaEscenas::ventanaDelPdf, "La ventana del PDF, con su hoja");
     }
 
     // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
@@ -1495,6 +1496,30 @@ final class GuiaEscenas {
                 () -> e.cambia(texto, "Ya tienes la versión 1.0.42; ábrelo como siempre"),
                 () -> e.desaparece(boton), () -> e.aparece(marco), () -> e.aparece(abrir))
             .espera(350).junto(() -> e.aparece(lleno), () -> e.aparece(palomita)).late(lleno);
+        return e;
+    }
+
+    // ── 1.0.43 (7-dic-2026) ───────────────────────────────────────────────────
+
+    /** The window after a PDF: its sheet small (‹ › the others), Guardar como… says where it went, Imprimir prints. */
+    private static GuiaEscena ventanaDelPdf() {
+        GuiaEscena e = new GuiaEscena("al hacer un PDF se ve su hoja; «Guardar como…» dice dónde quedó e «Imprimir» lo manda a la impresora");
+        e.caja(16, 4, 380, 126, "white", LINEA, 8);
+        e.caja(26, 12, 22, 22, GUINDA, null, 6);
+        e.icono(29, 15, "mdi2c-check", 16, "#FFFFFF");
+        e.texto(56, 14, 200, "Listo: Resguardo", 12, true, TINTA);
+        Pieza hoja = e.hoja(26, 40, 74, 76, "RESGUARDO");
+        Pieza pie = e.texto(30, 118, 70, "Hoja 1 de 2", 8.5, false, GRIS);
+        e.texto(112, 44, 200, "Resguardo · 7 dic 2026", 11, true, TINTA);
+        e.texto(112, 60, 200, "PDF · 2 hojas · 58 KB", 10, false, GRIS);
+        Pieza guardar = e.boton(112, 98, 120, "Guardar como…", "mdi2c-content-save-outline", true);
+        Pieza imprimir = e.boton(238, 98, 88, "Imprimir", "mdi2p-printer", false);
+        e.boton(332, 98, 58, "Abrir", null, false);
+        Pieza guardado = e.oculto(e.chip(112, 76, 278, "Guardado en «Documentos» como «Resguardo 07-12-2026.pdf»", "#FBEFF3", GUINDA_D));
+        Pieza impreso = e.oculto(e.chip(112, 76, 278, "Se mandó a imprimir a EPSON L3210: 2 copias", "#FBEFF3", GUINDA_D));
+        e.espera(400).late(hoja).cambia(pie, "Hoja 2 de 2").espera(250).cambia(pie, "Hoja 1 de 2")
+            .clic(guardar).sube(guardado).espera(700)
+            .clic(imprimir).junto(() -> e.desaparece(guardado), () -> e.aparece(impreso)).late(impreso);
         return e;
     }
 }

@@ -33,6 +33,10 @@
     <!-- Silencia logs de diagnóstico de HikariCP que no aportan en producción -->
     <logger name="com.zaxxer.hikari" level="WARN"/>
     <logger name="org.postgresql"    level="WARN"/>
+    <!-- PDFBox (the sheet drawn small and printing, 7-dic-2026) warns on every sheet that
+         it draws Helvetica with its own look-alike: true, harmless, and it would fill the log. -->
+    <logger name="org.apache.pdfbox" level="ERROR"/>
+    <logger name="org.apache.fontbox" level="ERROR"/>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

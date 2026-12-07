@@ -198,3 +198,68 @@
     -fx-text-fill: #ECFDF5;
     -fx-effect: none;
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   «LISTO»: the window after a PDF/Excel/CSV is made (ArchivoListo, 7-dic-2026,
+   muestra A with the sheet of B). Guinda only; no grey band under it.
+   ═══════════════════════════════════════════════════════════════════ */
+.archivo-listo .al-nombre  { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-950; }
+.archivo-listo .al-detalle { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+.archivo-listo .al-nota    { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+.archivo-listo .al-nota-icono { -fx-icon-size: 16; -fx-icon-color: #94A3B8; }
+
+/* The sheet, drawn small: a white page with a soft shadow; guinda when hovered or focused. */
+.archivo-listo .al-hoja {
+    -fx-background-color: white;
+    -fx-background-radius: 4;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-radius: 4;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.14), 12, 0, 0, 4);
+}
+.archivo-listo .al-hoja:hover,
+.archivo-listo .al-hoja:focused {
+    -fx-border-color: sibim-indigo;
+    -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.26), 14, 0, 0, 4);
+}
+.archivo-listo .al-hoja-cargando { -fx-background-color: #F6EEF1; -fx-background-radius: 3; }
+.archivo-listo .al-hoja-sin { -fx-icon-size: 46; -fx-icon-color: sibim-indigo; }
+.archivo-listo .al-hoja-pie { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; -fx-padding: 0 4; }
+.archivo-listo .al-hoja-flecha { -fx-padding: 2 6; -fx-background-radius: 8; }
+.archivo-listo .al-hoja-flecha .ikonli-font-icon { -fx-icon-size: 18; -fx-icon-color: sibim-indigo-dark; }
+.archivo-listo .al-hoja-flecha:disabled { -fx-opacity: 0.35; }
+
+/* Excel / CSV: its icon in a tinted square, in a card (there's no sheet to draw). */
+.archivo-listo .al-tarjeta {
+    -fx-background-color: sibim-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-radius: 12;
+    -fx-padding: 12 16;
+}
+.archivo-listo .al-icono-archivo {
+    -fx-min-width: 40; -fx-min-height: 40; -fx-max-width: 40; -fx-max-height: 40;
+    -fx-background-radius: 10;
+}
+.archivo-listo .al-icono-archivo .ikonli-font-icon { -fx-icon-size: 24; }
+.archivo-listo .al-icono-excel { -fx-background-color: #E8F5EE; }
+.archivo-listo .al-icono-excel .ikonli-font-icon { -fx-icon-color: #1D6F42; }
+.archivo-listo .al-icono-otro { -fx-background-color: sibim-indigo-50; }
+.archivo-listo .al-icono-otro .ikonli-font-icon { -fx-icon-color: sibim-indigo; }
+
+/* What just happened: «Guardado en …», «Se mandó a imprimir …», or what failed. */
+.archivo-listo .al-aviso {
+    -fx-background-color: sibim-indigo-50;
+    -fx-background-radius: 10;
+    -fx-padding: 8 12;
+}
+.archivo-listo .al-aviso-icono { -fx-icon-size: 18; -fx-icon-color: sibim-indigo; }
+.archivo-listo .al-aviso-texto { -fx-font-size: 12.5px; -fx-text-fill: sibim-indigo-darker; }
+.archivo-listo .al-aviso-liga  { -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: sibim-indigo-dark; -fx-padding: 0 2; }
+.archivo-listo .al-aviso-error { -fx-background-color: #FEF2F2; }
+.archivo-listo .al-aviso-error .al-aviso-icono { -fx-icon-color: #B91C1C; }
+.archivo-listo .al-aviso-error .al-aviso-texto { -fx-text-fill: #991B1B; }
+
+.archivo-listo .al-usb .ikonli-font-icon,
+.archivo-listo .al-mas .ikonli-font-icon { -fx-icon-size: 18; }
+.archivo-listo .al-cerrar { -fx-padding: 8 22; }

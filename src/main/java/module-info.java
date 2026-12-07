@@ -25,6 +25,7 @@ module com.sibim {
     requires kernel;
     requires layout;
     requires io;
+    requires org.apache.pdfbox;              // reads our PDFs: page preview + printing
     requires com.fasterxml.jackson.databind;
     requires com.fasterxml.jackson.datatype.jsr310;
     // transitive: DialogUtil.loadAsync's public API takes org.slf4j.Logger as a parameter.
