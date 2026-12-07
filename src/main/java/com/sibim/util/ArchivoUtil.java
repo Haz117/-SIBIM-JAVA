@@ -48,13 +48,6 @@ public final class ArchivoUtil {
         });
     }
 
-    /** Opens the viewer so the user prints from it with its own dialog
-     *  (printer, pages, copies) — sending straight to the default printer
-     *  with no choice would surprise anyone pressing "Imprimir". */
-    public static void imprimir(File archivo, Scene scene) {
-        abrir(archivo, scene, "Se abrió el documento: imprímelo desde el visor con Ctrl+P.");
-    }
-
     /** Opens the folder with {@code archivo} selected (Windows) or the folder itself. */
     public static void mostrarEnCarpeta(File archivo, Scene scene) {
         AppExecutor.submit(() -> {

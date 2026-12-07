@@ -84,8 +84,8 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "«Sin resguardo registrado» son bienes a su nombre que no están en un resguardo: en el PDF salen con folio "
                 + "RSP y dicen PENDIENTE.",
             "Tu titular pide la lista de lo que tiene a su cargo para revisarla. En Reportes › «Resguardos por "
-                + "resguardante» escribe parte de su apellido; sus resguardos vigentes ya salen marcados: [Enter] y se "
-                + "abre el PDF listo para imprimir.",
+                + "resguardante» escribe parte de su apellido; sus resguardos vigentes ya salen marcados: [Enter] y "
+                + "sale el PDF con su hoja a la vista: «Imprimir» lo manda a la impresora.",
             "Reportes › «Resguardos por resguardante» › botón «PDF».",
             "Escribe parte del nombre o del área, sin importar acentos; con las flechas cambias de persona.",
             "Cada resguardo es una tarjeta y los vigentes ya vienen marcados. [Enter] o «Generar PDF»: varios salen "

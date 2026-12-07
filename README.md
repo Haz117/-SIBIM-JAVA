@@ -295,7 +295,7 @@ SIBIM-Java/
 │   │   │   │   │                  # por tipo de export (Depreciación, Bajas, Dashboard, Auditoría)
 │   │   │   ├── db/
 │   │   │   │   └── offline/       # OfflineStore (SQLite), SyncService, outbox
-│   │   │   ├── util/              # NotificacionUtil, DialogUtil (badges, dialogs), AnimationUtils, EmptyStateUtil, FormatUtils
+│   │   │   ├── util/              # NotificacionUtil, DialogUtil (badges, dialogs), ArchivoListo (la ventana tras un PDF), ConfirmacionUtil, AnimationUtils, EmptyStateUtil, FormatUtils
 │   │   │   ├── session/           # SessionManager (usuario activo, áreas accesibles)
 │   │   │   └── config/            # Áreas del organigrama y configuración de BD
 │   │   └── resources/
