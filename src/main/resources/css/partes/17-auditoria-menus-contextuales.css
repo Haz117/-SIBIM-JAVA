@@ -150,14 +150,86 @@
 }
 .audit-detail-area .content { -fx-background-color: sibim-surface; }
 
-/* Area BarChart — Reportes */
-.area-bar-chart { -fx-background-color: transparent; -fx-padding: 4 0 0 0; }
-.area-bar-chart .chart-plot-background { -fx-background-color: sibim-surface; }
-.area-bar-chart .chart-horizontal-grid-lines { -fx-stroke: transparent; }
-.area-bar-chart .chart-vertical-grid-lines { -fx-stroke: sibim-slate-200; -fx-stroke-dash-array: 4 4; }
-.area-bar-chart .default-color0.chart-bar { -fx-bar-fill: #9F2241; -fx-background-radius: 0 4 4 0; }
-.area-bar-chart .axis-label { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
-.area-bar-chart .tick-label { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
+/* Reportes › Gráficas del período (7-dic-2026, muestra C elegida por Patrimonio): tres cifras,
+   las áreas con su barra fina y el valor por categoría en una dona de un solo guinda
+   (la categoría en foco guinda, las demás claras). Antes: dos BarChart con ejes y cuadrícula. */
+.graf-cifra {
+    -fx-background-color: white;
+    -fx-background-radius: 16;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-radius: 16;
+    -fx-padding: 14 18 14 18;
+}
+.graf-cifra-titulo { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-600; }
+.graf-cifra-valor  { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: sibim-indigo-dark; }
+.graf-cifra-valor.graf-cifra-nombre { -fx-font-size: 18px; -fx-padding: 6 0 5 0; }
+.graf-cifra-nota   { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+
+/* The card holds rows to point at: it does not lift under the mouse like the other cards. */
+.graf-tarjeta:hover { -fx-translate-y: 0; -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.07), 20, 0, 0, 6); }
+.graf-insignia {
+    -fx-background-color: sibim-indigo-50;
+    -fx-background-radius: 10;
+    -fx-min-width: 36; -fx-min-height: 36; -fx-max-width: 36; -fx-max-height: 36;
+}
+.graf-icono { -fx-icon-color: sibim-indigo-dark; -fx-icon-size: 18; }
+.graf-sub   { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+
+.graf-renglon { -fx-padding: 6 8 7 8; -fx-background-radius: 8; }
+.graf-renglon.a11y-focusable { -fx-cursor: hand; }
+.graf-renglon:hover { -fx-background-color: sibim-surface; }
+.graf-nombre { -fx-font-size: 13px; -fx-text-fill: sibim-slate-900; }
+.graf-numero { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.graf-pista {
+    -fx-background-color: #F3EBEE;
+    -fx-background-radius: 99;
+    -fx-min-height: 6; -fx-pref-height: 6; -fx-max-height: 6;
+}
+.graf-relleno {
+    -fx-background-color: linear-gradient(to right, #B83A5C, #861C38);
+    -fx-background-radius: 99;
+    -fx-min-height: 6; -fx-pref-height: 6; -fx-max-height: 6;
+}
+.graf-ver-todas {
+    -fx-background-color: transparent;
+    -fx-text-fill: sibim-indigo-dark;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 8 4 8;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.graf-ver-todas:hover { -fx-background-color: sibim-indigo-50; }
+.graf-ver-todas-icono { -fx-icon-color: sibim-indigo-dark; -fx-icon-size: 16; }
+
+.graf-rebanada      { -fx-stroke: #F0BCCB; }
+.graf-rebanada:foco { -fx-stroke: #861C38; }
+.graf-dona-nombre { -fx-font-size: 11px; -fx-text-fill: sibim-slate-600; }
+.graf-dona-pct    { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: sibim-indigo-dark; }
+
+.graf-leyenda-renglon { -fx-padding: 6 8 6 8; -fx-background-radius: 8; }
+.graf-leyenda-renglon.a11y-focusable { -fx-cursor: hand; }
+.graf-leyenda-renglon:foco { -fx-background-color: #FBEFF3; }
+.graf-punto { -fx-fill: #F0BCCB; }
+.graf-leyenda-renglon:foco .graf-punto { -fx-fill: #861C38; }
+.graf-pct   { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; -fx-min-width: 52; -fx-alignment: CENTER_RIGHT; }
+.graf-monto { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; -fx-min-width: 70; -fx-alignment: CENTER_RIGHT; }
+.graf-sin-valor { -fx-font-size: 13px; -fx-text-fill: sibim-slate-500; -fx-padding: 20 0 20 0; }
+
+/* With the keyboard: light guinda and a line on the left, as Avance de las áreas (no halo). */
+.graf-renglon.a11y-focusable:focused,
+.graf-leyenda-renglon:focused {
+    -fx-effect: null;
+    -fx-background-color: #FBEFF3;
+    -fx-border-color: #9F2241;
+    -fx-border-width: 0 0 0 3;
+    -fx-border-radius: 8;
+}
+
+.text-scale-lg .graf-nombre, .text-scale-lg .graf-numero, .text-scale-lg .graf-monto { -fx-font-size: 15px; }
+.text-scale-lg .graf-sub, .text-scale-lg .graf-pct, .text-scale-lg .graf-cifra-nota { -fx-font-size: 13.5px; }
+.text-scale-xl .graf-nombre, .text-scale-xl .graf-numero, .text-scale-xl .graf-monto { -fx-font-size: 17px; }
+.text-scale-xl .graf-sub, .text-scale-xl .graf-pct, .text-scale-xl .graf-cifra-nota { -fx-font-size: 15px; }
 
 /* Search history context menu */
 .search-history-menu { -fx-background-color: white; -fx-background-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 12, 0, 0, 4); }

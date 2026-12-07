@@ -2,7 +2,7 @@
 
 Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión del inventario patrimonial del **H. Ayuntamiento de Ixmiquilpan, Hidalgo** (Presidencia Municipal de Ixmiquilpan).
 
-**Versión actual: 1.0.44.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
+**Versión actual: 1.0.45.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
 
 ---
 
@@ -114,6 +114,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 - **Guías (F2 o menú de la cuenta)** — menú de guías por tarea (registrar un resguardo, transferir, corregir varios bienes seguidos, conteo…), solo las que la cuenta puede hacer: cada paso lleva a la pantalla, marca el botón y con "Probarlo ahora" abre la ventana; una vez por versión muestra las novedades; las cuentas compartidas tienen un paso sobre quién usa la cuenta. La primera vez que alguien entra, «Conoce el sistema» recorre Inicio (con Por hacer y «Lo seguro, de una vez»), Bienes y su menú «Más», el Organigrama con el avance de las áreas, Movimientos, Reportes y Alertas; una búsqueda arriba del menú encuentra la guía por lo que dice («baja», «etiquetas»). **Cada paso trae una animación que lo enseña (1-dic-2026)**: dibujada (`GuiaEscena`, con `GuiaEscenas` que dice cuál va con cada paso), no un video: sin datos reales, nítida a cualquier tamaño y no envejece cuando cambia un botón. Se ve dos veces y se queda en su final, con un botón para pausarla o repetirla; con las animaciones apagadas o en modo ligero enseña su final y solo se mueve si se lo piden; en una ventana muy baja se quedan sus puntos. `GuiaEscenasTest` falla si un paso se queda sin la suya
 - **Un solo menú "Exportar"** — todas las pantallas exportan desde el mismo menú (PDF / Excel / CSV según la pantalla); en Bienes y Movimientos incluye además "Solo los seleccionados"
 - **Avisos de «no se pudo» en el diseño de SIBIM (7-dic-2026, 1.0.44)** — cuando parte de un lote no pasa (Transferir, deshacer una transferencia, Resguardos en lote) sale la misma ventana que las confirmaciones, ya no la alerta de Windows con el triángulo amarillo: qué pasó en palabras («siguen donde estaban»; «No se registró ninguno» si no pasó ninguno) y cada bien o persona en su renglón, en una lista que se desliza por dentro si son muchos; un solo botón, «Entendido», que también cierran Enter, Esc y la × (`ConfirmacionUtil.avisarConLista`)
+- **Las gráficas de Reportes, de un vistazo (7-dic-2026, 1.0.45)** — «Gráficas del período» dejó las dos `BarChart` con ejes y cuadrícula («se ven viejas»; Patrimonio eligió la muestra C) por `GraficasDelPeriodo`: arriba tres cifras (bienes del período, el área con más con su porcentaje y el valor; un área ve solo las dos primeras), las áreas en una lista de más a menos con su número y una barra guinda fina (las 10 primeras y «Ver las N áreas»; clic o Enter abre el área en Bienes) y el valor por categoría en una dona con su lista (las 5 mayores y «Otras N categorías»): de un solo guinda, la categoría en foco oscura y las demás claras, con su nombre y su parte en el centro; el foco sigue al mouse por la dona o la lista y a Tab por la lista, y un clic abre la categoría en Bienes. Las cifras suman todas las áreas del período (antes la gráfica leía solo 20). Lado a lado desde 1040 px; más angosto, una debajo de la otra con la dona junto a su lista. Las barras y la dona crecen al llegar los datos (sin animaciones, ya llenas)
 - **Menú lateral adaptable** — en ventanas angostas (menos de 1360 px) el menú lateral se compacta solo a iconos y se vuelve a expandir al agrandar la ventana; en ventanas bajas los iconos se juntan para que quepan todos sin barra de desplazamiento
 - **Ventanas que caben** — un diálogo nunca crece más que la pantalla, y el contenido de todas las confirmaciones, avisos y formularios lleva margen en lugar de quedar pegado al borde
 - **Columnas de tabla restaurables** — en las tablas con menú de columnas (Auditoría, Categorías, Movimientos, Resguardos, Depreciación, Alertas), un botón o el ⋮ de la tabla ("Restaurar columnas") regresa el orden, ancho y visibilidad de las columnas a como estaban originalmente, sin tener que recordar qué se cambió
@@ -129,14 +130,14 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 | Base de datos principal | PostgreSQL (gestionado por Flyway) |
 | Base de datos offline | SQLite 3.46 (`~/.sibim/offline.db`) |
 | Conexión BD | HikariCP (pool de hasta 6 conexiones, 8 s timeout) |
-| Reportes PDF | iText 7 (escribe); Apache PDFBox 3 (la hoja en chiquito e imprimir) |
+| Reportes PDF | iText 8 (escribe); Apache PDFBox 3 (la hoja en chiquito e imprimir) |
 | Reportes Excel | Apache POI |
 | Cifrado de contraseñas | BCrypt (at.favre.lib, factor 12) |
 | Cifrado de datos en reposo | AES-256-GCM — `offline.db.enc` cifrada con una clave aleatoria sellada con DPAPI de Windows para la cuenta del usuario |
 | Serialización backup | Jackson (JSON + módulo java.time) |
 | Build | Maven 3.9 (incluido en `/maven-dist`) |
 | Windows | JNA (DPAPI para sellar claves; colores de la barra de título vía DWM) |
-| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,817 tests en la última ejecución) |
+| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,829 tests en la última ejecución) |
 
 ---
 
@@ -366,7 +367,7 @@ SIBIM-Java/
 | Alertas | Garantías vencidas/por vencer, mantenimientos próximos, comodatos vencidos y pendientes patrimoniales (sin resguardante / sin etiqueta); búsqueda en tiempo real (Ctrl+F); export a PDF, Excel y CSV |
 | Categorías | Gestión de clasificaciones con selector de color e ícono predefinido por su nombre (paleta de swatches). Una columna «Categoría» (su ícono en su color, el nombre y abajo su partida: «Partida 511 · 1.2.4.1.1.511», o lo que dice su descripción si no es la de la partida) y «Bienes» con una barra contra la que más tiene (un clic abre esos bienes); la tabla mide lo que sus renglones; el buscador también busca por partida y dice «18 categorías · 2,981 bienes»; «Restaurar columnas» en el ⋮ de la tabla |
 | Organigrama | 4 tarjetas de resumen; barras animadas top-5 áreas; vista árbol / tabla / tarjetas (toggle); tarjetas de tres en tres (dos o una si la ventana es angosta) y del mismo alto por renglón, con sus cifras dichas («bienes», «valor patrimonial»), datos completos, avisos con su palabra que abren esos bienes y sus áreas con cuántos bienes tiene cada una; «Solo alertas» también filtra las tarjetas; diálogo por área con tabs Bienes / Préstamos / Comodatos / Actas; acceso directo al Inventario filtrado por área |
-| Reportes | Exportación multi-formato con selector de período (PDF, Excel, CSV); Inventario General alfabético o por áreas; Inventario por área con fotos (formato oficial) o sin fotos; ANEXO V.4 un bien por hoja, de todo o de una o varias áreas; Parque Vehicular de todos o de uno o varios vehículos; encabezado institucional configurable |
+| Reportes | Exportación multi-formato con selector de período (PDF, Excel, CSV); Inventario General alfabético o por áreas; Inventario por área con fotos (formato oficial) o sin fotos; ANEXO V.4 un bien por hoja, de todo o de una o varias áreas; Parque Vehicular de todos o de uno o varios vehículos; encabezado institucional configurable; «Gráficas del período»: tres cifras, las áreas en lista con su barra y el valor por categoría en una dona |
 | Depreciación | Tarjetas de valor compra/actual/% promedio/totalmente depreciados; distribución en 4 rangos como barras animadas; gráfica de proyección a 10 años; tabla de cinco columnas en dos líneas (bien con categoría y área, vida útil con lo que le queda, costo con su fecha, valor actual y una barra guinda con el porcentaje), tan alta como la ventana; export PDF/Excel/fichas en lote |
 | Auditoría | Registro de acciones de todo el sistema (bienes, movimientos, usuarios, resguardos, préstamos, actas, configuración, inicios de sesión y quién usa cada cuenta compartida); filtros en una barra por entidad/acción/usuario/fechas, en palabras y con lo que la bitácora tiene; acciones como píldoras; tarjetas de resumen; export PDF/Excel/CSV (solo Admin) |
 | Configuración | Datos institucionales editables (nombre, municipio, responsable, correo); áreas y prefijos de código; gestión de cuentas con activar/desactivar y cuentas por área de un clic; historial de auditoría; conteos físicos; respaldo/restauración cifrado (solo Admin); publicar actualización; accesibilidad (animaciones) |
@@ -462,7 +463,7 @@ El esquema se gestiona con **Flyway** (`src/main/resources/db/migration/`), apli
 ## Tests
 
 ```bash
-# Correr todos los tests (1,817; ~16 min) sin pantalla: las de ventanas corren con Monocle,
+# Correr todos los tests (1,829; ~16 min) sin pantalla: las de ventanas corren con Monocle,
 # sin abrir ventanas ni mover el mouse, así que se puede seguir usando la PC
 maven-dist/apache-maven-3.9.9/bin/mvn.cmd test -Psin-pantalla
 

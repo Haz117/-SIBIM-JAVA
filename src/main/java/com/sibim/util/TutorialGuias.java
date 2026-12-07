@@ -124,7 +124,7 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la ventana que sale al hacer un PDF, con su hoja a la vista, «Imprimir» que imprime y «Guardar en la USB». Después, lo de la 1.0.42: las pantallas sin rayas de color a los lados (solo el menú conserva la suya), el tablero de Préstamos con el color de cada columna, la serie de cada bien en el Inventario por Área y el instalador en español",
+                "Primero, lo de esta versión: la ventana que sale al hacer un PDF, con su hoja a la vista, «Imprimir» que imprime y «Guardar en la USB», y las gráficas de Reportes, de un vistazo. Después, lo de la 1.0.42: las pantallas sin rayas de color a los lados (solo el menú conserva la suya), el tablero de Préstamos con el color de cada columna, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
@@ -135,6 +135,8 @@ final class TutorialGuias {
                 "«Guardar como…» propone «Resguardo 07-12-2026.pdf» (ya no el nombre con números), abre en la última carpeta que usaste y dice ahí mismo dónde quedó, con «Ver en la carpeta»",
                 "En Excel, «Abrir en Excel» va primero; «Ver en la carpeta» y «Copiar ruta» están en «Más»"),
                 "Abrir Reportes", ir("reportes")));
+            // 7-dic-2026: the charts of Reportes («se ven viejas y anticuadas»; she liked the C).
+            p.add(probar(graficasDeUnVistazo(true), "Abrir Reportes", ir("reportes")));
             int deEstaVersion = p.size();
             // 4-dic-2026 (tarde): 1.0.42.
             p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
@@ -163,7 +165,7 @@ final class TutorialGuias {
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la ventana que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime. Después, lo de las versiones anteriores: las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
+                "Primero, lo de esta versión: la ventana que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime, y las gráficas de Reportes, de un vistazo. Después, lo de las versiones anteriores: las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
@@ -172,6 +174,7 @@ final class TutorialGuias {
                 "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas) y lo manda directo",
                 "«Guardar como…» propone un nombre claro, como «Resguardo 07-12-2026.pdf», y dice ahí mismo dónde quedó"),
                 "Abrir Reportes", ir("reportes")));
+            p.add(probar(graficasDeUnVistazo(false), "Abrir Reportes", ir("reportes")));
             int deEstaVersionArea = p.size();
             // 4-dic-2026 (tarde): 1.0.42.
             p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
@@ -221,7 +224,7 @@ final class TutorialGuias {
                 "El menú de la izquierda siempre enseña la pantalla en la que estás",
                 "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
                 "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre",
-                "En Reportes, con Tab llegas a cada barra de la gráfica y Enter abre esos bienes"));
+                "En Reportes, con Tab llegas a cada área de «Bienes por área» y Enter abre esos bienes"));
             enGrupo(p, 1, deEstaVersionArea, NUEVO);
             enGrupo(p, deEstaVersionArea, p.size(), ANTERIOR);
         }
@@ -238,6 +241,17 @@ final class TutorialGuias {
         b.add("Dice que es una copia de paso: guárdala si la quieres conservar");
         return paso("mdi2f-file-pdf-box", GUINDA, GUINDA_D, "La ventana del PDF, con su hoja", "reportes", null, b.toArray(new String[0]));
     }
+    /** 7-dic-2026: Reportes › Gráficas del período, sample C («me gustan la C»). An área sees no amounts. */
+    private static Paso graficasDeUnVistazo(boolean conValor) {
+        List<String> b = new ArrayList<>(List.of(
+            "Reportes › «Gráficas del período»: arriba, en grande, cuántos bienes hay y el área con más" + (conValor ? ", y cuánto valen" : ""),
+            "Las áreas van en una lista de más a menos, cada una con su número y una barra; «Ver las N áreas» enseña todas",
+            "Un clic o Enter en un área la abre en Bienes"));
+        if (conValor) b.add("El valor por categoría va en una dona: al pasar el mouse por una categoría dice cuánto es y qué parte del total; un clic la abre en Bienes");
+        b.add("Cambian con el período de arriba: Hoy, Semana, Mes, Año o Todo");
+        return paso("mdi2c-chart-donut", GUINDA, GUINDA_D, "Las gráficas de Reportes, de un vistazo", "reportes", null, b.toArray(new String[0]));
+    }
+
     /** 3-dic-2026: «la Guía rápida necesita mejoras, con ejemplos y todo». */
     private static Paso guiaParaImprimir(String ultimo) {
         return paso("mdi2b-book-open-page-variant-outline", GUINDA, GUINDA_D, "La guía para imprimir, con ejemplos", null, null,
@@ -273,7 +287,7 @@ final class TutorialGuias {
                 "Los filtros van en un renglón, como en Resguardos; las acciones siguen siendo etiquetas con su número y al final «Ver 50 más» trae los anteriores"),
                 "Abrir Auditoría", ir("auditoria")));
             p.add(paso("mdi2k-keyboard-outline", VERDE, VERDE_D, "Más fácil con el teclado", "reportes", null,
-                "En Reportes, con Tab llegas a cada barra de la gráfica de las áreas y Enter abre esos bienes (antes solo con el mouse)",
+                "En Reportes, con Tab llegas a cada área de «Bienes por área» y Enter abre esos bienes (antes solo con el mouse)",
                 "En Resguardos el estado se lee completo: «Encargado» o «2 temporales» (salía «E...»)",
                 "En las fotos de un bien, «Principal» se lee mejor"));
             p.add(guiaParaImprimir(

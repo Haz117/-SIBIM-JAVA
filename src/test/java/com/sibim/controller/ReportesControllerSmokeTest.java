@@ -42,6 +42,16 @@ class ReportesControllerSmokeTest extends ControllerSmokeTestBase {
             "Patrimonio ve la gráfica de valor por categoría");
     }
 
+    /** The charts of the period load by themselves: the three figures and the cards, or «Sin bienes». */
+    @Test
+    void graficasDelPeriodo_terminanDeCargar() throws Exception {
+        org.testfx.util.WaitForAsyncUtils.waitFor(15, java.util.concurrent.TimeUnit.SECONDS,
+            () -> !lookup("#chartSpinner").query().isVisible());
+        boolean graficas = lookup("#graficasCaja").query().isVisible();
+        boolean vacio = lookup("#chartEmptyState").query().isVisible();
+        org.junit.jupiter.api.Assertions.assertNotEquals(graficas, vacio, "o las gráficas o «Sin bienes en este período»");
+    }
+
     @Test
     void etiquetaDePeriodo_diceQueAbarcaElReporte() {
         java.time.LocalDate a = java.time.LocalDate.of(2026, 9, 1), b = java.time.LocalDate.of(2026, 9, 30);

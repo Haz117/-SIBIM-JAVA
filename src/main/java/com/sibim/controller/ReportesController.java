@@ -3,7 +3,6 @@ package com.sibim.controller;
 import com.sibim.model.Producto;
 import com.sibim.service.ProductoService;
 import com.sibim.service.ReporteService;
-import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AnimationUtils;
 import com.sibim.util.AppExecutor;
 import com.sibim.util.DialogUtil;
@@ -15,8 +14,6 @@ import javafx.beans.property.StringProperty;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.chart.BarChart;
-import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -29,7 +26,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 import static com.sibim.controller.ReporteFila.csv;
@@ -56,33 +52,26 @@ public class ReportesController {
     @FXML private Label helpPeriodo;
     @FXML private Label lblSubtitulo;
     @FXML private Label lblAlcancePeriodo;
-    // Horizontal bars: long área names read on one line instead of slanted.
-    @FXML private BarChart<Number, String> areaChart;
     @FXML private ProgressIndicator chartSpinner;
+    @FXML private VBox graficasCaja;
     @FXML private VBox chartEmptyState;
-    @FXML private VBox categoriaCard;
-    @FXML private BarChart<Number, String> categoriaChart;
-    @FXML private ProgressIndicator categoriaChartSpinner;
-    @FXML private VBox categoriaChartEmptyState;
 
     private final ReporteService   reporteService  = ReporteService.getInstance();
     private final ProductoService  productoService = new ProductoService();
     private final StringProperty   periodoTexto    = new SimpleStringProperty("Todo el historial");
     private final Map<KeyCombination, Runnable> atajos = new LinkedHashMap<>();
-    private GraficaBarras graficaAreas;
-    private GraficaBarras graficaCategorias;
+    private GraficasDelPeriodo graficas;
+    private int cargaGraficas;
     private boolean updatingFromPreset = false;
 
     @FXML
     public void initialize() {
         spinner.setVisible(false);
         spinner.setManaged(false);
-        graficaAreas      = new GraficaBarras(areaChart, chartSpinner, chartEmptyState);
-        graficaCategorias = new GraficaBarras(categoriaChart, categoriaChartSpinner, categoriaChartEmptyState);
         // What the bienes are worth, category by category, is not shown to a dirección.
-        boolean veValores = com.sibim.session.Permisos.veValores();
-        categoriaCard.setVisible(veValores);
-        categoriaCard.setManaged(veValores);
+        graficas = new GraficasDelPeriodo(com.sibim.session.Permisos.veValores(),
+            ReportesController::verAreaEnBienes, ReportesController::verCategoriaEnBienes);
+        graficasCaja.getChildren().setAll(graficas);
         construirReportes();
 
         desdeField.setConverter(FormatUtils.datePickerConverter());
@@ -607,101 +596,52 @@ public class ReportesController {
 
     // ── Gráficas ───────────────────────────────────────────────────────────────
 
+    /** Every área and every category of the period: the list shows ten and «Ver las N», the
+     *  figures add them all (with 20, «Bienes en el período» would miss the rest). */
+    private static final int TODAS = 1000;
+
     private void cargarGraficas() {
         LocalDate desde = getDesde(), hasta = getHasta();
-        graficaAreas.cargar(() -> {
-            List<XYChart.Data<Number, String>> barras = new ArrayList<>();
-            productoService.countByArea(20, desde, hasta)
-                .forEach((area, cnt) -> barras.add(new XYChart.Data<>(cnt, area)));
-            return barras;
-        }, this::installBarClickHandlers);
-        if (!categoriaCard.isVisible()) return;
-        graficaCategorias.cargar(() -> {
-            List<XYChart.Data<Number, String>> barras = new ArrayList<>();
-            productoService.getValorPorCategoria(20, desde, hasta)
-                .forEach(cv -> barras.add(new XYChart.Data<>(cv.valor(), cv.nombre())));
-            return barras;
-        }, series -> {});
+        boolean conValores = com.sibim.session.Permisos.veValores();
+        int esta = ++cargaGraficas;
+        ver(chartSpinner, true);
+        AppExecutor.submit(() -> {
+            GraficasDelPeriodo.Datos datos;
+            try {
+                datos = new GraficasDelPeriodo.Datos(productoService.countByArea(TODAS, desde, hasta),
+                    conValores ? productoService.getValorPorCategoria(TODAS, desde, hasta) : List.of());
+            } catch (Exception ex) {
+                org.slf4j.LoggerFactory.getLogger(ReportesController.class).warn("No se pudieron leer las gráficas del período", ex);
+                datos = GraficasDelPeriodo.Datos.VACIOS;
+            }
+            GraficasDelPeriodo.Datos resultado = datos;
+            Platform.runLater(() -> {
+                // The dates changed again meanwhile: a newer load owns the charts.
+                if (esta != cargaGraficas) return;
+                boolean hay = !resultado.areas().isEmpty();
+                ver(chartSpinner, false);
+                ver(chartEmptyState, !hay);
+                ver(graficasCaja, hay);
+                if (hay) graficas.mostrar(resultado);
+            });
+        });
     }
 
-    private void installBarClickHandlers(XYChart.Series<Number, String> series) {
-        for (XYChart.Data<Number, String> data : series.getData()) {
-            Node node = data.getNode();
-            if (node == null) continue;
-            String area = data.getYValue();
-            Tooltip.install(node, new Tooltip(area + "\nClic para ver en Bienes"));
-            node.setCursor(javafx.scene.Cursor.HAND);
-            node.setOnMouseClicked(e -> {
-                com.sibim.session.NavigationContext.setPendingAreaFilter(area);
-                MainController mc = MainController.getInstance();
-                if (mc != null) mc.navigateTo("productos");
-            });
-            // XYChart lets a bar take the focus only with a screen reader on: with the keyboard
-            // alone (Tab, then Enter) it couldn't be opened (2-dic-2026).
-            if (node.focusTraversableProperty().isBound()) node.focusTraversableProperty().unbind();
-            node.setFocusTraversable(true);
-            AccessibilityUtils.asButton(node, area + " — ver en Bienes");
-        }
+    private static void verAreaEnBienes(String area) {
+        com.sibim.session.NavigationContext.setPendingAreaFilter(area);
+        MainController mc = MainController.getInstance();
+        if (mc != null) mc.navigateTo("productos");
     }
 
-    /** A horizontal bar chart with its spinner and its "nothing in this period" state. */
-    private static final class GraficaBarras {
-        private final BarChart<Number, String> chart;
-        private final ProgressIndicator spinner;
-        private final VBox vacio;
-        private int carga;
+    private static void verCategoriaEnBienes(String categoria) {
+        com.sibim.session.NavigationContext.setPendingCategoryFilter(categoria);
+        MainController mc = MainController.getInstance();
+        if (mc != null) mc.navigateTo("productos");
+    }
 
-        GraficaBarras(BarChart<Number, String> chart, ProgressIndicator spinner, VBox vacio) {
-            this.chart = chart;
-            this.spinner = spinner;
-            this.vacio = vacio;
-        }
-
-        /** @param datos   largest first; read off the FX thread
-         *  @param listas  called once the bars are on screen */
-        void cargar(Callable<List<XYChart.Data<Number, String>>> datos,
-                    Consumer<XYChart.Series<Number, String>> listas) {
-            int esta = ++carga;
-            ver(spinner, true);
-            AppExecutor.submit(() -> {
-                List<XYChart.Data<Number, String>> barras;
-                try {
-                    barras = datos.call();
-                } catch (Exception ex) {
-                    barras = List.of();
-                }
-                List<XYChart.Data<Number, String>> resultado = barras;
-                Platform.runLater(() -> {
-                    // The dates changed again meanwhile: a newer load owns the chart.
-                    if (esta != carga) return;
-                    XYChart.Series<Number, String> series = new XYChart.Series<>();
-                    // A vertical category axis draws its first entry at the bottom: add in
-                    // reverse so the largest bar ends up on top.
-                    resultado.forEach(d -> series.getData().add(0, d));
-                    boolean hay = !resultado.isEmpty();
-                    chart.setPrefHeight(alturaBarras(resultado.size()));
-                    chart.getData().setAll(List.of(series));
-                    ver(spinner, false);
-                    ver(vacio, !hay);
-                    ver(chart, hay);
-                    if (hay) {
-                        AnimationUtils.fadeInUp(chart, 350, 0);
-                        // One extra pulse so the chart scene graph creates the bar nodes
-                        Platform.runLater(() -> listas.accept(series));
-                    }
-                });
-            });
-        }
-
-        private static void ver(Node n, boolean visible) {
-            n.setVisible(visible);
-            n.setManaged(visible);
-        }
-
-        /** Tall enough for one readable bar per row, whatever the number of rows. */
-        private static double alturaBarras(int filas) {
-            return Math.max(180, 70 + filas * 34.0);
-        }
+    private static void ver(Node n, boolean visible) {
+        n.setVisible(visible);
+        n.setManaged(visible);
     }
 
     @FunctionalInterface

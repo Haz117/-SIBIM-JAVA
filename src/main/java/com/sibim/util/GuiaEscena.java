@@ -383,12 +383,37 @@ final class GuiaEscena {
     }
 
     /** A progress bar; {@link #llena} moves it. */
-    Pieza barra(double x, double y, double w, double desde) {
-        caja(x, y, w, 8, "#E2E8F0", null, 4);
-        Region lleno = fondo(w, 8, VERDE, null, 4);
+    Pieza barra(double x, double y, double w, double desde) { return barra(x, y, w, desde, VERDE, "#E2E8F0", 8); }
+
+    /** A bar of {@code color} on its {@code pista}, {@code alto} high (the áreas of Reportes: guinda, 6). */
+    Pieza barra(double x, double y, double w, double desde, String color, String pista, double alto) {
+        caja(x, y, w, alto, pista, null, alto / 2);
+        Region lleno = fondo(w, alto, color, null, alto / 2);
         Scale e = new Scale(desde, 1, 0, 0);
         lleno.getTransforms().add(e);
-        return pon(new Pieza(lleno, x, y, w, 8));
+        return pon(new Pieza(lleno, x, y, w, alto));
+    }
+
+    /** A donut as Reportes draws it: the slice {@code foco} guinda, the others light, 2 px apart. */
+    Pieza dona(double x, double y, double d, double[] partes, int foco) {
+        Pane p = new Pane();
+        p.setPrefSize(d, d);
+        p.setMinSize(d, d);
+        double grosor = Math.round(d * 0.17), r = (d - grosor) / 2, c = d / 2;
+        double suma = 0, acumulado = 0, hueco = Math.toDegrees(1.6 / r);
+        for (double v : partes) suma += v;
+        for (int i = 0; i < partes.length; i++) {
+            double g = 360 * partes[i] / suma;
+            javafx.scene.shape.Arc a = new javafx.scene.shape.Arc(c, c, r, r, 90 - acumulado - hueco / 2, -Math.max(g - hueco, 0.8));
+            a.setType(javafx.scene.shape.ArcType.OPEN);
+            a.setFill(null);
+            a.setStroke(Color.web(i == foco ? GUINDA_D : "#F0BCCB"));
+            a.setStrokeWidth(grosor);
+            a.setStrokeLineCap(javafx.scene.shape.StrokeLineCap.BUTT);
+            p.getChildren().add(a);
+            acumulado += g;
+        }
+        return pon(new Pieza(p, x, y, d, d));
     }
 
     Pieza raya(double x1, double y1, double x2, double y2, String color) {

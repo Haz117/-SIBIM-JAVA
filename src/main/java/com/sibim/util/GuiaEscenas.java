@@ -154,6 +154,7 @@ final class GuiaEscenas {
         para(GuiaEscenas::serieEnElInventario, "La serie en el Inventario por Área");
         para(GuiaEscenas::instalador, "El instalador, en español");
         para(GuiaEscenas::ventanaDelPdf, "La ventana del PDF, con su hoja");
+        para(GuiaEscenas::graficasDeUnVistazo, "Las gráficas de Reportes, de un vistazo");
     }
 
     // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
@@ -1520,6 +1521,47 @@ final class GuiaEscenas {
         e.espera(400).late(hoja).cambia(pie, "Hoja 2 de 2").espera(250).cambia(pie, "Hoja 1 de 2")
             .clic(guardar).sube(guardado).espera(700)
             .clic(imprimir).junto(() -> e.desaparece(guardado), () -> e.aparece(impreso)).late(impreso);
+        return e;
+    }
+
+    // ── 1.0.45 (7-dic-2026) ───────────────────────────────────────────────────
+
+    /** Reportes › Gráficas del período: the áreas grow in their list, the donut follows the mouse, a clic opens Bienes. */
+    private static GuiaEscena graficasDeUnVistazo() {
+        GuiaEscena e = new GuiaEscena("las áreas en una lista con su barra y el valor en una dona: al pasar el mouse dice cuánto es de cada tipo");
+        e.texto(12, 0, 180, "Bienes por área", 11, true, TINTA);
+        String[] areas = {"Seguridad Pública", "Obras Públicas", "Presidencia"};
+        String[] cuantos = {"317", "177", "73"};
+        double[] largo = {1, 0.56, 0.23};
+        Pieza[] renglon = new Pieza[3], barra = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double y = 22 + i * 27;
+            renglon[i] = e.caja(8, y - 2, 192, 26, "white", null, 6);
+            e.texto(12, y, 150, areas[i], 10, false, TINTA);
+            e.texto(166, y, 30, cuantos[i], 10, true, TINTA).letra.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+            barra[i] = e.barra(12, y + 17, 184, 0, GUINDA, "#F3EBEE", 5);
+        }
+        e.texto(222, 0, 180, "Valor por categoría", 11, true, TINTA);
+        double[] partes = {64, 12, 8, 16};
+        Pieza dona1 = e.dona(222, 26, 74, partes, 0);
+        Pieza dona2 = e.oculto(e.dona(222, 26, 74, partes, 1));
+        Pieza pct = e.centrado(259, 54, 50, "64 %", 12, true, GUINDA_D);
+        String[] cats = {"Vehículos", "Maquinaria", "Cámaras", "Otras 6"};
+        String[] valores = {"64 %", "12 %", "8 %", "16 %"};
+        Pieza luz1 = e.caja(306, 24, 98, 20, ROSA, null, 6);
+        Pieza luz2 = e.oculto(e.caja(306, 46, 98, 20, ROSA, null, 6));
+        Pieza[] cat = new Pieza[4];
+        for (int i = 0; i < 4; i++) {
+            double y = 26 + i * 22;
+            cat[i] = e.texto(312, y, 58, cats[i], 9.5, false, TINTA);
+            e.texto(372, y, 30, valores[i], 9.5, true, TINTA);
+        }
+        Pieza abre = e.oculto(e.chip(12, 108, 190, "Bienes de Seguridad Pública", VERDE_F, VERDE));
+        e.espera(250).cascada(140,
+                () -> e.llena(barra[0], 1, 520), () -> e.llena(barra[1], largo[1], 520), () -> e.llena(barra[2], largo[2], 520))
+            .espera(350).mueve(cat[1])
+            .junto(() -> e.desaparece(luz1), () -> e.aparece(luz2), () -> e.desaparece(dona1), () -> e.aparece(dona2), () -> e.cambia(pct, "12 %"))
+            .espera(700).clic(renglon[0]).sube(abre);
         return e;
     }
 }
