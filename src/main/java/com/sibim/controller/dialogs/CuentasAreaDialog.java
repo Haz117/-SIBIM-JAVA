@@ -373,7 +373,7 @@ public final class CuentasAreaDialog {
     static String permisos(Rol rol) {
         return switch (rol) {
             case ADMIN -> "Administrador: todo el inventario";
-            case SECRETARIO -> "Ve su secretaría y sus direcciones";
+            case SECRETARIO -> "Ve su secretaría y sus direcciones, y da de alta sus bienes";
             case DIRECCION -> "Ve solo su área";
         };
     }

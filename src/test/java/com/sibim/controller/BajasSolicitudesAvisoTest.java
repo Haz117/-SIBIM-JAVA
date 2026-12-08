@@ -46,6 +46,18 @@ class BajasSolicitudesAvisoTest {
         assertEquals(2, con.get(0).cantidad());
     }
 
+    /** 8-dic-2026: the bienes the secretarías gave de alta, in «Atiende primero» after the bajas. */
+    @Test
+    void porHacer_losBienesNuevosDeLasSecretarias() {
+        var resto = List.of(new com.sibim.service.CalidadDatosService.PorHacer(5, "bienes sin foto", "Completar datos", "productos", "completar:FOTO"));
+        assertSame(resto, PorHacerPanel.conAltas(0, resto));
+        var con = PorHacerPanel.conSolicitudes(1, PorHacerPanel.conAltas(3, resto));
+        assertEquals(List.of("solicitudes", "altas", "completar:FOTO"), con.stream().map(p -> p.abrir()).toList());
+        assertEquals("productos", con.get(1).vista());
+        assertEquals("bienes nuevos de las secretarías por revisar", con.get(1).titulo());
+        assertEquals(PorHacerPanel.Grupo.PRIMERO, PorHacerPanel.grupo(con.get(1)));
+    }
+
     private static Solicitud s(String tipo, String estado) {
         return new Solicitud("s", tipo, "b-1", "Laptop", "CAT/01", "Catastro", "Ana", null, "Ana", null, "Obsoleto",
             null, estado, null, null, null, null, LocalDateTime.now());

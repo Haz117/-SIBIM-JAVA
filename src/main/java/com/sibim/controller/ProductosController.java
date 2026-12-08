@@ -172,6 +172,8 @@ public class ProductosController {
     private boolean canEdit = false;
     /** Alta, import, movimientos, conteo físico and bajas: Patrimonio (admin) only. */
     private boolean canManage = false;
+    /** Registers new bienes: Patrimonio, or a secretaría in its own áreas (8-dic-2026). */
+    private boolean puedeDarDeAlta = false;
     private FilterPresetPanel presetPanel;
     private ProductosChipsManager chipsManager;
     private ProductosBulkBar bulkBarManager;
@@ -204,6 +206,7 @@ public class ProductosController {
     public void initialize() {
         canEdit = SessionManager.isAdmin() || SessionManager.isSecretario() || SessionManager.isDireccion();
         canManage = SessionManager.isAdmin();
+        puedeDarDeAlta = com.sibim.session.Permisos.daDeAltaBienes();
         setupMasFiltros();
         if (btnToggleResumen != null && resumenBox != null)
             DialogUtil.makeCollapsible("bienes.resumen.colapsado", btnToggleResumen, resumenBox,
@@ -217,7 +220,7 @@ public class ProductosController {
         chipsManager = new ProductosChipsManager(
             activeChipsBar, btnClearFilters, btnGuardarPreset, lblTotalAll,
             emptyStateMsg, btnEmptyLimpiar, emptyStateHint,
-            () -> canManage, () -> filterSinEtiquetar, () -> totalFiltered,
+            () -> puedeDarDeAlta, () -> filterSinEtiquetar, () -> totalFiltered,
             estadoChipGroup, desdeRegFilter, hastaRegFilter,
             searchField, categoriaFilter, areaFilter, resguardanteFilter,
             this::applyFilters, this::onCardSinEtiquetar
@@ -262,13 +265,12 @@ public class ProductosController {
             }
         }
         // "Nuevo Bien" and "Conteo físico" both write real inventory data
-        // (the latter registers AJUSTE movements for every discrepancy) —
-        // they need the same canEdit gate as Editar/Eliminar. Unlike those
-        // two, these previously had no fx:id at all, so nothing ever hid
-        // them: any logged-in user (including DIRECCION, who can't even see
-        // "Editar"/"Eliminar") could create products or run a physical
-        // count that silently adjusts stock.
-        if (btnNuevoBien    != null) { btnNuevoBien.setVisible(canManage);    btnNuevoBien.setManaged(canManage); }
+        // (the latter registers AJUSTE movements for every discrepancy).
+        // Unlike Editar/Eliminar, these previously had no fx:id at all, so
+        // nothing ever hid them: any logged-in user could create products or
+        // run a physical count that silently adjusts stock. A new bien:
+        // Patrimonio and the secretarías (8-dic-2026); the count, Patrimonio.
+        if (btnNuevoBien    != null) { btnNuevoBien.setVisible(puedeDarDeAlta); btnNuevoBien.setManaged(puedeDarDeAlta); }
         if (btnConteoFisico != null) btnConteoFisico.setVisible(canManage);
         if (lblPista != null)
             table.getSelectionModel().getSelectedItems().addListener(
@@ -288,7 +290,7 @@ public class ProductosController {
         if (btnImportar     != null) btnImportar.setVisible(canManage);
         if (rootPane != null && canEdit) {
             rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, ev -> {
-                if (ev.getCode() == javafx.scene.input.KeyCode.N && ev.isControlDown() && canManage) {
+                if (ev.getCode() == javafx.scene.input.KeyCode.N && ev.isControlDown() && puedeDarDeAlta) {
                     onNuevoBien(); ev.consume();
                 } else if (ev.getCode() == javafx.scene.input.KeyCode.I && ev.isControlDown() && canManage) {
                     onImportarCsv(); ev.consume();
@@ -447,12 +449,16 @@ public class ProductosController {
         if (pendingArea != null && com.sibim.util.FiltroEscribible.opciones(areaFilter).contains(pendingArea)) {
             areaFilter.setValue(pendingArea);
         }
-        if (NavigationContext.consumePendingNuevoBien()) {
+        // Ctrl+N from any screen; a dirección doesn't register bienes (8-dic-2026).
+        if (NavigationContext.consumePendingNuevoBien() && puedeDarDeAlta) {
             Platform.runLater(this::onNuevoBien);
         }
         String abrir = NavigationContext.consumePendingAbrir();
         switch (abrir) {
             case "completar" -> Platform.runLater(this::onCompletarDatos);
+            // The bienes the secretarías gave de alta, from the bell or «Por hacer» (8-dic-2026).
+            case "altas"     -> Platform.runLater(() -> com.sibim.controller.dialogs.SolicitudesDialog.show(table.getScene(),
+                com.sibim.controller.dialogs.SolicitudesDialog.ALTAS, () -> { refreshing = true; loadData(); }));
             case "grupos"    -> Platform.runLater(this::onCompletarGrupos);
             case "porfactura" -> Platform.runLater(this::onCompletarFactura);
             case "seguro"    -> Platform.runLater(this::onLoSeguro);
@@ -1141,6 +1147,7 @@ public class ProductosController {
 
     @FXML
     private void onNuevoBien() {
+        if (!puedeDarDeAlta) return;
         // With the list filtered to one área, the new bien goes to that área.
         showProductDialog(null, areaFilter.getValue());
     }

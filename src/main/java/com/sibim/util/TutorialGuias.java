@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.43";
+    public static final String VERSION_NOVEDADES = "1.0.48";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -112,6 +112,8 @@ final class TutorialGuias {
             g.add(bienesYListasConDibujos());
         } else {
             g.add(misBienes());
+            // 8-dic-2026: a secretaría registers its new bienes; a dirección doesn't.
+            if (com.sibim.session.Permisos.daDeAltaBienes()) g.add(darDeAltaUnBien());
             g.add(resguardoDePersona());
             g.add(pedirBaja());
             g.add(recibirBienes());
@@ -124,11 +126,18 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la ventana que sale al hacer un PDF, con su hoja a la vista, «Imprimir» que imprime y «Guardar en la USB», y las gráficas de Reportes, de un vistazo. Después, lo de la 1.0.42: las pantallas sin rayas de color a los lados (solo el menú conserva la suya), el tablero de Préstamos con el color de cada columna, la serie de cada bien en el Inventario por Área y el instalador en español",
+                "Primero, lo de esta versión: las secretarías dan de alta sus bienes nuevos y te avisa la campana; la ventana que sale al hacer un PDF, con su hoja a la vista, «Imprimir» que imprime y «Guardar en la USB», y las gráficas de Reportes, de un vistazo. Después, lo de la 1.0.42: las pantallas sin rayas de color a los lados (solo el menú conserva la suya), el tablero de Préstamos con el color de cada columna, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de la 1.0.41 está en su guía (F2): «Bienes y las listas, con dibujos»; lo de la 1.0.40, en «Préstamos, encargados y actas»; lo de la 1.0.38 y la 1.0.39, en «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+            // 8-dic-2026: 1.0.48, «que los secretarios puedan subir bienes, los directores no».
+            p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Las secretarías dan de alta sus bienes", "productos", null,
+                "Las cuentas de las secretarías (y Presidencia) ya tienen «Nuevo Bien»: dan de alta lo que les llega, en su secretaría o en sus direcciones; las direcciones no",
+                "Llenan todo, como tú; el número lo pone SIBIM con las letras del área, y la etiqueta la sigues pegando y marcando tú",
+                "Te llega el aviso en la campana y en «Por hacer»: «Ver el bien» y «Revisado»; si son varios, «Todos revisados». Lo que no cuadre lo corriges en Bienes, como siempre",
+                "Después del alta ellas solo cambian ubicación, estado físico, descripción y fotos"),
+                "Abrir Bienes", ir("productos")));
             // 7-dic-2026: 1.0.43, the window after a PDF («haz la A y ponle la hoja del B»).
             p.add(probar(ventanaDelPdf(
                 "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas, por ambos lados) y lo manda directo; si la hoja no cabe en el papel, se ajusta como en el visor",
@@ -165,10 +174,18 @@ final class TutorialGuias {
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la ventana que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime, y las gráficas de Reportes, de un vistazo. Después, lo de las versiones anteriores: las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
+                (com.sibim.session.Permisos.daDeAltaBienes() ? "Primero, lo de esta versión: ya das de alta los bienes nuevos de tu secretaría; la ventana" : "Primero, lo de esta versión: la ventana")
+                    + " que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime, y las gráficas de Reportes, de un vistazo. Después, lo de las versiones anteriores: las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
+            if (com.sibim.session.Permisos.daDeAltaBienes())
+                p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Das de alta los bienes de tu secretaría", "productos", "#btnNuevoBien",
+                    "En Bienes, «Nuevo Bien» (Ctrl+N): el bien que llegó, en tu secretaría o en una de sus direcciones",
+                    "Escribes lo de su factura; el número lo pone SIBIM y a Patrimonio le llega el aviso para revisarlo",
+                    "Los pasos, en la guía «Dar de alta un bien nuevo» (F2)"),
+                    "Abrir Bienes", ir("productos")));
             // 7-dic-2026: 1.0.43.
             p.add(probar(ventanaDelPdf(
                 "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas) y lo manda directo",
@@ -834,7 +851,7 @@ final class TutorialGuias {
         String rol = SessionManager.isAdmin()
             ? "Tienes acceso completo como Administrador: inventario, documentos, usuarios y auditoría"
             : SessionManager.isSecretario()
-                ? "Ves los bienes de tu secretaría y sus direcciones, y mantienes al día su ubicación, descripción, estado físico y fotos"
+                ? "Ves los bienes de tu secretaría y sus direcciones, das de alta los que lleguen nuevos y mantienes al día su ubicación, descripción, estado físico y fotos"
                 : "Ves los bienes de tu área y mantienes al día su ubicación, descripción, estado físico y fotos";
         List<Paso> p = new ArrayList<>();
         p.add(paso("mdi2b-book-open-outline", GUINDA, GUINDA_D, primerNombre != null ? "¡Hola, " + primerNombre + "!" : "Bienvenido a SIBIM", null, null,
@@ -854,15 +871,20 @@ final class TutorialGuias {
                 "«Datos por completar» abre «Revisar mis bienes»: cada bien con su botón «Completar»",
                 "Si Patrimonio te transfirió bienes, ahí mismo confirmas que los recibiste"
             }));
-        p.add(new Paso("mdi2p-package-variant", GUINDA, GUINDA_D, "Bienes", "Ctrl + 3", "productos", null, null, null, new String[]{
-            SessionManager.isAdmin()
-                ? "Ctrl+N registra un bien nuevo, en el área que tengas filtrada; el número se asigna solo"
-                : "Selecciona un bien y «Actualizar datos»: ubicación, estado físico, descripción y fotos",
-            SessionManager.isAdmin()
-                ? "Doble clic en una fila: foto, código QR e historial; desde ahí mismo, «Editar»"
-                : "Doble clic en una fila: foto, código QR e historial; desde ahí mismo, «Actualizar datos»",
-            "Busca mientras escribes, también por el número anterior, la serie o la factura, y combina los filtros de categoría, área y estado"
-        }));
+        List<String> enBienes = new ArrayList<>();
+        if (SessionManager.isAdmin()) {
+            enBienes.add("Ctrl+N registra un bien nuevo, en el área que tengas filtrada; el número se asigna solo");
+            enBienes.add("Doble clic en una fila: foto, código QR e historial; desde ahí mismo, «Editar»");
+        } else {
+            enBienes.add("Selecciona un bien y «Actualizar datos»: ubicación, estado físico, descripción y fotos");
+            // 8-dic-2026: a secretaría registers its new bienes.
+            if (com.sibim.session.Permisos.daDeAltaBienes())
+                enBienes.add("«Nuevo Bien» (Ctrl+N) da de alta uno que llegó a tu secretaría; el número se asigna solo y a Patrimonio le llega el aviso");
+            enBienes.add("Doble clic en una fila: foto, código QR e historial; desde ahí mismo, «Actualizar datos»");
+        }
+        enBienes.add("Busca mientras escribes, también por el número anterior, la serie o la factura, y combina los filtros de categoría, área y estado");
+        p.add(new Paso("mdi2p-package-variant", GUINDA, GUINDA_D, "Bienes", "Ctrl + 3", "productos", null, null, null,
+            enBienes.toArray(new String[0])));
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2d-dots-horizontal-circle-outline", GUINDA, GUINDA_D, "Muchos bienes a la vez", "productos", "#btnMasBienes",
                 "Bienes › «Más» junta lo que trabaja con muchos bienes: Completar datos, por factura, por grupos del mismo nombre, Fotos de una carpeta y Lo seguro",
@@ -1110,7 +1132,28 @@ final class TutorialGuias {
             paso("mdi2p-package-variant", GUINDA, GUINDA_D, "2. Actualízalo", "productos", null,
                 "Selecciona el bien y «Actualizar datos» (Ctrl+E)",
                 "Cambias ubicación, estado físico, descripción y fotos",
-                "Dar de alta, dar de baja y los movimientos los hace Patrimonio")), deVersionesAnterioresMisBienes()));
+                com.sibim.session.Permisos.daDeAltaBienes()
+                    ? "Un bien que llegó nuevo lo das de alta tú (guía «Dar de alta un bien nuevo»); dar de baja y los movimientos los hace Patrimonio"
+                    : "Un bien nuevo lo dan de alta Patrimonio o tu secretaría; dar de baja y los movimientos los hace Patrimonio")),
+            deVersionesAnterioresMisBienes()));
+    }
+
+    /** 8-dic-2026: «que los secretarios puedan subir bienes, los directores no». */
+    private static Guia darDeAltaUnBien() {
+        return new Guia("alta-secretaria", "Dar de alta un bien nuevo", "Lo que llegó a tu secretaría, con su factura", "mdi2p-plus-box-outline", List.of(
+            probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "1. Abre «Nuevo Bien»", "productos", "#btnNuevoBien",
+                "En Bienes, «Nuevo Bien» o Ctrl+N",
+                "El área es la de tu secretaría o una de sus direcciones: elígela de la lista",
+                "El número lo pone SIBIM al guardar, con las letras del área (TES/97)"),
+                "Abrir Bienes", ir("productos")),
+            paso("mdi2r-receipt", GUINDA, GUINDA_D, "2. Escribe lo de su factura", "productos", "#btnNuevoBien",
+                "Nombre, categoría, marca, modelo y serie; la factura, la fecha y el costo",
+                "Quién lo va a tener a su cargo y una foto, si ya la tienes",
+                "Si llegaron varios iguales, «Guardar y registrar otro» deja escritos los datos de la compra"),
+            paso("mdi2b-bell-outline", VERDE, VERDE_D, "3. Patrimonio lo revisa", "productos", null,
+                "Al guardar, el bien ya está en tu lista con su número",
+                "A Patrimonio le llega el aviso en su campana: lo revisa y, si algo no cuadra, lo corrige",
+                "Después tú mantienes al día su ubicación, estado físico, descripción y fotos; la etiqueta la pega Patrimonio")));
     }
 
     private static Guia pedirBaja() {

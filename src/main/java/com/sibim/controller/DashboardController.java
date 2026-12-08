@@ -179,10 +179,13 @@ public class DashboardController implements Refreshable {
     }
 
     private void setupPermissions() {
-        // "Nuevo bien" / "Nueva entrada": alta and movimientos are Patrimonio's (admin).
+        // "Nueva entrada": movimientos are Patrimonio's (admin). "Nuevo bien": also a
+        // secretaría's, in its own áreas (8-dic-2026); not a dirección's.
         boolean canEdit = SessionManager.isAdmin();
+        if (!com.sibim.session.Permisos.daDeAltaBienes() && cardNuevoBien != null) {
+            cardNuevoBien.setVisible(false); cardNuevoBien.setManaged(false);
+        }
         if (!canEdit) {
-            if (cardNuevoBien    != null) { cardNuevoBien.setVisible(false);    cardNuevoBien.setManaged(false); }
             if (cardNuevaEntrada != null) { cardNuevaEntrada.setVisible(false); cardNuevaEntrada.setManaged(false); }
             // Movimientos and Categorías are not screens of the áreas: the cards stay as plain figures.
             soloCifra(cardMovimientosHoy, hintMovimientosHoy);

@@ -31,7 +31,7 @@ import java.util.Set;
 final class PorHacerPanel {
 
     private record Datos(List<Producto> bienes, List<Resguardo> resguardos, Set<String> distintas, Map<String, String> config,
-                         int solicitudesBaja, int pcsAtrasadas) {}
+                         int solicitudesBaja, int altas, int pcsAtrasadas) {}
 
     private final VBox seccion;
 
@@ -43,9 +43,9 @@ final class PorHacerPanel {
         DialogUtil.runAsync(
             () -> {
                 Datos d = new Datos(new ProductoService().getAll(), new ResguardoService().getAll(),
-                    calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), pcsAtrasadas());
-                return conEquipos(d.pcsAtrasadas(), conSolicitudes(d.solicitudesBaja(),
-                    CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config())));
+                    calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), altas(), pcsAtrasadas());
+                return conEquipos(d.pcsAtrasadas(), conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(),
+                    CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config()))));
             },
             this::pintar,
             e -> { /* It is a shortcut: without it, Inicio is what it was. */ });
@@ -55,6 +55,16 @@ final class PorHacerPanel {
     private static int solicitudesBaja() {
         try {
             return new com.sibim.service.SolicitudService().countPendientes(com.sibim.model.Solicitud.TIPO_BAJA);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** The bienes the secretarías gave de alta, for Patrimonio to look over (8-dic-2026); 0 offline,
+     *  in the demo or if they can't be counted. */
+    private static int altas() {
+        try {
+            return new com.sibim.service.SolicitudService().countPendientes(com.sibim.model.Solicitud.TIPO_ALTA);
         } catch (Exception e) {
             return 0;
         }
@@ -85,6 +95,16 @@ final class PorHacerPanel {
         List<PorHacer> todo = new java.util.ArrayList<>();
         todo.add(new PorHacer(n, n == 1 ? "solicitud de baja de un área por revisar" : "solicitudes de baja de las áreas por revisar",
             "Revisar solicitudes", "bajas", "solicitudes"));
+        todo.addAll(resto);
+        return todo;
+    }
+
+    /** A bien a secretaría registered goes in «Atiende primero», after the solicitudes de baja. */
+    static List<PorHacer> conAltas(int n, List<PorHacer> resto) {
+        if (n <= 0) return resto;
+        List<PorHacer> todo = new java.util.ArrayList<>();
+        todo.add(new PorHacer(n, n == 1 ? "bien nuevo de una secretaría por revisar" : "bienes nuevos de las secretarías por revisar",
+            "Revisarlos", "productos", "altas"));
         todo.addAll(resto);
         return todo;
     }
@@ -282,7 +302,7 @@ final class PorHacerPanel {
     static Grupo grupo(PorHacer p) {
         String a = p.abrir();
         // The late backup, an área waiting for an answer, bienes an área says aren't its own.
-        if (a == null || "solicitudes".equals(a) || "observados".equals(a)) return Grupo.PRIMERO;
+        if (a == null || "solicitudes".equals(a) || "altas".equals(a) || "observados".equals(a)) return Grupo.PRIMERO;
         if (a.startsWith("completar:") || Set.of("formatos", "porfactura", "grupos", "fotoscarpeta").contains(a)) return Grupo.CAPTURA;
         if (Set.of("lote", "juntar", "etiquetas", "vehiculos", "equipos").contains(a)) return Grupo.SEGUIMIENTO;
         return Grupo.RAPIDO;
@@ -290,7 +310,7 @@ final class PorHacerPanel {
 
     /** Inside a kind: what SIBIM does without a doubt first (the folio fiscal to its place among it,
      *  because then «misma factura» copies more), then what is reviewed. */
-    private static final List<String> ORDEN = List.of("solicitudes", "observados", "seguro", "proveedores", "mismonombre", "factura",
+    private static final List<String> ORDEN = List.of("solicitudes", "altas", "observados", "seguro", "proveedores", "mismonombre", "factura",
         "costos", "residual", "unir", "titulos", "series", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
 
     static int orden(PorHacer p) {

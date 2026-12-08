@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 /** An área's request about one of its bienes — a préstamo, a resguardo or
  *  (from 5-nov-2026) its baja; Patrimonio attends it or rejects it with a reason.
+ *  From 8-dic-2026 also the notice of a bien a secretaría gave de alta ({@link #TIPO_ALTA}):
+ *  nothing to approve, Patrimonio looks it over and marks it «Revisado».
  *
  *  <p>For a baja the área also hands in the signed formato at Recursos Materiales
  *  y Patrimonio: {@code formatoFolio} / {@code formatoRecibidoEn} say when
@@ -22,6 +24,8 @@ public record Solicitud(
     public static final String TIPO_RESGUARDO = "resguardo";
     /** The área asks Patrimonio to dar de baja the bien (V35). */
     public static final String TIPO_BAJA      = "baja";
+    /** A secretaría gave de alta a bien (V39): the bien is already in the inventory. */
+    public static final String TIPO_ALTA      = "alta";
 
     public static final String ESTADO_PENDIENTE = "PENDIENTE";
     public static final String ESTADO_APROBADA  = "APROBADA";
@@ -41,11 +45,12 @@ public record Solicitud(
 
     public boolean esPrestamo()  { return TIPO_PRESTAMO.equals(tipo); }
     public boolean esBaja()      { return TIPO_BAJA.equals(tipo); }
+    public boolean esAlta()      { return TIPO_ALTA.equals(tipo); }
     public boolean isPendiente() { return ESTADO_PENDIENTE.equals(estado); }
 
     /** A baja in wait whose signed formato hasn't reached Recursos Materiales y Patrimonio. */
     public boolean faltaFormato() { return esBaja() && isPendiente() && formatoRecibidoEn == null; }
 
-    /** "Préstamo" / "Resguardo" / "Baja", for titles and messages. */
-    public String tipoTexto() { return esPrestamo() ? "Préstamo" : esBaja() ? "Baja" : "Resguardo"; }
+    /** "Préstamo" / "Resguardo" / "Baja" / "Alta", for titles and messages. */
+    public String tipoTexto() { return esPrestamo() ? "Préstamo" : esBaja() ? "Baja" : esAlta() ? "Alta" : "Resguardo"; }
 }

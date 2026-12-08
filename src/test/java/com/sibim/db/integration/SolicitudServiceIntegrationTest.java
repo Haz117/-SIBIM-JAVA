@@ -206,6 +206,77 @@ class SolicitudServiceIntegrationTest extends IntegrationTestBase {
         pendiente(Solicitud.TIPO_RESGUARDO, "b-1", "Laptop", "CAT/01", AREA, null, "Luis Mora");
     }
 
+    // ── Altas de las secretarías (8-dic-2026) ────────────────────────────────
+
+    private static com.sibim.model.Producto nuevo(String area) {
+        var p = new com.sibim.model.Producto();
+        p.setNombre("Silla secretarial");
+        p.setCategoriaId("cat-s");
+        p.setArea(area);
+        p.setUnidad(com.sibim.model.enums.UnidadMedida.PIEZA);
+        p.setStockActual(1);
+        p.setStockMaximo(1);
+        p.setPrecioCompra(new java.math.BigDecimal("2320.00"));
+        p.setNumeroFactura("A 667");
+        p.setEtiquetado(true);
+        return p;
+    }
+
+    /** «Que los secretarios puedan subir bienes, los directores no»: the bien goes in with its
+     *  número, in the secretaría's áreas only, and Patrimonio gets the notice to look it over. */
+    @Test
+    void unaSecretariaDaDeAlta_enSusAreas_yPatrimonioLoRevisa() throws Exception {
+        var productos = new com.sibim.service.ProductoService();
+        entrarComo(Rol.SECRETARIO, "Tesorería Municipal");
+        var silla = productos.save(nuevo(AREA));
+        assertTrue(silla.getCodigo().startsWith("DCAT/"), silla.getCodigo());
+        assertFalse(productos.findById(silla.getId()).orElseThrow().isEtiquetado(), "la etiqueta la marca Patrimonio");
+        assertThrows(com.sibim.service.ProductoService.ValidationException.class,
+            () -> productos.save(nuevo("Dirección de Desarrollo Urbano")), "solo en su secretaría y sus direcciones");
+        Solicitud aviso = servicio.deMisAreas().stream().filter(Solicitud::esAlta).findFirst().orElseThrow();
+        assertEquals(silla.getId(), aviso.productoId());
+        assertEquals(silla.getCodigo(), aviso.productoCodigo());
+        assertTrue(aviso.motivo().startsWith("Costo $") && aviso.motivo().endsWith(" · Factura A 667"), aviso.motivo());
+        assertEquals("Prueba " + Rol.SECRETARIO, aviso.solicitante());
+        assertThrows(SecurityException.class, () -> servicio.revisarAlta(aviso.id()), "lo revisa Patrimonio");
+
+        DatabaseConfig.setOfflineMode(true);
+        try {
+            var e = assertThrows(com.sibim.service.ProductoService.ValidationException.class, () -> productos.save(nuevo(AREA)));
+            assertTrue(e.getMessage().contains("pide conexión"), e.getMessage());
+        } finally {
+            DatabaseConfig.setOfflineMode(false);
+        }
+
+        entrarComo(Rol.DIRECCION, AREA);
+        assertThrows(com.sibim.service.ProductoService.ValidationException.class, () -> productos.save(nuevo(AREA)),
+            "una dirección no da de alta");
+
+        entrarComo(Rol.ADMIN, null);
+        assertEquals(1, servicio.countPendientes(Solicitud.TIPO_ALTA));
+        assertEquals(0, servicio.countPendientes(), "no es un préstamo ni un resguardo");
+        assertThrows(IllegalStateException.class, () -> servicio.aprobar(aviso.id()), "ya está dado de alta");
+        servicio.revisarAlta(aviso.id());
+        assertEquals(0, servicio.countPendientes(Solicitud.TIPO_ALTA));
+        assertThrows(IllegalStateException.class, () -> servicio.revisarAlta(aviso.id()), "ya revisado");
+        productos.save(nuevo(AREA));
+        assertEquals(0, servicio.countPendientes(Solicitud.TIPO_ALTA), "lo que da de alta Patrimonio no se avisa");
+        assertEquals(4, contar("SELECT COUNT(*) FROM products"), "los 2 de antes, el de la secretaría y el de Patrimonio");
+    }
+
+    @Test
+    void todosRevisados_deUnaVez() throws Exception {
+        var productos = new com.sibim.service.ProductoService();
+        entrarComo(Rol.SECRETARIO, "Tesorería Municipal");
+        for (int i = 0; i < 3; i++) productos.save(nuevo(i == 0 ? "Tesorería Municipal" : AREA));
+        entrarComo(Rol.ADMIN, null);
+        var avisos = servicio.pendientes().stream().filter(Solicitud::esAlta).toList();
+        assertEquals(3, avisos.size());
+        servicio.revisarAlta(avisos.get(0).id());
+        assertEquals(2, servicio.revisarAltas(avisos), "el que ya estaba revisado no cuenta");
+        assertEquals(0, servicio.countPendientes(Solicitud.TIPO_ALTA));
+    }
+
     /** A request as the áreas used to leave it, written straight to the table. */
     private Solicitud pendiente(String tipo, String productoId, String nombre, String codigo, String area,
                                 String areaDestino, String responsable) throws SQLException {

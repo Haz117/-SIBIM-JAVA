@@ -149,6 +149,8 @@ class ProductoTabInfoFields {
 
         // ── Área ─────────────────────────────────────────────────────────────
         List<String> areaNames = new ArrayList<>(Areas.getAllAreaNames());
+        // A secretaría registers bienes only in its own áreas: itself and its direcciones (8-dic-2026).
+        if (isNewProduct && !SessionManager.isAdmin()) areaNames.removeIf(a -> !SessionManager.isAreaAccessible(a));
         fArea = new ComboBox<>(FXCollections.observableArrayList(areaNames));
         fArea.setMaxWidth(Double.MAX_VALUE);
         com.sibim.controller.FiltroArea.conIconos(fArea);
@@ -200,6 +202,11 @@ class ProductoTabInfoFields {
                             log.debug("No se pudo calcular el siguiente código de '{}'", a, e);
                         }
                     });
+                } else if (!SessionManager.isAdmin()) {
+                    // A secretaría doesn't number by hand (ProductoService says so on saving too).
+                    fCodigo.setDisable(true);
+                    fCodigo.setPromptText("Esta área aún no tiene letras para numerar: pídelas a Patrimonio");
+                    fCodigo.clear();
                 } else {
                     fCodigo.setDisable(false);
                     fCodigo.setPromptText("Código único de inventario");

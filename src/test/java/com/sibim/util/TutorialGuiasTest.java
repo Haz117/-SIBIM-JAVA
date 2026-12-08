@@ -71,7 +71,7 @@ class TutorialGuiasTest extends ApplicationTest {
     /** A guide naming an icon or a button that isn't there would fail at the worst moment. */
     @Test
     void cadaPaso_tieneIconoValido_yLoQueMarcaExisteEnSuPantalla() throws Exception {
-        for (Rol rol : new Rol[]{Rol.ADMIN, Rol.DIRECCION}) {
+        for (Rol rol : new Rol[]{Rol.ADMIN, Rol.SECRETARIO, Rol.DIRECCION}) {
             entrarComo(rol);
             for (TutorialGuias.Guia g : todas()) {
                 assertFalse(g.pasos().isEmpty(), g.id());
@@ -103,6 +103,19 @@ class TutorialGuiasTest extends ApplicationTest {
             assertFalse(ids.contains(deAdmin), deAdmin);
         String texto = todas().stream().flatMap(g -> g.pasos().stream()).flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", String::concat);
         assertFalse(texto.contains("Registrar como resguardo"), "un área no ve ese botón");
+    }
+
+    /** 8-dic-2026: «que los secretarios puedan subir bienes, los directores no». */
+    @Test
+    void laGuiaDeDarDeAlta_esDeLasSecretarias_noDeLasDirecciones() {
+        entrarComo(Rol.SECRETARIO);
+        assertTrue(TutorialGuias.disponibles().stream().anyMatch(g -> g.id().equals("alta-secretaria")));
+        assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("Das de alta los bienes de tu secretaría")));
+        entrarComo(Rol.DIRECCION);
+        assertFalse(TutorialGuias.disponibles().stream().anyMatch(g -> g.id().equals("alta-secretaria")));
+        String texto = todas().stream().flatMap(g -> g.pasos().stream()).flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", String::concat);
+        assertFalse(texto.contains("das de alta"), "una dirección no da de alta");
+        assertTrue(texto.contains("Un bien nuevo lo dan de alta Patrimonio o tu secretaría"), texto);
     }
 
     @Test

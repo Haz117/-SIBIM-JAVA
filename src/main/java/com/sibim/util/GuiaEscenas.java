@@ -72,7 +72,11 @@ final class GuiaEscenas {
         // Corregir y completar
         para(GuiaEscenas::siguiente, "Corregir varios", "2. Escribe y pulsa Enter", "Completar datos, con más datos");
         para(GuiaEscenas::registrarVarios, "Registrar varios", "Copiar lo del bien anterior");
-        para(GuiaEscenas::formulario, "El formulario, en el orden de la factura", "Editar sin pasar por los pasos", "Menos tecleo en el formulario", "Menos tecleo");
+        para(GuiaEscenas::formulario, "El formulario, en el orden de la factura", "Editar sin pasar por los pasos", "Menos tecleo en el formulario", "Menos tecleo",
+            "2. Escribe lo de su factura");
+        // Las secretarías dan de alta (8-dic-2026)
+        para(GuiaEscenas::altaDeSecretaria, "Das de alta los bienes de tu secretaría", "1. Abre «Nuevo Bien»");
+        para(GuiaEscenas::avisoDeAlta, "Las secretarías dan de alta sus bienes", "3. Patrimonio lo revisa");
         para(GuiaEscenas::elegirArea, "1. Ábrelo y elige un área", "1. Elige qué contar");
         para(GuiaEscenas::seguro, "Lo seguro, de una vez", "4. De muchos a la vez");
         para(GuiaEscenas::porFactura, "Completar por factura", "Lo mismo para toda la factura");
@@ -308,6 +312,38 @@ final class GuiaEscenas {
         Pieza b = e.boton(12, 86, 146, "Confirmar recepción", "mdi2c-check", true);
         e.late(campana).espera(200).clic(b).ilumina(f);
         Pieza ok = e.oculto(e.chip(W - 132, 51, 110, "Recibido", VERDE_F, VERDE));
+        e.junto(() -> e.desaparece(st), () -> e.aparece(ok), () -> e.desaparece(n)).late(ok);
+        return e;
+    }
+
+    // ── Altas de las secretarías (8-dic-2026) ─────────────────────────────────
+
+    private static GuiaEscena altaDeSecretaria() {
+        GuiaEscena e = new GuiaEscena("la secretaría da de alta el bien que llegó: SIBIM le pone su número y a Patrimonio le llega el aviso");
+        Pieza b = e.boton(12, 6, 112, "Nuevo Bien", "mdi2p-plus-box-outline", true);
+        Campo a = e.oculto(e.campo(12, 44, 170, "Área", "Elige el área"));
+        Campo n = e.oculto(e.campo(196, 44, 204, "Nombre", "—"));
+        Pieza g = e.oculto(e.boton(12, 98, 96, "Guardar", "mdi2c-content-save-outline", true));
+        Pieza num = e.oculto(e.chip(118, 102, 186, "Quedó con el número TES/97", VERDE_F, VERDE));
+        Pieza campana = e.oculto(e.icono(338, 100, "mdi2b-bell-outline", 24, GUINDA));
+        Pieza uno = e.oculto(e.chip(358, 96, 22, "1", GUINDA, "white"));
+        e.clic(b).junto(() -> e.aparece(a), () -> e.aparece(n));
+        e.escribe(a, "Tesorería Municipal").escribe(n, "SILLA SECRETARIAL");
+        e.aparece(g).clic(g).sube(num);
+        e.junto(() -> e.aparece(campana), () -> e.aparece(uno)).late(campana);
+        return e;
+    }
+
+    private static GuiaEscena avisoDeAlta() {
+        GuiaEscena e = new GuiaEscena("a Patrimonio le llega el aviso: ve el bien y lo marca «Revisado»");
+        Pieza campana = e.icono(16, 12, "mdi2b-bell-outline", 26, GUINDA), n = e.chip(36, 8, 22, "1", GUINDA, "white");
+        e.texto(68, 14, 330, "Bien nuevo de Tesorería Municipal", 12, true, TINTA);
+        Fila f = e.fila(12, 48, W - 24, "TES/97", "SILLA SECRETARIAL", null);
+        Pieza st = e.chip(W - 132, 51, 110, "Por revisar", AMBAR_F, AMBAR);
+        Pieza ver = e.boton(12, 86, 112, "Ver el bien", "mdi2e-eye-outline", false);
+        Pieza listo = e.boton(134, 86, 104, "Revisado", "mdi2c-check-circle-outline", true);
+        Pieza ok = e.oculto(e.chip(W - 132, 51, 110, "Revisado", VERDE_F, VERDE));
+        e.late(campana).espera(200).clic(ver).ilumina(f).espera(250).clic(listo);
         e.junto(() -> e.desaparece(st), () -> e.aparece(ok), () -> e.desaparece(n)).late(ok);
         return e;
     }

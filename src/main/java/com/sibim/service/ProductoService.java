@@ -336,11 +336,23 @@ public class ProductoService {
         Producto p = recibido;
         boolean isNew = p.getId() == null
             || (ALTAS_SIN_CONFIRMAR.contains(p.getId()) && productoRepo.findById(p.getId()).isEmpty());
-        // Secretarías and direcciones keep the data of their bienes current;
-        // registering a new bien is Patrimonio's (admin).
-        if (isNew && !SessionManager.isAdmin())
-            throw new ValidationException("Solo el administrador (Patrimonio) puede dar de alta bienes. "
+        // A new bien: Patrimonio, or a secretaría in its own áreas (8-dic-2026); a dirección
+        // keeps the data of its bienes current, it doesn't register them.
+        boolean altaDeSecretaria = isNew && !SessionManager.isAdmin();
+        if (altaDeSecretaria && !com.sibim.session.Permisos.daDeAltaBienes())
+            throw new ValidationException("Los bienes nuevos los dan de alta Patrimonio y las secretarías. "
                 + "Tu área puede actualizar los datos de los bienes que tiene asignados.");
+        if (altaDeSecretaria) {
+            // Patrimonio gets the notice of the alta, and the notice needs the server.
+            if (com.sibim.db.DatabaseConfig.isOfflineMode())
+                throw new ValidationException("Dar de alta un bien pide conexión, para que a Patrimonio le llegue el aviso. "
+                    + "Vuelve a guardarlo cuando regrese el internet.");
+            if (p.getArea() != null && !p.getArea().isBlank() && !AreaCodigos.tienePrefijo(p.getArea()))
+                throw new ValidationException(p.getArea() + " aún no tiene con qué letras se numeran sus bienes: "
+                    + "pídele a Patrimonio que las ponga en Configuración › Áreas");
+            // The label is pegada by Patrimonio, who marks it (marcarEtiquetado).
+            p.setEtiquetado(false);
+        }
         // El código se asigna por área (ver AreaCodigos) al dar de alta un bien
         // nuevo; al editar uno existente el código sigue siendo editable a mano
         // (útil para corregir datos heredados que no siguen este formato).
@@ -446,6 +458,8 @@ public class ProductoService {
                 + (saved.getCodigo() != null ? " · número " + saved.getCodigo() : "")
                 + (saved.getArea() != null ? " · " + saved.getArea() : "")
                 + (queCambio.isEmpty() ? "" : " · Cambió: " + queCambio));
+        // Patrimonio looks over what a secretaría registered (the bell and its inbox).
+        if (altaDeSecretaria) SolicitudService.altaRegistrada(saved);
 
         if (!isNew) {
             Usuario u = SessionManager.getCurrentUser();

@@ -57,6 +57,23 @@ class SolicitudesDeBajaTextosTest {
         assertTrue(yaEstaba.startsWith("Ese bien ya tiene su solicitud de baja en espera: se volvió a generar el formato"), yaEstaba);
     }
 
+    /** 8-dic-2026: the notice of a bien a secretaría gave de alta. */
+    @Test
+    void avisoDeAlta_porRevisarYRevisado() {
+        Solicitud alta = new Solicitud("s", Solicitud.TIPO_ALTA, "b-1", "Silla secretarial", "DCAT/07", "Dirección de Catastro",
+            "Tesorería", null, "Tesorería", null, "Costo $2,320.00 · Factura A 667", null, Solicitud.ESTADO_PENDIENTE,
+            null, null, null, null, LocalDateTime.now());
+        assertEquals("Por revisar", SolicitudesDialog.estadoTexto(alta));
+        assertEquals("Alta", alta.tipoTexto());
+        assertNull(SolicitudesDialog.formatoTexto(alta), "no lleva formato firmado");
+        String detalle = SolicitudesDialog.detalleTexto(alta);
+        assertTrue(detalle.startsWith("Dirección de Catastro · Costo $2,320.00 · Factura A 667\nDado de alta por Tesorería el "), detalle);
+        Solicitud revisada = new Solicitud("s", Solicitud.TIPO_ALTA, "b-1", "Silla secretarial", "DCAT/07", "Dirección de Catastro",
+            "Tesorería", null, "Tesorería", null, null, null, Solicitud.ESTADO_APROBADA,
+            null, "Revisado", "Patrimonio", LocalDateTime.now(), LocalDateTime.now());
+        assertEquals("Revisado", SolicitudesDialog.estadoTexto(revisada));
+    }
+
     private static Solicitud conFormato(Solicitud s) {
         return new Solicitud(s.id(), s.tipo(), s.productoId(), s.productoNombre(), s.productoCodigo(), s.area(),
             s.solicitante(), s.areaDestino(), s.responsable(), s.cargo(), s.motivo(), s.fechaDevolucion(), s.estado(),

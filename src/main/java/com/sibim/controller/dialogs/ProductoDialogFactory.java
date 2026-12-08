@@ -162,7 +162,9 @@ public final class ProductoDialogFactory {
             isNewProduct ? "Nuevo Bien Patrimonial" : "Editar Bien",
             isNewProduct ? (existing != null && (existing.getNombre() == null || existing.getNombre().isBlank())
                     ? "Se conservaron el área, la categoría, la ubicación y el resguardante del anterior"
-                    : "Registra un nuevo bien en el inventario municipal")
+                    : com.sibim.session.Permisos.editaFichaCompleta() ? "Registra un nuevo bien en el inventario municipal"
+                    // A secretaría (8-dic-2026).
+                    : "Un bien nuevo de tu secretaría: el número lo pone SIBIM y a Patrimonio le llega el aviso")
                          : "Actualiza los datos de " + existing.getNombre(),
             isNewProduct ? AppColors.PRIMARY_D : AppColors.SUCCESS,
             isNewProduct ? AppColors.PURPLE : AppColors.SUCCESS_D);
@@ -556,6 +558,12 @@ public final class ProductoDialogFactory {
                 c.setDisable(true);
                 c.setTooltip(new javafx.scene.control.Tooltip("Solo Patrimonio (administrador) puede cambiar este dato"));
             }
+        }
+        // A secretaría registering a bien (8-dic-2026): the label is Patrimonio's, who pegs it and marks it.
+        if (isNewProduct && !com.sibim.session.Permisos.editaFichaCompleta() && patrimonioTab.fEtiquetado != null) {
+            patrimonioTab.fEtiquetado.setSelected(false);
+            patrimonioTab.fEtiquetado.setDisable(true);
+            patrimonioTab.fEtiquetado.setTooltip(new javafx.scene.control.Tooltip("Patrimonio la marca cuando pega la etiqueta"));
         }
         Platform.runLater(() -> (soloDatosDeArea ? infoTab.fDesc : infoTab.fNombre).requestFocus());
 

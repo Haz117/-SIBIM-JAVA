@@ -133,7 +133,12 @@ class NotificationCenter {
             if (admin) try {
                 var solicitudes = new com.sibim.service.SolicitudService();
                 int bajas = solicitudes.countPendientes(com.sibim.model.Solicitud.TIPO_BAJA);
-                int s = solicitudes.countPendientes() - bajas;
+                int altas = solicitudes.countPendientes(com.sibim.model.Solicitud.TIPO_ALTA);
+                int s = solicitudes.countPendientes();   // préstamos and resguardos from before
+                // A secretaría gave de alta a bien (8-dic-2026): Patrimonio looks it over.
+                if (altas > 0) items.add(0, new Item("mdi2p-plus-box-outline", "info",
+                    altas == 1 ? "1 bien nuevo de una secretaría por revisar" : altas + " bienes nuevos de las secretarías por revisar",
+                    "productos:altas", altas));
                 if (s > 0) items.add(0, new Item("mdi2t-timer-sand", "warning",
                     s == 1 ? "1 solicitud de préstamo o resguardo" : s + " solicitudes de préstamo o resguardo",
                     "prestamos", s));

@@ -83,7 +83,7 @@ public final class UsuarioDialogFactory {
             public String toString(Rol r) {
                 return r == null ? "" : switch (r) {
                     case ADMIN      -> "Administrador — acceso total";
-                    case SECRETARIO -> "Secretario — ve su secretaría y sus direcciones";
+                    case SECRETARIO -> "Secretario — ve su secretaría y sus direcciones, y da de alta sus bienes";
                     case DIRECCION  -> "Dirección — acceso solo a su área";
                 };
             }

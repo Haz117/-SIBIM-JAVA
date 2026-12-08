@@ -70,8 +70,8 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "Al que le falte algo, «Completar» le pone foto, ubicación y estado físico.",
             "Cuando ya tengan su etiqueta pegada: «Confirmar etiquetas» y, en cada bien, «Ya la tiene»."),
         tema("Mantener al día un bien", "Su ubicación, su estado físico, su descripción y sus fotos",
-            "Dar de alta, dar de baja y mover bienes entre áreas lo hace Patrimonio. El QR de la etiqueta se lee con la "
-                + "cámara de cualquier teléfono: dice qué es, dónde está y quién lo tiene.",
+            "Dar de baja y mover bienes entre áreas lo hace Patrimonio; un bien nuevo lo dan de alta Patrimonio o tu "
+                + "secretaría. El QR de la etiqueta se lee con la cámara de cualquier teléfono: dice qué es, dónde está y quién lo tiene.",
             "El escritorio de la oficina 3 se pasó al primer piso y ya está rayado. En Bienes escribe su número, "
                 + "selecciónalo, «Actualizar datos», cambia la ubicación a “Primer piso”, el estado físico a «REGULAR» "
                 + "y «Guardar».",
@@ -80,6 +80,17 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "Cambia la ubicación, el estado físico, la descripción o las fotos, y «Guardar». La foto nueva queda como la "
                 + "principal.",
             "Doble clic en su renglón abre su ficha: la foto, su código QR y su historial."),
+        // 8-dic-2026: «que los secretarios puedan subir bienes, los directores no».
+        tema("Dar de alta un bien nuevo", "Solo las cuentas de las secretarías; una dirección se lo pide a su secretaría",
+            "El número lo pone SIBIM al guardar, con las letras del área. La etiqueta la pega Patrimonio. Después del alta "
+                + "solo cambias ubicación, estado físico, descripción y fotos: si un dato de la factura quedó mal, pídele a "
+                + "Patrimonio que lo corrija.",
+            "Llegaron 2 sillas nuevas para Catastro. En Bienes, «Nuevo Bien», área «Dirección de Catastro», escribe lo de la "
+                + "factura y pulsa «Guardar y registrar otro»: la segunda ya trae la factura y el proveedor, solo le pones su serie.",
+            "En Bienes, pulsa «Nuevo Bien» [Ctrl+N].",
+            "Elige el área (tu secretaría o una de sus direcciones) y escribe lo de la factura: nombre, categoría, marca, "
+                + "modelo, serie, fecha, costo y quién lo va a tener.",
+            "«Guardar»: el bien ya sale en la lista con su número y a Patrimonio le llega el aviso para revisarlo."),
         tema("Sacar los resguardos de una persona", "El PDF de lo que alguien tiene a su cargo",
             "«Sin resguardo registrado» son bienes a su nombre que no están en un resguardo: en el PDF salen con folio "
                 + "RSP y dicen PENDIENTE.",

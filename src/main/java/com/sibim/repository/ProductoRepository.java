@@ -676,6 +676,11 @@ public class ProductoRepository {
                 updated_at = NOW()
             RETURNING stock_actual, area, created_at, updated_at
             """;
+        // A secretaría giving de alta a bien (8-dic-2026; the bien isn't on the server, see
+        // above): a plain INSERT. ON CONFLICT DO UPDATE needs the right to change every column
+        // it names even when nothing conflicts, and sibim_areas only has the four of an área.
+        if (SessionManager.isLoggedIn() && !com.sibim.session.Permisos.editaFichaCompleta())
+            sql = sql.substring(0, sql.indexOf("ON CONFLICT")) + "RETURNING stock_actual, area, created_at, updated_at\n";
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, p.getId());

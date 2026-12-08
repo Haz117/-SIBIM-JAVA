@@ -27,6 +27,10 @@ import java.util.List;
  * proceed, with the reason the área sees. The área still hands in the signed
  * formato at Recursos Materiales y Patrimonio: Patrimonio marks it received
  * with its folio ({@link #recibirFormato}), and the baja asks for that folio.
+ *
+ * <p>Altas (8-dic-2026): a secretaría gives de alta a bien in its áreas and it
+ * is in the inventory at once; Patrimonio gets the notice ({@link #altaRegistrada})
+ * to look it over and marks it «Revisado» ({@link #revisarAlta}). Nothing to approve.
  */
 public class SolicitudService {
 
@@ -67,9 +71,11 @@ public class SolicitudService {
         return repo.findPendientes();
     }
 
+    /** The préstamos and resguardos the áreas asked for before they stopped asking (bajas and
+     *  altas are counted on their own: {@link #countPendientes(String)}). */
     public int countPendientes() throws SQLException {
         if (!disponible() || !com.sibim.session.Permisos.atiendeSolicitudes()) return 0;
-        return repo.countPendientes();
+        return repo.countPendientes(Solicitud.TIPO_PRESTAMO) + repo.countPendientes(Solicitud.TIPO_RESGUARDO);
     }
 
     /** Waiting requests of one kind ({@link Solicitud#TIPO_BAJA}…) in the administrator's inbox. */
@@ -193,6 +199,64 @@ public class SolicitudService {
         }
     }
 
+    // ── Avisos de alta (8-dic-2026) ──────────────────────────────────────────
+
+    /** What Patrimonio writes when it has looked over a bien a secretaría gave de alta. */
+    public static final String REVISADO = "Revisado";
+
+    /**
+     * A secretaría gave de alta this bien: Patrimonio gets the notice, in the bell and in Bienes,
+     * to look it over. Never fails the alta (the bien is already saved): at worst there is no
+     * notice, and the Auditoría still says who registered it.
+     */
+    public static void altaRegistrada(Producto p) {
+        if (p == null || p.getId() == null || !disponible() || SessionManager.isAdmin()) return;
+        try {
+            String quien = yo();
+            String responsable = p.getResguardante() != null && !p.getResguardante().isBlank() ? p.getResguardante().trim()
+                : quien != null ? quien : p.getArea();
+            new SolicitudRepository().save(new Solicitud(null, Solicitud.TIPO_ALTA, p.getId(), p.getNombre(), p.getCodigo(),
+                p.getArea(), quien, null, responsable, null, resumenDeAlta(p), null,
+                Solicitud.ESTADO_PENDIENTE, null, null, null, null, null));
+        } catch (Exception e) {
+            log.warn("No se pudo avisar a Patrimonio del alta del bien {}: {}", p.getId(), e.getMessage());
+        }
+    }
+
+    /** "Costo $2,320.00 · Factura A 667 · Serie SN-4471": what Patrimonio checks first. */
+    static String resumenDeAlta(Producto p) {
+        List<String> partes = new java.util.ArrayList<>();
+        if (p.getPrecioCompra() != null) partes.add("Costo " + com.sibim.util.FormatUtils.formatCurrency(p.getPrecioCompra()));
+        if (p.getNumeroFactura() != null && !p.getNumeroFactura().isBlank()) partes.add("Factura " + p.getNumeroFactura().trim());
+        if (p.getNumeroSerie() != null && !p.getNumeroSerie().isBlank()) partes.add("Serie " + p.getNumeroSerie().trim());
+        return partes.isEmpty() ? null : String.join(" · ", partes);
+    }
+
+    /** Patrimonio looked over the bien a secretaría gave de alta: the notice leaves the bell. */
+    public void revisarAlta(String solicitudId) throws SQLException {
+        Solicitud s = pendiente(solicitudId);
+        if (!s.esAlta()) throw new IllegalArgumentException("Solo los avisos de alta se marcan como revisados");
+        if (!repo.resolver(s.id(), Solicitud.ESTADO_APROBADA, null, REVISADO, yo()))
+            throw new IllegalStateException("Este aviso ya fue revisado");
+        auditRepo.log("solicitud", s.id(), s.productoNombre(), "aprobar",
+            "Alta revisada · " + (s.productoCodigo() != null ? s.productoCodigo() : s.productoNombre()) + " · " + s.area());
+    }
+
+    /** All the notices of alta in wait, as revisados at once; returns how many. */
+    public int revisarAltas(List<Solicitud> avisos) throws SQLException {
+        int n = 0;
+        for (Solicitud s : avisos) {
+            if (!s.esAlta()) continue;
+            try {
+                revisarAlta(s.id());
+                n++;
+            } catch (IllegalStateException yaRevisado) {
+                // Someone else marked it in the meantime.
+            }
+        }
+        return n;
+    }
+
     /** What the caller's áreas have asked for, with Patrimonio's answer. */
     public List<Solicitud> deMisAreas() throws SQLException {
         if (!disponible()) return List.of();
@@ -221,6 +285,8 @@ public class SolicitudService {
         Solicitud s = pendiente(solicitudId);
         if (s.esBaja())
             throw new IllegalStateException("Una baja se registra con «Dar de baja»: pide el folio de la solicitud firmada");
+        if (s.esAlta())
+            throw new IllegalStateException("El bien ya está dado de alta: el aviso se marca «Revisado»");
         String folio;
         if (s.esPrestamo()) {
             folio = prestamos.crear(s.productoId(), s.areaDestino(), s.responsable(), s.cargo(), s.motivo(),

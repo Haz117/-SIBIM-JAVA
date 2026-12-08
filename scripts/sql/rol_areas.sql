@@ -11,11 +11,14 @@
 --   * actualizar ubicación, descripción, estado físico y fotos de un bien,
 --   * revisar sus bienes y confirmar sus etiquetas (fases 2 y 3 del avance, V34),
 --   * pedir a Patrimonio la baja de sus bienes (solicitudes de baja, V35),
+--   * dar de alta un bien nuevo (8-dic-2026: las secretarías; SIBIM no deja a
+--     las direcciones, pero en la base es la misma conexión para las dos) y
+--     avisarle a Patrimonio (solicitud de tipo 'alta', V39),
 --   * confirmar que recibió un bien transferido (acuse),
 --   * cambiar la contraseña de una cuenta que no sea de administrador,
 --   * guardar los resguardos por área (PDF) y los folios de sus reportes,
 --   * dejar su rastro: bitácora, intentos de inicio de sesión, equipos y errores.
--- No puede dar de alta ni borrar bienes, cambiar su código, área o valores,
+-- No puede borrar bienes, cambiar su código, área o valores,
 -- registrar movimientos, tocar usuarios ni configuración, ni publicar
 -- actualizaciones. Patrimonio sigue con sibim_app (o postgres).
 --
@@ -66,6 +69,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO si
 -- (PostgreSQL rechaza el UPDATE completo, no solo la columna).
 GRANT UPDATE (ubicacion, descripcion, estado_fisico, foto_url, factura_url, updated_at,
                etiquetado, revisado_area_en, revisado_area_por, revision_area_nota) ON products TO sibim_areas;
+GRANT INSERT ON products TO sibim_areas;
 GRANT INSERT, UPDATE, DELETE ON product_fotos TO sibim_areas;
 GRANT UPDATE (recibido_por, recibido_en) ON movements TO sibim_areas;
 GRANT UPDATE (password, debe_cambiar_password) ON users TO sibim_areas;
@@ -92,7 +96,7 @@ BEGIN
         EXECUTE format('DROP POLICY IF EXISTS sibim_areas_quitar ON public.%I', t);
         EXECUTE format('CREATE POLICY sibim_areas_leer ON public.%I FOR SELECT TO sibim_areas USING (true)', t);
     END LOOP;
-    FOREACH t IN ARRAY ARRAY['product_fotos', 'area_resguardos', 'folios', 'audit_log',
+    FOREACH t IN ARRAY ARRAY['products', 'product_fotos', 'area_resguardos', 'folios', 'audit_log',
                              'login_attempts', 'accesos_equipo', 'errores_equipo', 'solicitudes'] LOOP
         IF to_regclass('public.' || t) IS NOT NULL THEN
             EXECUTE format('CREATE POLICY sibim_areas_agregar ON public.%I FOR INSERT TO sibim_areas WITH CHECK (true)', t);

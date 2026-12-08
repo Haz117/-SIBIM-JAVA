@@ -105,6 +105,17 @@ class RolAreasIntegrationTest extends IntegrationTestBase {
         SessionManager.setCurrentUser(admin);
     }
 
+    private void comoSecretaria() {
+        Usuario u = new Usuario();
+        u.setId("u-sec");
+        u.setUsername("tesoreria");
+        u.setNombre("Tesorería");
+        u.setRol(Rol.SECRETARIO);
+        u.setArea("Tesorería Municipal");
+        SessionManager.setCurrentUser(u);
+        DatabaseConfig.setDataSourceForTest(poolAreas);
+    }
+
     private void comoDireccion() {
         Usuario u = new Usuario();
         u.setId("u-dir");
@@ -204,6 +215,25 @@ class RolAreasIntegrationTest extends IntegrationTestBase {
         assertEquals("42501", ex.getSQLState());
     }
 
+    /** 8-dic-2026: a secretaría gives de alta a bien in one of its direcciones from an área's PC:
+     *  it gets its número and Patrimonio its notice. */
+    @Test
+    void unaSecretaria_daDeAltaUnBien_desdeUnaPcDeArea() throws Exception {
+        comoSecretaria();
+        Producto nuevo = bien(BIEN, AREA);
+        nuevo.setId(null);
+        nuevo.setCodigo(null);
+        nuevo.setEtiquetado(true);
+        Producto guardado = new ProductoService().save(nuevo);
+        assertTrue(guardado.getCodigo().startsWith("DCAT/"), "el número lo pone SIBIM con las letras del área: " + guardado.getCodigo());
+        try (Connection c = getConnection(); Statement st = c.createStatement()) {
+            assertEquals(1, contar(st, "SELECT count(*) FROM products WHERE id = '" + guardado.getId() + "' AND NOT etiquetado"),
+                "la etiqueta la marca Patrimonio");
+            assertEquals(1, contar(st, "SELECT count(*) FROM solicitudes WHERE tipo = 'alta' AND estado = 'PENDIENTE' "
+                + "AND producto_id = '" + guardado.getId() + "' AND solicitante = 'Tesorería'"));
+        }
+    }
+
     /** Phases 2 and 3 of the área's avance (Organigrama), from an área's PC. */
     @Test
     void revisarSusBienes_yConfirmarEtiquetas() throws Exception {
@@ -251,7 +281,6 @@ class RolAreasIntegrationTest extends IntegrationTestBase {
             assertTrue(contar(st, "SELECT count(*) FROM users") > 0);
 
             for (String sql : List.of(
-                    "INSERT INTO products (id, nombre, codigo, categoria_id, area, unidad) VALUES ('x', 'X', 'X-1', '" + CAT_ID + "', 'A', 'pieza')",
                     "DELETE FROM products",
                     "UPDATE products SET precio_compra = 1",
                     "UPDATE products SET area = 'Otra'",

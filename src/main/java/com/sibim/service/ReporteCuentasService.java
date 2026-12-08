@@ -141,7 +141,7 @@ public class ReporteCuentasService extends ReporteService {
     static String queVes(Rol rol) {
         return switch (rol) {
             case ADMIN -> "todo el inventario (administrador).";
-            case SECRETARIO -> "los bienes de tu secretaría y de sus direcciones.";
+            case SECRETARIO -> "los bienes de tu secretaría y de sus direcciones, y das de alta los que lleguen nuevos.";
             case DIRECCION -> "los bienes de tu área.";
         };
     }
@@ -149,7 +149,7 @@ public class ReporteCuentasService extends ReporteService {
     static String permisos(Rol rol) {
         return switch (rol) {
             case ADMIN -> "Administrador (todo)";
-            case SECRETARIO -> "Su secretaría y sus direcciones";
+            case SECRETARIO -> "Su secretaría y sus direcciones; da de alta";
             case DIRECCION -> "Solo su área";
         };
     }

@@ -33,6 +33,9 @@ import java.util.Set;
  *       reason the área sees. The área hands in the signed formato at Recursos
  *       Materiales y Patrimonio: "Recibí el formato" notes its folio, which
  *       the baja form then brings; both sides see whether it was handed in.</li>
+ *   <li>Altas (8-dic-2026): the bienes a secretaría gave de alta, already in the
+ *       inventory with their número. "Ver el bien", then "Revisado"; "Todos
+ *       revisados" for the whole list. What doesn't fit is corrected in Bienes.</li>
  * </ul>
  */
 public final class SolicitudesDialog {
@@ -46,6 +49,8 @@ public final class SolicitudesDialog {
     public static final Set<String> PRESTAMOS_Y_RESGUARDOS = Set.of(Solicitud.TIPO_PRESTAMO, Solicitud.TIPO_RESGUARDO);
     /** What the Bajas screen and the bell show. */
     public static final Set<String> BAJAS = Set.of(Solicitud.TIPO_BAJA);
+    /** What Bienes, the bell and «Por hacer» show to Patrimonio: the secretarías' altas. */
+    public static final Set<String> ALTAS = Set.of(Solicitud.TIPO_ALTA);
 
     /** Préstamos and resguardos, as the list that fits the caller's role. */
     public static void show(Scene scene, Runnable onCambio) {
@@ -62,11 +67,12 @@ public final class SolicitudesDialog {
         DialogUtil.runAsync(
             () -> (admin ? SERVICE.pendientes() : SERVICE.deMisAreas()).stream()
                 .filter(s -> tipos.contains(s.tipo())).toList(),
-            lista -> mostrarLista(lista, admin, tipos.equals(BAJAS), onCambio),
+            lista -> mostrarLista(lista, admin, tipos, onCambio),
             e -> NotificacionUtil.error(scene, "No se pudieron cargar las solicitudes"));
     }
 
-    private static void mostrarLista(List<Solicitud> solicitudes, boolean admin, boolean bajas, Runnable onCambio) {
+    private static void mostrarLista(List<Solicitud> solicitudes, boolean admin, Set<String> tipos, Runnable onCambio) {
+        boolean bajas = tipos.equals(BAJAS), altas = tipos.equals(ALTAS);
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
@@ -74,7 +80,12 @@ public final class SolicitudesDialog {
         DialogUtil.applyStylesheet(dialog.getDialogPane());
 
         String titulo, subtitulo, vacio;
-        if (bajas) {
+        if (altas) {
+            titulo = admin ? "Bienes nuevos de las secretarías" : "Bienes que dio de alta tu secretaría";
+            subtitulo = admin ? "Ya están en el inventario con su número: revisa cada uno y márcalo «Revisado». Lo que no cuadre, corrígelo en Bienes"
+                              : "Patrimonio los revisa; ya están en el inventario con su número";
+            vacio = admin ? "No hay bienes nuevos por revisar" : "Tu secretaría no ha dado de alta bienes";
+        } else if (bajas) {
             titulo = admin ? "Solicitudes de baja" : "Mis solicitudes de baja";
             subtitulo = admin ? "Las áreas piden dar de baja estos bienes: revisa cada uno y decide. El formato firmado llega en papel"
                               : "Lo que tu área pidió dar de baja y la respuesta de Patrimonio. Pide otra desde Bienes › Solicitar baja";
@@ -85,13 +96,13 @@ public final class SolicitudesDialog {
                               : "Lo que tu área ha pedido a Patrimonio";
             vacio = admin ? "No hay solicitudes por atender" : "Tu área no ha enviado solicitudes";
         }
-        HBox header = DialogUtil.gradientHeader(bajas ? "mdi2f-file-remove-outline" : "mdi2t-timer-sand",
-            titulo, subtitulo, AppColors.PRIMARY_D, AppColors.INDIGO);
+        String icono = altas ? "mdi2p-plus-box-outline" : bajas ? "mdi2f-file-remove-outline" : "mdi2t-timer-sand";
+        HBox header = DialogUtil.gradientHeader(icono, titulo, subtitulo, AppColors.PRIMARY_D, AppColors.INDIGO);
 
         VBox list = new VBox(6);
         list.setPadding(new Insets(12, 22, 12, 22));
         if (solicitudes.isEmpty()) {
-            VBox nada = com.sibim.util.EmptyStateUtil.build(bajas ? "mdi2f-file-remove-outline" : "mdi2t-timer-sand", vacio, "");
+            VBox nada = com.sibim.util.EmptyStateUtil.build(icono, vacio, "");
             nada.setPadding(new Insets(70, 0, 0, 0));
             list.getChildren().add(nada);
         }
@@ -102,13 +113,56 @@ public final class SolicitudesDialog {
         scroll.setPrefHeight(420);
         scroll.getStyleClass().add("dlg-tabs-scroll");
 
+        VBox contenido = new VBox(0, header);
+        // Twenty sillas registered with «Guardar y registrar otro» are looked over at a glance.
+        if (altas && admin && solicitudes.size() > 1) contenido.getChildren().add(todosRevisados(solicitudes, list, onCambio));
+        contenido.getChildren().add(scroll);
         AnimationUtils.staggeredFadeInUp(List.of(header, scroll), 260, 70);
-        dialog.getDialogPane().setContent(new VBox(0, header, scroll));
+        dialog.getDialogPane().setContent(contenido);
         dialog.showAndWait();
     }
 
-    /** "Dado de baja" / "No procede" for a baja; "Aprobada" / "Rechazada" otherwise. */
+    /** "Revisado" for a whole list of altas, under the header. */
+    private static HBox todosRevisados(List<Solicitud> avisos, VBox list, Runnable onCambio) {
+        Label cuantos = new Label("¿Ya los viste todos?");
+        cuantos.getStyleClass().add("muted-sm");
+        Region hueco = new Region();
+        HBox.setHgrow(hueco, Priority.ALWAYS);
+        Button todos = new Button("Todos revisados");
+        todos.setGraphic(new FontIcon("mdi2c-check-all"));
+        todos.getStyleClass().add("btn-secondary");
+        todos.setMinWidth(Region.USE_PREF_SIZE);
+        todos.setTooltip(new Tooltip("Marca como revisados todos los bienes de esta lista"));
+        HBox barra = new HBox(10, cuantos, hueco, todos);
+        barra.setAlignment(Pos.CENTER_LEFT);
+        barra.setPadding(new Insets(10, 22, 0, 22));
+        // Once each one was marked by itself, there is nothing left for «Todos».
+        list.getChildren().addListener((javafx.collections.ListChangeListener<javafx.scene.Node>) c -> {
+            boolean quedan = list.getChildren().stream().anyMatch(n -> n.getStyleClass().contains("dlg-detail-header"));
+            barra.setVisible(quedan);
+            barra.setManaged(quedan);
+        });
+        todos.setOnAction(e -> {
+            todos.setDisable(true);
+            DialogUtil.runAsync(
+                () -> SERVICE.revisarAltas(avisos),
+                n -> {
+                    list.getChildren().clear();
+                    quitar(null, list, onCambio);
+                    NotificacionUtil.exito(list.getScene(), n == 1 ? "1 bien revisado" : n + " bienes revisados");
+                },
+                ex -> {
+                    todos.setDisable(false);
+                    NotificacionUtil.error(list.getScene(), "No se pudo guardar: " + causa(ex));
+                });
+        });
+        return barra;
+    }
+
+    /** "Dado de baja" / "No procede" for a baja; "Por revisar" / "Revisado" for an alta;
+     *  "Aprobada" / "Rechazada" otherwise. */
     static String estadoTexto(Solicitud s) {
+        if (s.esAlta()) return s.isPendiente() ? "Por revisar" : "Revisado";
         if (s.faltaFormato()) return "Falta el formato";
         if (s.isPendiente()) return "En espera";
         boolean aprobada = Solicitud.ESTADO_APROBADA.equals(s.estado());
@@ -118,6 +172,10 @@ public final class SolicitudesDialog {
 
     /** The second line of a row: who has it, why, who asked and when. */
     static String detalleTexto(Solicitud s) {
+        if (s.esAlta())
+            return s.area() + (s.motivo() != null ? " · " + s.motivo() : "")
+                + "\nDado de alta por " + (s.solicitante() != null ? s.solicitante() : "—")
+                + " el " + FormatUtils.formatDateTime(s.creadoEn());
         String que = s.esBaja()
             ? s.area() + (s.motivo() != null ? " · Motivo: " + s.motivo() : "")
             : s.area()
@@ -157,7 +215,7 @@ public final class SolicitudesDialog {
         row.setPadding(new Insets(10, 14, 10, 14));
         row.setAlignment(Pos.CENTER_LEFT);
 
-        Label titulo = new Label((s.esBaja() ? "" : s.tipoTexto() + " · ") + s.productoNombre()
+        Label titulo = new Label((s.esBaja() || s.esAlta() ? "" : s.tipoTexto() + " · ") + s.productoNombre()
             + (s.productoCodigo() != null ? "  [" + s.productoCodigo() + "]" : ""));
         titulo.getStyleClass().add("dlg-detail-value");
         titulo.setWrapText(true);
@@ -192,6 +250,7 @@ public final class SolicitudesDialog {
         }
 
         HBox acciones = s.esBaja() ? accionesBaja(s, row, formato, list, dialog, onCambio)
+                      : s.esAlta() ? accionesAlta(s, row, list, dialog, onCambio)
                                    : accionesPrestamoOResguardo(s, row, list, dialog, onCambio);
         acciones.setAlignment(Pos.CENTER_RIGHT);
         // A baja's three buttons go under its text: beside it, the motivo was left a narrow column.
@@ -233,6 +292,41 @@ public final class SolicitudesDialog {
         btnRechazar.setOnAction(e -> rechazar(s, "Rechazar solicitud", "¿Por qué se rechaza? El área verá este motivo.",
             "Solicitud rechazada", row, list, dialog, onCambio, btnAprobar, btnRechazar));
         return new HBox(8, btnAprobar, btnRechazar);
+    }
+
+    /** A bien a secretaría gave de alta: look at it, then «Revisado». */
+    private static HBox accionesAlta(Solicitud s, HBox row, VBox list, Dialog<ButtonType> dialog, Runnable onCambio) {
+        Button btnVer = new Button("Ver el bien");
+        Button btnRevisado = new Button("Revisado");
+        btnVer.setGraphic(new FontIcon("mdi2e-eye-outline"));
+        btnRevisado.setGraphic(new FontIcon("mdi2c-check-circle-outline"));
+        btnVer.getStyleClass().add("btn-secondary");
+        btnRevisado.getStyleClass().add("btn-primary");
+        btnVer.setMinWidth(Region.USE_PREF_SIZE);
+        btnRevisado.setMinWidth(Region.USE_PREF_SIZE);
+        btnRevisado.setTooltip(new Tooltip("Ya lo revisaste: sale de esta lista y de la campana"));
+        ProductoService productos = new ProductoService();
+        btnVer.setOnAction(e -> DialogUtil.runAsync(
+            () -> productos.findById(s.productoId()).orElse(null),
+            p -> {
+                if (p == null) NotificacionUtil.advertencia(dialog.getDialogPane().getScene(), "El bien ya no existe");
+                else ProductoDetailDialog.show(p, dialog.getDialogPane().getScene(), new MovimientoService(), log);
+            },
+            ex -> NotificacionUtil.error(dialog.getDialogPane().getScene(), "No se pudo abrir el bien")));
+        btnRevisado.setOnAction(e -> {
+            btnVer.setDisable(true); btnRevisado.setDisable(true);
+            DialogUtil.runAsync(
+                () -> { SERVICE.revisarAlta(s.id()); return null; },
+                ok -> {
+                    quitar(row, list, onCambio);
+                    NotificacionUtil.exito(dialog.getDialogPane().getScene(), "«" + s.productoNombre() + "» revisado");
+                },
+                ex -> {
+                    btnVer.setDisable(false); btnRevisado.setDisable(false);
+                    NotificacionUtil.error(dialog.getDialogPane().getScene(), "No se pudo guardar: " + causa(ex));
+                });
+        });
+        return new HBox(8, btnVer, btnRevisado);
     }
 
     private static HBox accionesBaja(Solicitud s, HBox row, Label formato, VBox list, Dialog<ButtonType> dialog,
@@ -363,7 +457,7 @@ public final class SolicitudesDialog {
     }
 
     private static void quitar(HBox row, VBox list, Runnable onCambio) {
-        list.getChildren().remove(row);
+        if (row != null) list.getChildren().remove(row);
         if (list.getChildren().isEmpty()) {
             Label listo = new Label("No queda nada por revisar");
             listo.getStyleClass().add("muted");

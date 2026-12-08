@@ -15,6 +15,10 @@ package com.sibim.session;
  *       they do ask for here (5-nov-2026): Patrimonio gets the notice and decides.</li>
  *   <li>The áreas keep four things of a bien current — ubicación, descripción,
  *       estado físico and its photos; the rest of the record is Patrimonio's.</li>
+ *   <li>A new bien (8-dic-2026, «que los secretarios puedan subir bienes, los
+ *       directores no»): Patrimonio and the secretarías register it, in their
+ *       own áreas, with all its data but the número, which SIBIM gives; Patrimonio
+ *       gets the notice to look it over. A dirección does not.</li>
  *   <li>Control reports, spreadsheet exports (Excel/CSV), the Movimientos and
  *       Comodatos screens: only Patrimonio. Amounts in pesos: Patrimonio and
  *       secretarios, not direcciones.</li>
@@ -41,6 +45,10 @@ public final class Permisos {
     /** Approves or rejects the requests the áreas sent before they stopped
      *  sending them (transfers, préstamos, resguardos still pending). */
     public static boolean atiendeSolicitudes() { return SessionManager.isAdmin(); }
+
+    /** Registers a new bien: Patrimonio, or a secretaría in its own áreas (8-dic-2026).
+     *  Not a dirección. */
+    public static boolean daDeAltaBienes() { return SessionManager.isAdmin() || SessionManager.isSecretario(); }
 
     /** Changes any field of a bien. Everyone else only updates its ubicación,
      *  descripción, estado físico and photos (see ProductoService.save). */

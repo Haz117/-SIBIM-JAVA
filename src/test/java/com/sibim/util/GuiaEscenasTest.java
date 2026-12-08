@@ -47,10 +47,11 @@ class GuiaEscenasTest extends ApplicationTest {
         DatabaseConfig.setDemoMode(false);
     }
 
-    /** The titles of every step of every guide, for an account of Patrimonio and one of an área. */
+    /** The titles of every step of every guide, for an account of Patrimonio, one of a secretaría
+     *  (it registers bienes, 8-dic-2026) and one of a dirección. */
     private static Set<String> titulos() {
         Set<String> t = new HashSet<>();
-        for (Rol rol : new Rol[]{Rol.ADMIN, Rol.DIRECCION}) {
+        for (Rol rol : new Rol[]{Rol.ADMIN, Rol.SECRETARIO, Rol.DIRECCION}) {
             Usuario u = new Usuario();
             u.setId("escenas-" + rol); u.setUsername("escenas-" + rol); u.setNombre("Ana Prueba"); u.setRol(rol);
             if (rol == Rol.DIRECCION) u.setCargo(com.sibim.service.CuentasAreaService.CARGO_COMPARTIDA);
