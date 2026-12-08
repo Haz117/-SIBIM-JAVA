@@ -133,12 +133,16 @@ public class ReporteResguardoVehicularService extends ReporteService {
         t1.addCell(etiqueta("FECHA:", bold));
         t1.addCell(valor(fecha.format(DateTimeFormatter.ofPattern("d-MMM-yy", ES)).replace(".", ""), bold, 10.5f));
         t1.addCell(valor("", bold, 8));
+        String numero = numeroDeResguardo(p, r);
         t1.addCell(etiqueta("NO. DE RESGUARDO:", bold));
-        t1.addCell(valor(r != null ? r.getNumero() : "", bold, r != null && r.getNumero().length() > 8 ? 10 : 15));
+        // 12 without padding, not 15: the row keeps the height of the date beside it — at 15 the
+        // sheet of a vehicle whose holder's name takes two lines ran onto a second page (7-dic-2026).
+        t1.addCell(numero.length() > 8 ? valor(numero, bold, 10)
+            : valor(numero, bold, 12).setPaddingTop(0).setPaddingBottom(0));
         doc.add(t1);
         Table t2 = tabla(1.8f, 6.5f);
         t2.addCell(etiqueta("NO. DE INVENTARIO:", bold));
-        t2.addCell(valor(numeroEnResguardo(p), bold, 17));
+        t2.addCell(valor(ReporteParqueVehicularService.numeroDeInventario(p), bold, 17));
         doc.add(t2);
 
         doc.add(barra("ÁREA RESGUARDANTE", bold));
@@ -171,7 +175,7 @@ public class ReporteResguardoVehicularService extends ReporteService {
 
         doc.add(barra("OBSERVACIONES", bold));
         Table t6 = tabla(1f);
-        t6.addCell(valor(v.observaciones(p), bold, 7.5f).setPaddingTop(3).setPaddingBottom(3));
+        t6.addCell(valor(v.observaciones(p, r), bold, 7.5f).setPaddingTop(3).setPaddingBottom(3));
         doc.add(t6);
 
         doc.add(barra("FOTOS", bold));
@@ -290,15 +294,15 @@ public class ReporteResguardoVehicularService extends ReporteService {
                 grupo(ESTATUS, desc).toUpperCase(ES));
         }
 
-        String observaciones(Producto p) {
+        String observaciones(Producto p, Resguardo r) {
             List<String> partes = new ArrayList<>();
             if (hay(p.getEstadoFisico())) partes.add("ESTADO FÍSICO: " + p.getEstadoFisico().trim().toUpperCase(ES));
             if (!estatus.isBlank()) partes.add("ESTATUS: " + estatus);
-            // 7-dic-2026: «da una nota para que sepan que se corrigió»: whoever holds the old papers
-            // sees why the number is shorter.
-            String anterior = com.sibim.util.ProductoUtils.inventarioAnterior(p), corto = numeroEnResguardo(p);
-            if (anterior != null && corto != null && !corto.equals(anterior))
-                partes.add("NO. DE INVENTARIO CORREGIDO (ANTES " + anterior.toUpperCase(ES) + ")");
+            // 7-dic-2026: «da una nota para que sepan que se corrigió»: whoever holds a sheet printed
+            // before sees why the NO. DE RESGUARDO changed, and SIBIM's folio still finds it.
+            String reglamentos = numeroDeReglamentos(p);
+            if (reglamentos != null && r != null && hay(r.getNumero()) && !reglamentos.equals(r.getNumero()))
+                partes.add("NO. DE RESGUARDO CORREGIDO (ANTES " + r.getNumero().trim().toUpperCase(ES) + ")");
             // « / », not « · »: some PDF viewer drew the middle dot as a box (7-dic-2026, her photo).
             return String.join(" / ", partes);
         }
@@ -406,15 +410,23 @@ public class ReporteResguardoVehicularService extends ReporteService {
 
     private static final Pattern NUMERO_AL_FINAL = Pattern.compile("-\\s*(\\d+)\\s*$");
 
-    /** The NO. DE INVENTARIO of the vehicle resguardo: only the number of its old one, as the
-     *  áreas keep it ("SGM-RCE-148" prints «148»; 7-dic-2026, Patrimonio: «solo el 148, como lo
-     *  tiene Reglamentos»). Without an old number, SIBIM's whole. The ficha técnica and the
-     *  V.6 keep the old number whole ({@link ReporteParqueVehicularService#numeroDeInventario}). */
-    static String numeroEnResguardo(Producto p) {
-        String n = ReporteParqueVehicularService.numeroDeInventario(p);
-        if (n == null || com.sibim.util.ProductoUtils.inventarioAnterior(p) == null || !n.equals(com.sibim.util.ProductoUtils.inventarioAnterior(p)))
-            return n;
-        Matcher m = NUMERO_AL_FINAL.matcher(n);
-        return m.find() ? m.group(1) : n;
+    /** The NO. DE RESGUARDO of the vehicle sheet: the number Reglamentos gives it, the one at the
+     *  end of its old inventory number ("SGM-RCE-148" prints «148»); without one, SIBIM's folio of
+     *  the resguardo. 7-dic-2026, Patrimonio: «era modificar el número de resguardo, no el de
+     *  inventario» — 1.0.46 had put the 148 in NO. DE INVENTARIO, which keeps the old number whole
+     *  ({@link ReporteParqueVehicularService#numeroDeInventario}), as before. */
+    static String numeroDeResguardo(Producto p, Resguardo r) {
+        String n = numeroDeReglamentos(p);
+        if (n != null) return n;
+        return r != null && hay(r.getNumero()) ? r.getNumero().trim() : "";
+    }
+
+    /** The number at the end of a vehicle's old inventory number, with its zeros ("SOP-SPL-029"
+     *  → "029"); null without an old number or a number at its end ("S/N"). */
+    static String numeroDeReglamentos(Producto p) {
+        String anterior = com.sibim.util.ProductoUtils.inventarioAnterior(p);
+        if (anterior == null || !anterior.equals(ReporteParqueVehicularService.numeroDeInventario(p))) return null;
+        Matcher m = NUMERO_AL_FINAL.matcher(anterior);
+        return m.find() ? m.group(1) : null;
     }
 }
