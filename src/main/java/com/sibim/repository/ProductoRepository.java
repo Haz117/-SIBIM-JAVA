@@ -98,12 +98,14 @@ public class ProductoRepository {
             String signos = ProductoUtils.sinSignos(f.busqueda());
             conds.add("(LOWER(p.nombre) LIKE ? OR LOWER(p.codigo) LIKE ? OR LOWER(p.proveedor) LIKE ? OR LOWER(p.ubicacion) LIKE ? OR LOWER(p.resguardante) LIKE ? OR LOWER(COALESCE(p.marca,'')) LIKE ? OR LOWER(COALESCE(p.modelo,'')) LIKE ? OR LOWER(COALESCE(p.numero_serie,'')) LIKE ?"
                 + " OR LOWER(COALESCE(p.numero_factura,'')) LIKE ? OR LOWER(COALESCE(p.folio_fiscal,'')) LIKE ?"
+                + " OR LOWER(COALESCE(p.clave_siacor,'')) LIKE ?"
                 + (signos.length() >= 3 ? " OR regexp_replace(LOWER(COALESCE(p.numero_factura,'')), '[^a-z0-9]', '', 'g') LIKE ?"
                     + " OR regexp_replace(LOWER(COALESCE(p.folio_fiscal,'')), '[^a-z0-9]', '', 'g') LIKE ?" : "")
                 + " OR " + ANTERIOR_SQL + " LIKE ?)");
             params.add(like); params.add(like); params.add(like); params.add(like); params.add(like);
             params.add(like); params.add(like); params.add(like);
             params.add(like); params.add(like);
+            params.add(like);   // clave SIACOR (9-dic-2026)
             if (signos.length() >= 3) { params.add(Like.contiene(signos)); params.add(Like.contiene(signos)); }
             params.add(Like.contiene(ProductoUtils.sinEspacios(f.busqueda())));
         }
@@ -451,6 +453,7 @@ public class ProductoRepository {
                 || (p.getMarca() != null && p.getMarca().toLowerCase().contains(f.busqueda().toLowerCase()))
                 || (p.getModelo() != null && p.getModelo().toLowerCase().contains(f.busqueda().toLowerCase()))
                 || (p.getNumeroSerie() != null && p.getNumeroSerie().toLowerCase().contains(f.busqueda().toLowerCase()))
+                || (p.getClaveSiacor() != null && p.getClaveSiacor().toLowerCase().contains(f.busqueda().toLowerCase()))
                 || ProductoUtils.facturaContiene(p, f.busqueda())
                 || ProductoUtils.anteriorContiene(p, f.busqueda()))
             .filter(p -> f.categoriaId() == null || f.categoriaId().equals(p.getCategoriaId()))
@@ -636,8 +639,8 @@ public class ProductoRepository {
                 fecha_adquisicion, vida_util_anios, valor_residual, etiquetado,
                 proxima_revision, notas_mantenimiento, estado_fisico, numero_factura,
                 clave_armonizada, color, no_motor, tipo_bien, no_tarjeta_circulacion, no_poliza_seguro,
-                folio_fiscal, cilindraje, created_at, updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, NOW()),NOW())
+                folio_fiscal, cilindraje, clave_siacor, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?, NOW()),NOW())
             ON CONFLICT (id) DO UPDATE SET
                 nombre = EXCLUDED.nombre,
                 codigo = EXCLUDED.codigo,
@@ -673,6 +676,7 @@ public class ProductoRepository {
                 no_poliza_seguro = EXCLUDED.no_poliza_seguro,
                 folio_fiscal = EXCLUDED.folio_fiscal,
                 cilindraje = EXCLUDED.cilindraje,
+                clave_siacor = EXCLUDED.clave_siacor,
                 updated_at = NOW()
             RETURNING stock_actual, area, created_at, updated_at
             """;
@@ -720,12 +724,13 @@ public class ProductoRepository {
             ps.setString(35, p.getNoPolizaSeguro());
             ps.setString(36, p.getFolioFiscal());
             ps.setString(37, p.getCilindraje());
+            ps.setString(38, p.getClaveSiacor());
             // Dates come from the server's clock, not this PC's: the "someone else
             // changed it" check compares updated_at values, and a PC with the
             // wrong time would make an edit look older or newer than it is. A
             // bien that already has its created_at (made offline, restored) keeps it.
-            if (p.getCreadoEn() != null) ps.setTimestamp(38, Timestamp.valueOf(p.getCreadoEn()));
-            else ps.setNull(38, Types.TIMESTAMP);
+            if (p.getCreadoEn() != null) ps.setTimestamp(39, Timestamp.valueOf(p.getCreadoEn()));
+            else ps.setNull(39, Types.TIMESTAMP);
             // Reflect what the row actually holds now (stock/área may differ
             // from the object's on an update), and the new updated_at so a
             // second edit of this same object isn't rejected as stale.
@@ -1461,6 +1466,11 @@ public class ProductoRepository {
             p.setCilindraje(rs.getString("cilindraje"));
         } catch (SQLException ignored) {
             // Column added in V37 — ignore gracefully on older schemas
+        }
+        try {
+            p.setClaveSiacor(rs.getString("clave_siacor"));
+        } catch (SQLException ignored) {
+            // Column added in V40 — ignore gracefully on older schemas
         }
         try {
             p.setFolioFiscal(rs.getString("folio_fiscal"));

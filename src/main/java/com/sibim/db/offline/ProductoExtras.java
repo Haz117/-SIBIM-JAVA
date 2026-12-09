@@ -42,6 +42,7 @@ final class ProductoExtras {
         new Campo("numero_factura", Producto::getNumeroFactura, Producto::setNumeroFactura),
         new Campo("folio_fiscal", Producto::getFolioFiscal, Producto::setFolioFiscal),
         new Campo("clave_armonizada", Producto::getClaveArmonizada, Producto::setClaveArmonizada),
+        new Campo("clave_siacor", Producto::getClaveSiacor, Producto::setClaveSiacor),
         new Campo("color", Producto::getColor, Producto::setColor),
         new Campo("no_motor", Producto::getNoMotor, Producto::setNoMotor),
         new Campo("cilindraje", Producto::getCilindraje, Producto::setCilindraje),

@@ -129,7 +129,7 @@ final class GuiaEscenas {
         para(GuiaEscenas::porHacer, "Inicio", "«Por hacer» en Inicio", "«Por hacer», en orden", "Más avisos en «Por hacer»",
             "De abrir a trabajar, todo seguido");
         para(GuiaEscenas::menuMas, "Muchos bienes a la vez", "Más ordenado");
-        para(GuiaEscenas::sinInternet, "Sin internet");
+        para(GuiaEscenas::sinInternet, "Sin internet", "Cuando vuelve el internet");
         para(GuiaEscenas::atajos, "Atajos que ahorran tiempo", "Con el teclado");
         para(GuiaEscenas::deshacer, "Botones que dicen lo que hacen", "Todo más parejo", "Detalles que se arreglaron");
         para(GuiaEscenas::textoGrande, "Menos tecleo y texto más grande", "Más fácil de leer", "Se lee mejor", "Se ve mejor");
@@ -159,6 +159,12 @@ final class GuiaEscenas {
         para(GuiaEscenas::instalador, "El instalador, en español");
         para(GuiaEscenas::ventanaDelPdf, "La ventana del PDF, con su hoja");
         para(GuiaEscenas::graficasDeUnVistazo, "Las gráficas de Reportes, de un vistazo");
+        // 1.0.50 (9-dic-2026): the factura of a bien, in PDF, and the clave SIACOR
+        para(GuiaEscenas::abrirElBien, "1. Abre el bien");
+        para(GuiaEscenas::elegirFacturaPdf, "2. Elige el PDF de su factura", "La factura del bien, en PDF");
+        para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
+        para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
+        para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
     }
 
     // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
@@ -1598,6 +1604,114 @@ final class GuiaEscenas {
             .espera(350).mueve(cat[1])
             .junto(() -> e.desaparece(luz1), () -> e.aparece(luz2), () -> e.desaparece(dona1), () -> e.aparece(dona2), () -> e.cambia(pct, "12 %"))
             .espera(700).clic(renglon[0]).sube(abre);
+        return e;
+    }
+
+    // ── 1.0.50 (9-dic-2026) ───────────────────────────────────────────────────
+
+    /** The bien is chosen in the list and «Editar» opens it: «Factura (PDF)» is under «Imagen». */
+    private static GuiaEscena abrirElBien() {
+        GuiaEscena e = new GuiaEscena("se elige el bien en la lista y «Editar» abre su formulario; en «Datos básicos», abajo de «Imagen», está «Factura (PDF)»");
+        Fila f = e.fila(12, 6, 262, "TES/20", "ESCRITORIO EJECUTIVO", null);
+        Pieza editar = e.boton(286, 6, 88, "Editar", "mdi2p-pencil", false);
+        Pieza forma = e.oculto(e.caja(12, 40, 388, 90, "white", LINEA, 8));
+        Pieza paso = e.oculto(e.chip(22, 46, 104, "Datos básicos", ROSA, GUINDA_D));
+        Pieza imagen = e.oculto(e.texto(24, 74, 96, "Imagen", 10.5, true, GRIS));
+        Pieza foto = e.oculto(e.foto(124, 70, 40, 24, "mdi2d-desk", "#C9A27E"));
+        Pieza etiqueta = e.oculto(e.texto(24, 104, 96, "Factura (PDF)", 10.5, true, TINTA));
+        Pieza caja = e.oculto(e.caja(124, 99, 40, 26, FONDO, LINEA, 5));
+        Pieza icono = e.oculto(e.icono(134, 101, "mdi2f-file-pdf-box", 18, GRIS));
+        Pieza sin = e.oculto(e.texto(174, 104, 120, "Sin factura", 10.5, false, GRIS));
+        Pieza marco = e.marco(caja);
+        e.espera(300).clic(f).ilumina(f).espera(200).clic(editar)
+            .junto(() -> e.aparece(forma), () -> e.aparece(paso))
+            .junto(() -> e.aparece(imagen), () -> e.aparece(foto))
+            .junto(() -> e.aparece(etiqueta), () -> e.aparece(caja), () -> e.aparece(icono), () -> e.aparece(sin))
+            .aparece(marco).late(caja);
+        return e;
+    }
+
+    /** «Elegir…» opens the folder of the facturas; the PDF chosen shows its first sheet and its name. */
+    private static GuiaEscena elegirFacturaPdf() {
+        GuiaEscena e = new GuiaEscena("«Elegir…» abre la carpeta de las facturas; el PDF elegido enseña su primera hoja y su nombre, y «Ver» lo abre");
+        e.texto(14, 4, 110, "Factura (PDF)", 11, true, TINTA);
+        e.caja(14, 28, 74, 100, FONDO, LINEA, 6);
+        Pieza icono = e.icono(39, 58, "mdi2f-file-pdf-box", 20, GRIS);
+        Pieza sin = e.centrado(51, 86, 70, "Sin factura", 9.5, false, GRIS);
+        Pieza hoja = e.oculto(e.hoja(18, 32, 66, 92, "FACTURA"));
+        Pieza elegir = e.boton(104, 28, 88, "Elegir…", "mdi2f-file-pdf-box", false);
+        Pieza ver = e.boton(198, 28, 62, "Ver", "mdi2e-eye-outline", false);
+        Pieza quitar = e.boton(266, 28, 80, "Quitar", "mdi2c-close-circle-outline", false);
+        e.opacidadInicial(ver, 0.4);
+        e.opacidadInicial(quitar, 0.4);
+        Pieza carpeta = e.oculto(e.caja(104, 62, 294, 66, "white", LINEA, 8));
+        Pieza titulo = e.oculto(e.texto(114, 66, 200, "Facturas", 10, true, GRIS));
+        Fila archivo = e.oculto(e.fila(112, 90, 278, "PDF", "Factura A 667.pdf", null));
+        Pieza nombre = e.oculto(e.texto(104, 66, 294, "Factura en PDF · Factura A 667.pdf", 10.5, false, GRIS));
+        e.espera(300).clic(elegir).junto(() -> e.aparece(carpeta), () -> e.aparece(titulo), () -> e.aparece(archivo))
+            .espera(250).clic(archivo).ilumina(archivo)
+            .junto(() -> e.desaparece(carpeta), () -> e.desaparece(titulo), () -> e.desaparece(archivo),
+                () -> e.desaparece(icono), () -> e.desaparece(sin))
+            .sube(hoja)
+            .junto(() -> e.aparece(nombre), () -> e.opacidad(ver, 1, 220), () -> e.opacidad(quitar, 1, 220))
+            .late(hoja);
+        return e;
+    }
+
+    /** On saving, the other bienes of the same factura get the PDF too. */
+    private static GuiaEscena facturaASuCompra() {
+        GuiaEscena e = new GuiaEscena("al guardar, SIBIM ofrece poner el mismo PDF a los demás bienes de esa factura que no tienen archivo");
+        Pieza guardar = e.boton(14, 8, 150, "Guardar cambios", "mdi2c-content-save-outline", true);
+        String[][] r = {{"TES/20", "ESCRITORIO"}, {"TES/21", "ESCRITORIO"}, {"TES/22", "SILLA"}};
+        Pieza[] pdf = new Pieza[r.length];
+        for (int i = 0; i < r.length; i++) {
+            e.fila(196, 8 + i * 32, 202, r[i][0], r[i][1], null);
+            pdf[i] = e.oculto(e.icono(368, 11 + i * 32, "mdi2f-file-pdf-box", 16, GUINDA));
+        }
+        Pieza titulo = e.oculto(e.texto(14, 42, 176, "Lo mismo para la factura", 10.5, true, TINTA));
+        Pieza marco = e.oculto(e.caja(14, 70, 16, 16, "white", "#94A3B8", 4));
+        Pieza lleno = e.oculto(e.caja(14, 70, 16, 16, GUINDA, null, 4));
+        Pieza palomita = e.oculto(e.icono(14, 70, "mdi2c-check", 12, "#FFFFFF"));
+        Pieza dato = e.oculto(e.texto(36, 68, 150, "Factura (PDF)", 10.5, false, TINTA));
+        Pieza poner = e.oculto(e.boton(14, 100, 176, "Ponérselo a 2 bienes", "mdi2c-check", true));
+        e.espera(300).clic(guardar).aparece(pdf[0])
+            .junto(() -> e.aparece(titulo), () -> e.aparece(marco), () -> e.aparece(dato))
+            .junto(() -> e.aparece(lleno), () -> e.aparece(palomita))
+            .aparece(poner).clic(poner)
+            .cascada(220, () -> e.aparece(pdf[1]), () -> e.aparece(pdf[2]))
+            .late(pdf[2]);
+        return e;
+    }
+
+    /** In the detalle of the bien, its sheet; «Ver la factura (PDF)» opens it in the PC's reader. */
+    private static GuiaEscena verFactura() {
+        GuiaEscena e = new GuiaEscena("en el detalle del bien se ve la hoja de su factura; «Ver la factura (PDF)» la abre con el lector de la computadora");
+        e.caja(14, 6, 200, 122, "white", LINEA, 8);
+        e.texto(24, 12, 184, "TES/20 · ESCRITORIO", 11, true, TINTA);
+        e.texto(24, 34, 80, "Factura", 10, true, GRIS);
+        Pieza chica = e.hoja(24, 52, 66, 48, "FACTURA", true);
+        Pieza ver = e.texto(24, 104, 184, "Ver la factura (PDF)", 11, true, GUINDA);
+        Pieza lector = e.oculto(e.caja(226, 6, 172, 122, FONDO, LINEA, 8));
+        Pieza titulo = e.oculto(e.texto(236, 10, 150, "Lector de PDF", 9.5, true, GRIS));
+        Pieza grande = e.oculto(e.hoja(240, 30, 144, 92, "FACTURA A 667"));
+        e.espera(300).late(chica).clic(ver)
+            .junto(() -> e.aparece(lector), () -> e.aparece(titulo))
+            .sube(grande).late(grande);
+        return e;
+    }
+
+    /** The ficha técnica says the clave SIACOR under the clave armonizada, and Bienes finds a bien by it. */
+    private static GuiaEscena claveSiacor() {
+        GuiaEscena e = new GuiaEscena("la ficha técnica dice la clave SIACOR abajo de la clave armonizada, y el buscador de Bienes encuentra el bien por ella");
+        e.hoja(14, 6, 236, 122, "FICHA TÉCNICA · TES/20", false);
+        e.texto(24, 36, 112, "Clave armonizada", 9.5, true, GRIS);
+        e.texto(140, 36, 104, "1.2.4.1.1.511", 10, false, TINTA);
+        Pieza etiqueta = e.oculto(e.texto(24, 60, 112, "Clave SIACOR", 9.5, true, GUINDA));
+        Pieza clave = e.oculto(e.texto(140, 60, 104, "5110010049I", 10, true, TINTA));
+        Campo buscar = e.campo(264, 14, 134, "Buscar en Bienes", "Nombre, serie…");
+        Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
+        e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
+            .espera(200).escribe(buscar, "5110010049I").sube(hallado);
         return e;
     }
 }

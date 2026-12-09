@@ -347,6 +347,10 @@ public class Producto implements Cloneable {
 
     public String getClaveArmonizada() { return claveArmonizada; }
     public void setClaveArmonizada(String claveArmonizada) { this.claveArmonizada = claveArmonizada; }
+    /** Its number in SIACOR, the accounting system: «5110010049I» (V40, 9-dic-2026). */
+    private String claveSiacor;
+    public String getClaveSiacor() { return claveSiacor; }
+    public void setClaveSiacor(String claveSiacor) { this.claveSiacor = claveSiacor; }
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
     /** «4 CIL.», «2.5 L», «1600 CC» (V37, 2-dic-2026). */

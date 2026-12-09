@@ -284,7 +284,9 @@ public class ReporteFichaTecnicaService extends ReporteService {
             List<String[]> datos = new ArrayList<>(List.of(
                 par("Marca", p.getMarca()), par("Modelo", p.getModelo()),
                 par("No. de serie", p.getNumeroSerie()), par("Color", p.getColor()),
-                par("Clave armonizada", p.getClaveArmonizada()), par("Tipo de bien", p.getTipoBien())));
+                par("Clave armonizada", p.getClaveArmonizada()), par("Tipo de bien", p.getTipoBien()),
+                // Right below the clave armonizada: two data per row, so it takes its column.
+                par("Clave SIACOR", p.getClaveSiacor())));
             if (hay(p.getNoMotor()) || hay(p.getNoTarjetaCirculacion()) || hay(p.getNoPolizaSeguro())) {
                 datos.add(par("No. de motor", p.getNoMotor()));
                 if (hay(p.getCilindraje())) datos.add(par("Cilindraje", p.getCilindraje()));

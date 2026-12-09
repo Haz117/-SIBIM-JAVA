@@ -278,6 +278,8 @@ public final class ProductoDetailDialog {
         if (modelo != null && !modelo.isBlank()) rowList.add(new Row("Modelo", modelo, null));
         String serie = p.getNumeroSerie();
         if (serie != null && !serie.isBlank()) rowList.add(new Row("Número de serie", serie, null));
+        String siacor = p.getClaveSiacor();
+        if (siacor != null && !siacor.isBlank()) rowList.add(new Row("Clave SIACOR", siacor, null));
         String estadoFisico = p.getEstadoFisico();
         if (estadoFisico != null && !estadoFisico.isBlank()) rowList.add(new Row("Estado físico", estadoFisico, null));
         String numeroFactura = p.getNumeroFactura();
@@ -329,22 +331,41 @@ public final class ProductoDetailDialog {
             }
         }
 
-        // ── Foto de factura (si existe) ────────────────────────────────
+        // ── Factura (si tiene): su PDF (9-dic-2026) o una foto de ella ───────
         String facturaUrl = p.getFacturaUrl();
         if (facturaUrl != null && !facturaUrl.isBlank()) {
-            try {
-                Image factImg = new Image(com.sibim.util.ImageUtils.uri(facturaUrl), 100, 75, true, true, true);
-                ImageView factIv = new ImageView(factImg);
-                factIv.setFitWidth(100); factIv.setFitHeight(75); factIv.setPreserveRatio(true);
-                final String fUrl = facturaUrl;
-                javafx.scene.layout.StackPane factPane = new javafx.scene.layout.StackPane(factIv);
-                factPane.getStyleClass().addAll("dlg-img-box", "foto-cell-box-clickable");
-                factPane.setOnMouseClicked(e -> DialogUtil.showPhotoViewer(fUrl, "Factura — " + p.getNombre()));
-                AccessibilityUtils.asButton(factPane, "Ver foto de factura");
-                VBox factBox = new VBox(4, DialogUtil.fieldLabel("Foto de factura"), factPane);
-                int nextRow = rowList.size();
-                g.add(factBox, 0, nextRow, 2, 1);
-            } catch (Exception ex) { log.warn("No se pudo cargar foto de factura: {}", facturaUrl, ex); }
+            final String fUrl = facturaUrl;
+            boolean pdf = com.sibim.util.FacturaDelBien.esPdf(fUrl);
+            ImageView factIv = new ImageView();
+            factIv.setFitWidth(100); factIv.setFitHeight(75); factIv.setPreserveRatio(true);
+            org.kordamp.ikonli.javafx.FontIcon factIcono = new org.kordamp.ikonli.javafx.FontIcon(
+                pdf ? "mdi2f-file-pdf-box" : "mdi2f-file-image-outline");
+            factIcono.setIconSize(30);
+            javafx.scene.layout.StackPane factPane = new javafx.scene.layout.StackPane(factIcono, factIv);
+            factPane.setPrefSize(100, 75);
+            factPane.getStyleClass().addAll("dlg-img-box", "foto-cell-box-clickable");
+            factPane.setOnMouseClicked(e -> com.sibim.util.FacturaDelBien.ver(dialog.getDialogPane().getScene(), fUrl,
+                "Factura — " + p.getNombre()));
+            AccessibilityUtils.asButton(factPane, pdf ? "Ver la factura en PDF" : "Ver foto de factura");
+            com.sibim.util.AppExecutor.submit(() -> {
+                try {
+                    Image img = com.sibim.util.FacturaDelBien.miniatura(fUrl, 200);
+                    javafx.application.Platform.runLater(() -> {
+                        if (img.isError()) return;
+                        factIv.setImage(img);
+                        factIcono.setVisible(false);
+                    });
+                } catch (Exception ex) { log.debug("Sin miniatura de la factura {}: {}", fUrl, ex.getMessage()); }
+            });
+            Hyperlink verFactura = new Hyperlink(pdf ? "Ver la factura (PDF)" : "Ver la foto");
+            verFactura.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2e-eye-outline"));
+            verFactura.setOnAction(e -> com.sibim.util.FacturaDelBien.ver(dialog.getDialogPane().getScene(), fUrl,
+                "Factura — " + p.getNombre()));
+            HBox factFila = new HBox(12, factPane, verFactura);
+            factFila.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            VBox factBox = new VBox(4, DialogUtil.fieldLabel(pdf ? "Factura" : "Foto de factura"), factFila);
+            int nextRow = rowList.size();
+            g.add(factBox, 0, nextRow, 2, 1);
         }
 
         // ── Galería de fotos (solo si hay más de una) ─────────────────

@@ -553,9 +553,9 @@ public final class ProductoDialogFactory {
                     patrimonioTab.fSinMarca, patrimonioTab.fSinModelo, patrimonioTab.fSinSerie,
                     patrimonioTab.fResguardante, patrimonioTab.fNumeroFactura, patrimonioTab.fFolioFiscal, patrimonioTab.fEtiquetado,
                     patrimonioTab.fFechaAdq, patrimonioTab.fProximaRevision, patrimonioTab.fVidaUtil,
-                    patrimonioTab.fValorResidual, patrimonioTab.fNotasMant, patrimonioTab.fClaveArm,
+                    patrimonioTab.fValorResidual, patrimonioTab.fNotasMant, patrimonioTab.fClaveArm, patrimonioTab.fClaveSiacor,
                     patrimonioTab.fColor, patrimonioTab.fTipoBien, patrimonioTab.fNoMotor, patrimonioTab.fCilindraje, patrimonioTab.fNoTarjeta,
-                    patrimonioTab.fNoPoliza, patrimonioTab.lnkXml));
+                    patrimonioTab.fNoPoliza, patrimonioTab.lnkXml, infoTab.btnElegirFactura, infoTab.btnQuitarFactura));
             for (javafx.scene.control.Control c : dePatrimonio) {
                 if (c == null) continue;
                 c.setDisable(true);
@@ -662,6 +662,8 @@ public final class ProductoDialogFactory {
             String folioTxt = patrimonioTab.fFolioFiscal.getText().trim();
             p.setFolioFiscal(folioTxt.isEmpty() ? null : folioTxt);
             p.setClaveArmonizada(patrimonioTab.fClaveArm.getText().trim().isEmpty() ? null : patrimonioTab.fClaveArm.getText().trim());
+            String siacorTxt = patrimonioTab.fClaveSiacor.getText().trim().toUpperCase(java.util.Locale.ROOT);
+            p.setClaveSiacor(siacorTxt.isEmpty() ? null : siacorTxt);
             p.setColor(patrimonioTab.fColor.getText().trim().isEmpty() ? null : patrimonioTab.fColor.getText().trim());
             p.setTipoBien(patrimonioTab.fTipoBien.getText().trim().isEmpty() ? null : patrimonioTab.fTipoBien.getText().trim());
             p.setNoMotor(patrimonioTab.fNoMotor.getText().trim().isEmpty() ? null : patrimonioTab.fNoMotor.getText().trim());
@@ -773,7 +775,33 @@ public final class ProductoDialogFactory {
         // ── Process factura ──────────────────────────────────────────────
         String factUrlFinal = p.getFacturaUrl();
         if (factUrlFinal != null && !factUrlFinal.isBlank()) {
-            if (!SupabaseStorage.isRemoteUrl(factUrlFinal)) {
+            if (!SupabaseStorage.isRemoteUrl(factUrlFinal) && com.sibim.util.FacturaDelBien.esPdf(factUrlFinal)) {
+                // The factura in PDF (9-dic-2026) goes as it is: a PDF is not redrawn as a JPG.
+                Path factDir = ImageUtils.storageDir().resolve("facturas");
+                Path src = Path.of(factUrlFinal);
+                try {
+                    if (useStorage) {
+                        factUrlFinal = SupabaseStorage.subirNuevo(src.toFile(),
+                            photoId + "_factura_" + nombreUnico() + ".pdf", "application/pdf");
+                    } else if (!src.toAbsolutePath().startsWith(factDir.toAbsolutePath())) {
+                        Files.createDirectories(factDir);
+                        Path dest = factDir.resolve(photoId + "_factura_" + nombreUnico() + ".pdf");
+                        Files.copy(src, dest);
+                        factUrlFinal = dest.toString();
+                    }
+                } catch (Exception ex) {
+                    log.warn("No se pudo subir la factura PDF de '{}', se guarda en esta PC: {}", p.getNombre(), ex.getMessage());
+                    try {
+                        Files.createDirectories(factDir);
+                        Path dest = factDir.resolve(photoId + "_factura_" + nombreUnico() + ".pdf");
+                        Files.copy(src, dest);
+                        factUrlFinal = dest.toString();
+                    } catch (Exception ex2) {
+                        log.error("No se pudo guardar la factura PDF de '{}', se conserva la anterior", p.getNombre(), ex2);
+                        factUrlFinal = facturaAnterior;
+                    }
+                }
+            } else if (!SupabaseStorage.isRemoteUrl(factUrlFinal)) {
                 try {
                     if (useStorage) {
                         File tmp = Files.createTempFile("sibim-fact-", ".jpg").toFile();

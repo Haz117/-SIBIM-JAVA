@@ -52,6 +52,12 @@ public final class SupabaseStorage {
         return enviar(localFile, remoteName, "image/jpeg", false);
     }
 
+    /** A new file of another kind, never replaced, like a photo: the PDF of a factura
+     *  ({@code application/pdf}). */
+    public static String subirNuevo(File localFile, String remoteName, String contentType) throws IOException {
+        return enviar(localFile, remoteName, contentType, false);
+    }
+
     /** A file replaced in place under a fixed name: the ficha PDF of a bien
      *  (fichas/&lt;id&gt;.pdf), which its QR code points to. */
     public static String upload(File localFile, String remoteName, String contentType) throws IOException {

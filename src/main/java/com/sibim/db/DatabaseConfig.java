@@ -81,6 +81,7 @@ public final class DatabaseConfig {
                 + "Quítalos del DB_URL del .env (el driver los prefería a DB_USER, así que cambiar DB_USER no "
                 + "cambiaba el usuario con el que se conecta la app).");
         }
+        servidor = direccionDe(url);
         boolean isRemote = isRemoteUrl(url);
         // Last line of defence behind the surefire sandbox (pom.xml): a test run
         // must never reach a remote database — one already restored a test
@@ -132,7 +133,76 @@ public final class DatabaseConfig {
         enforceSslPolicy(url, sslMode, isRemote, bypass);
         config.addDataSourceProperty("sslmode", sslMode);
 
-        dataSource = new HikariDataSource(config);
+        try {
+            dataSource = new HikariDataSource(config);
+            motivoSinConexion = null;
+        } catch (RuntimeException e) {
+            anotarFalla(e);
+            throw e;
+        }
+    }
+
+    /** Host and port of the server the .env names, for a bare knock on its door while offline
+     *  (SyncService); null before init() or when the URL can't be read. */
+    private static volatile java.net.InetSocketAddress servidor;
+
+    public static java.net.InetSocketAddress direccionServidor() { return servidor; }
+
+    static java.net.InetSocketAddress direccionDe(String jdbcUrl) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("^jdbc:postgresql://(\\[[^\\]]+\\]|[^:/,?\\[]+)(?::(\\d+))?")
+            .matcher(jdbcUrl == null ? "" : jdbcUrl);
+        if (!m.find()) return null;
+        String host = m.group(1).replace("[", "").replace("]", "");
+        int port = m.group(2) != null ? Integer.parseInt(m.group(2)) : 5432;
+        return java.net.InetSocketAddress.createUnresolved(host, port);
+    }
+
+    /** Why the last attempt to reach the server failed, in words for whoever is at the PC, or null.
+     *  9-dic-2026: «a muchos les sale "No hay conexión" y no deja meter al sistema», and nothing on the
+     *  screen nor in the log said whether it was the internet, a firewall or a full server. */
+    private static volatile String motivoSinConexion;
+
+    public static String motivoSinConexion() { return motivoSinConexion; }
+
+    /** Notes why the server could not be reached and returns it in words. */
+    public static String anotarFalla(Throwable e) {
+        String m = describirFalla(e);
+        motivoSinConexion = m;
+        return m;
+    }
+
+    /** What failed, from the most telling exception of the chain (HikariCP wraps pgjdbc, which wraps
+     *  the socket's), in the words of whoever is at the PC. */
+    static String describirFalla(Throwable e) {
+        java.util.List<Throwable> cadena = new java.util.ArrayList<>();
+        for (Throwable t = e; t != null && !cadena.contains(t); t = t.getCause()) cadena.add(t);
+        for (Throwable t : cadena) {
+            String m = String.valueOf(t.getMessage()).toLowerCase(java.util.Locale.ROOT);
+            if (m.contains("max client") || m.contains("emaxconn") || m.contains("too many clients")
+                    || m.contains("remaining connection slots") || m.contains("too many connections"))
+                return "el servidor tiene ocupadas todas sus conexiones (las están usando otras computadoras)";
+            if (m.contains("password authentication failed") || m.contains("tenant or user not found"))
+                return "el servidor no aceptó la clave de conexión de esta computadora (hay que reinstalar SIBIM)";
+        }
+        for (Throwable t : cadena) {
+            if (t instanceof java.net.UnknownHostException)
+                return "no se encuentra el servidor: revisa que esta computadora tenga internet";
+            if (t instanceof java.net.SocketTimeoutException
+                    || (t instanceof java.net.ConnectException && String.valueOf(t.getMessage()).contains("timed out")))
+                return "el servidor no respondió a tiempo: el internet está lento o algo en la red detiene la conexión";
+            if (t instanceof java.net.ConnectException || t instanceof java.net.NoRouteToHostException)
+                return "la red no dejó conectarse al servidor (puede ser el firewall o el antivirus)";
+            if (t instanceof javax.net.ssl.SSLException)
+                return "falló la conexión segura con el servidor: revisa la fecha y la hora de la computadora y el antivirus";
+            if (t instanceof java.io.EOFException || (t instanceof java.net.SocketException
+                    && String.valueOf(t.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("reset")))
+                return "el servidor cortó la conexión al empezar (si les pasa a varias computadoras a la vez, puede estar lleno)";
+        }
+        String ultimo = null;
+        for (Throwable t : cadena) if (t.getMessage() != null && !t.getMessage().isBlank()) ultimo = t.getMessage().trim();
+        if (ultimo == null) return "error " + e.getClass().getSimpleName();
+        return ultimo.length() > 160 ? ultimo.substring(0, 157) + "…" : ultimo;
     }
 
     /** Set on the sync thread while it probes the server and replays queued
@@ -165,7 +235,14 @@ public final class DatabaseConfig {
      *  for the pool's connection timeout (~8 s) on a server known to be down. */
     public static Connection getConnection() throws SQLException {
         if (offlineMode && !SINCRONIZANDO.get()) throw new SQLException(SIN_CONEXION, "08001");
-        return getDataSource().getConnection();
+        try {
+            Connection c = getDataSource().getConnection();
+            if (motivoSinConexion != null) motivoSinConexion = null;
+            return c;
+        } catch (SQLException e) {
+            anotarFalla(e);
+            throw e;
+        }
     }
 
     public static DataSource getDataSource() {

@@ -109,8 +109,9 @@ class MainStatusBarManager {
             if (show && offlineBannerLabel != null) {
                 offlineBannerLabel.setText(offline
                     ? (pending > 0
-                        ? "Sin conexión — " + FormatUtils.plural(pending, "cambio guardado", "cambios guardados") + " localmente, se sincronizarán al reconectar"
-                        : "Sin conexión — trabajando en modo offline")
+                        ? "Sin conexión — " + FormatUtils.plural(pending, "cambio guardado", "cambios guardados")
+                            + " en esta computadora: se suben solos en cuanto vuelva el internet"
+                        : "Sin conexión — SIBIM se conecta solo en cuanto vuelva el internet")
                     : "Modo demostración — los datos no se guardan");
             }
             if (offlineBannerSyncBtn != null) {

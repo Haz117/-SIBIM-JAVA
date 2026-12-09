@@ -29,6 +29,8 @@ public final class MismaFactura {
         PROVEEDOR("Proveedor", true, Producto::getProveedor, (p, v) -> p.setProveedor((String) v)),
         FOLIO_FISCAL("Folio fiscal", true, Producto::getFolioFiscal, (p, v) -> p.setFolioFiscal((String) v)),
         FECHA("Fecha de adquisición", true, Producto::getFechaAdquisicion, (p, v) -> p.setFechaAdquisicion((LocalDate) v)),
+        // 9-dic-2026: the factura's PDF (or photo) is the same paper for every bien of the factura.
+        ARCHIVO("Factura (PDF)", true, Producto::getFacturaUrl, (p, v) -> p.setFacturaUrl((String) v)),
         COSTO("Costo", false, Producto::getPrecioCompra, (p, v) -> p.setPrecioCompra((BigDecimal) v)),
         VIDA_UTIL("Vida útil", false, Producto::getVidaUtilAnios, (p, v) -> p.setVidaUtilAnios((Integer) v)),
         COLOR("Color", false, Producto::getColor, (p, v) -> p.setColor((String) v)),
@@ -55,6 +57,7 @@ public final class MismaFactura {
         /** The value as the screens show it. */
         public String texto(Object v) {
             if (vacio(v)) return "(vacío)";
+            if (this == ARCHIVO) return com.sibim.util.FacturaDelBien.esPdf(v.toString()) ? "Su PDF" : "Su foto";
             if (v instanceof BigDecimal b) return FormatUtils.formatCurrency(b);
             if (v instanceof LocalDate d) return FormatUtils.formatDate(d);
             if (v instanceof Integer i) return i + (i == 1 ? " año" : " años");
@@ -133,6 +136,12 @@ public final class MismaFactura {
             .toList();
     }
 
+    /** The factura's file goes to other bienes only once it is in Storage: a path of this PC
+     *  would be seen only here, and each bien would upload it again. */
+    static boolean compartible(Dato d, Object v) {
+        return d != Dato.ARCHIVO || (v instanceof String s && com.sibim.util.SupabaseStorage.isRemoteUrl(s));
+    }
+
     private static boolean distintos(Object a, Object b) {
         return !vacio(a) && !vacio(b) && !igual(a, b);
     }
@@ -159,7 +168,7 @@ public final class MismaFactura {
         for (Dato d : Dato.values()) {
             Object nuevo = d.de(despues);
             Object viejo = antes == null ? null : d.de(antes);
-            if (vacio(nuevo) || igual(nuevo, viejo)) continue;
+            if (vacio(nuevo) || igual(nuevo, viejo) || !compartible(d, nuevo)) continue;
             List<Producto> reciben = hermanos.stream()
                 .filter(o -> d.deTodaLaFactura || mismoNombre(o, despues))
                 .filter(o -> !igual(d.de(o), nuevo) && (vacio(d.de(o)) || (!vacio(viejo) && igual(d.de(o), viejo))))
@@ -183,7 +192,8 @@ public final class MismaFactura {
                 for (Producto sin : bienes) {
                     if (!vacio(d.de(sin))) continue;
                     List<Object> valores = bienes.stream()
-                        .filter(o -> o != sin && !vacio(d.de(o)) && (d.deTodaLaFactura || mismoNombre(o, sin)) && mismaCompra(sin, o))
+                        .filter(o -> o != sin && !vacio(d.de(o)) && compartible(d, d.de(o))
+                            && (d.deTodaLaFactura || mismoNombre(o, sin)) && mismaCompra(sin, o))
                         .map(d::de).toList();
                     Set<Object> distintos = valores.stream().map(MismaFactura::comparable).collect(Collectors.toSet());
                     if (distintos.size() != 1) continue;

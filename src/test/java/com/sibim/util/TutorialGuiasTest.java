@@ -118,6 +118,36 @@ class TutorialGuiasTest extends ApplicationTest {
         assertTrue(texto.contains("Un bien nuevo lo dan de alta Patrimonio o tu secretaría"), texto);
     }
 
+    /** 9-dic-2026: «haz un apartado para enseñar cómo se hace» (the factura of a bien, in PDF). It names
+     *  what the form and the detalle say, and an área is only told what it can do. */
+    @Test
+    void laGuiaDeLaFacturaEnPdf_esDePatrimonio_yLasAreasSoloLaVen() {
+        entrarComo(Rol.ADMIN);
+        TutorialGuias.Guia g = TutorialGuias.disponibles().stream().filter(x -> x.id().equals("factura-pdf")).findFirst().orElseThrow();
+        assertEquals(List.of("1. Abre el bien", "2. Elige el PDF de su factura", "3. Guarda y pásala a su compra", "4. Ábrela cuando la necesites"),
+            g.pasos().stream().map(TutorialGuias.Paso::title).toList());
+        String texto = g.pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
+        for (String dice : List.of("«Factura (PDF)»", "«Elegir…»", "«Datos básicos»", "«Ver la factura (PDF)»", "«Ponérselo a…»",
+                "«Copiar datos de la misma factura»", "15 MB"))
+            assertTrue(texto.contains(dice), dice);
+        assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La factura del bien, en PDF")
+            && TutorialGuias.NUEVO.equals(p.grupo())));
+        assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La clave SIACOR de cada bien")
+            && TutorialGuias.NUEVO.equals(p.grupo())));
+
+        entrarComo(Rol.DIRECCION);
+        assertFalse(TutorialGuias.disponibles().stream().anyMatch(x -> x.id().equals("factura-pdf")));
+        TutorialGuias.Paso suya = TutorialGuias.novedades().pasos().stream()
+            .filter(p -> p.title().equals("La factura del bien, en PDF")).findFirst().orElseThrow();
+        String deArea = String.join("\n", suya.bullets());
+        assertTrue(deArea.contains("«Ver la factura (PDF)»"), deArea);
+        assertFalse(deArea.contains("«Elegir…»"), "una dirección no la pone");
+        entrarComo(Rol.SECRETARIO);
+        String deSecretaria = TutorialGuias.novedades().pasos().stream().filter(p -> p.title().equals("La factura del bien, en PDF"))
+            .flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", String::concat);
+        assertTrue(deSecretaria.contains("Al dar de alta un bien"), "una secretaría la pone al dar de alta");
+    }
+
     @Test
     void nadaDiceLoQueYaCambio() {
         entrarComo(Rol.ADMIN);

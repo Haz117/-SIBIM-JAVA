@@ -66,6 +66,18 @@ class FotosPendientesIntegrationTest extends IntegrationTestBase {
         assertEquals(0, service.subirPendientes(), "ya no queda nada pendiente");
     }
 
+    /** 9-dic-2026: a factura in PDF kept on this PC goes up as a PDF, not as a «.jpg». */
+    @Test
+    void unaFacturaEnPdf_seSubeComoPdf() throws Exception {
+        Path factura = Files.writeString(tmp.resolve("A 667.pdf"), "%PDF-1.4");
+        try (Connection c = getConnection(); Statement st = c.createStatement()) {
+            st.execute("UPDATE products SET factura_url = '" + factura.toString().replace("'", "''") + "' WHERE id = 'p1'");
+        }
+        assertEquals(1, service.subirPendientes());
+        assertEquals(List.of("p1_factura.pdf"), subidos);
+        assertEquals("https://storage.test/p1_factura.pdf", scalar("SELECT factura_url FROM products WHERE id = 'p1'"));
+    }
+
     @Test
     void unaRutaDeOtraPc_seQuedaParaQueEsaPcLaSuba() throws Exception {
         try (Connection c = getConnection(); Statement st = c.createStatement()) {

@@ -38,7 +38,10 @@ public class FotosPendientesService {
     public FotosPendientesService() {
         this(new Subidor() {
             @Override public boolean disponible() { return SupabaseStorage.isAvailable(); }
-            @Override public String subir(File f, String n) throws Exception { return SupabaseStorage.upload(f, n); }
+            @Override public String subir(File f, String n) throws Exception {
+                // A factura in PDF (9-dic-2026) goes as a PDF; the rest are the JPGs SIBIM made.
+                return n.endsWith(".pdf") ? SupabaseStorage.subirNuevo(f, n, "application/pdf") : SupabaseStorage.upload(f, n);
+            }
         });
     }
 
@@ -61,7 +64,8 @@ public class FotosPendientesService {
                         case "products_foto" -> "_principal";
                         default -> "_factura";
                     };
-                    String url = subidor.subir(archivo, p.productoId() + sufijo + ".jpg");
+                    String ext = com.sibim.util.FacturaDelBien.esPdf(p.ruta()) ? ".pdf" : ".jpg";
+                    String url = subidor.subir(archivo, p.productoId() + sufijo + ext);
                     reenlazar(p, url);
                     subidas++;
                 } catch (Exception e) {

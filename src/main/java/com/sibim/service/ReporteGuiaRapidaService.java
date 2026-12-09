@@ -212,6 +212,18 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "Escribe el valor en la fila: [Enter] guarda y pasa al siguiente. La fila queda verde si se guardó.",
             "De muchos a la vez: «Por factura» (proveedor, fecha y folio fiscal una vez) y «Por grupos» (vida útil, "
                 + "color y tipo para los del mismo nombre)."),
+        // 9-dic-2026: «haz un apartado para enseñar cómo se hace» (1.0.50).
+        tema("Poner la factura en PDF a un bien", "El PDF de su compra, guardado en el bien y a un clic",
+            "Se sube tal cual, hasta 15 MB; sin internet se guarda en la computadora y se sube solo al volver la "
+                + "conexión. Las áreas la ven en el detalle de sus bienes; ponerla o cambiarla es de Patrimonio (una "
+                + "secretaría la pone al dar de alta un bien).",
+            "Llegaron 3 escritorios con la factura A 667. Abre uno, «Elegir…» y el PDF que mandó el proveedor; al "
+                + "guardar, «Ponérselo a 2 bienes» se la pone a los otros dos.",
+            "Bienes › elige el bien › «Editar» [Ctrl+E]; en «Datos básicos», abajo de «Imagen», está «Factura (PDF)».",
+            "«Elegir…» y el PDF de la factura (o una foto de ella): se ve su primera hoja y su nombre.",
+            "«Guardar cambios» [Ctrl+S]. Si otros bienes de esa factura no tienen archivo, «Ponérselo a…» se la pone "
+                + "a ellos también.",
+            "Para verla: doble clic en el bien › «Ver la factura (PDF)», o un clic en su hoja."),
         tema("Conteo físico", "Revisar que los bienes estén donde dice el sistema",
             "Si cierras la ventana el avance se guarda solo. Lo que nadie marcó queda «sin revisar», no como encontrado.",
             "En la bodega de Servicios Públicos: elige el área a la izquierda, escanea cada etiqueta con la pistola y a "
@@ -258,6 +270,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
     private static final String[][] PROBLEMAS = {
         {"Aparece la franja «Sin conexión».", "Sigue trabajando: lo que captures se sube solo al volver el internet."},
         {"En otra computadora no te deja entrar.", "La primera vez en cada computadora hay que entrar con internet."},
+        {"Al entrar dice «No hay conexión con el servidor».", "Vuelve a intentar en un momento; si sigue, avisa a Patrimonio lo que dice el aviso."},
         {"Se te olvidó la contraseña del área.", "Pídesela a Patrimonio: solo ellos la cambian."},
         {"Un bien de tu lista no está en tu área.", "En «Revisar mis bienes», «No es» y escribe dónde está o qué pasó."},
         {"Windows dice «Windows protegió su PC».", "«Más información» › «Ejecutar de todas formas»."},

@@ -106,15 +106,63 @@ class ReporteFichaTecnicaServiceTest {
         sinCosto.setVidaUtilAnios(10);
         sinCosto.setFechaAdquisicion(java.time.LocalDate.of(2024, 3, 1));
         sinCosto.setStockActual(1);
-        File f = service.exportFichaTecnica(sinCosto, List.of());
+        String texto = textoDe(service.exportFichaTecnica(sinCosto, List.of()));
+        assertTrue(texto.contains("COSTO DE ADQUISICIÓN —"), texto);
+        assertTrue(texto.contains("VALOR EN LIBROS —"), texto);
+        assertFalse(texto.contains("$0.00"), texto);
+    }
+
+    /** 9-dic-2026: «en la ficha técnica, abajo de la otra clave»: the next row, same column. */
+    @Test void laClaveSiacor_vaAbajoDeLaClaveArmonizada() throws Exception {
+        activo.setClaveArmonizada("1.2.4.1.1.511");
+        activo.setTipoBien("OFICINA");
+        activo.setClaveSiacor("5110010049I");
+        File f = service.exportFichaTecnica(activo, List.of());
+        float[] arm = dondeEsta(f, "CLAVE ARMONIZADA"), sia = dondeEsta(f, "CLAVE SIACOR"),
+                valor = dondeEsta(f, "5110010049I"), serie = dondeEsta(f, "NO. DE SERIE");
+        assertEquals(arm[0], sia[0], 0.5f, "en la misma columna");
+        float renglon = serie[1] - arm[1];
+        assertTrue(renglon > 5, "los renglones van hacia abajo");
+        assertEquals(arm[1] - renglon, sia[1], 1.5f, "el renglón de abajo");
+        assertEquals(sia[1], valor[1], 2f, "con su valor a un lado");
+        assertTrue(valor[0] > sia[0] && valor[0] < dondeEsta(f, "TIPO DE BIEN")[0]);
+    }
+
+    @Test void sinClaveSiacor_laFichaDiceRaya() throws Exception {
+        assertTrue(textoDe(service.exportFichaTecnica(activo, List.of())).contains("CLAVE SIACOR —"));
+    }
+
+    /** All the text, one space between pieces: the extractor puts a label and its value, a point
+     *  apart in height, on one line or on two depending on where the row falls on the sheet. */
+    private static String textoDe(File f) throws Exception {
         StringBuilder texto = new StringBuilder();
         try (var pdf = new com.itextpdf.kernel.pdf.PdfDocument(new com.itextpdf.kernel.pdf.PdfReader(f))) {
             for (int i = 1; i <= pdf.getNumberOfPages(); i++)
-                texto.append(com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(pdf.getPage(i)));
+                texto.append(com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(pdf.getPage(i))).append('\n');
         }
-        assertTrue(texto.toString().contains("COSTO DE ADQUISICIÓN —"), texto.toString());
-        assertTrue(texto.toString().contains("VALOR EN LIBROS —"), texto.toString());
-        assertFalse(texto.toString().contains("$0.00"), texto.toString());
+        return texto.toString().replaceAll("\\s+", " ");
+    }
+
+    /** x and y (from the bottom) where {@code buscado} is written on the first page. */
+    private static float[] dondeEsta(File f, String buscado) throws Exception {
+        float[][] hallado = {null};
+        try (var pdf = new com.itextpdf.kernel.pdf.PdfDocument(new com.itextpdf.kernel.pdf.PdfReader(f))) {
+            new com.itextpdf.kernel.pdf.canvas.parser.PdfCanvasProcessor(new com.itextpdf.kernel.pdf.canvas.parser.listener.IEventListener() {
+                @Override public void eventOccurred(com.itextpdf.kernel.pdf.canvas.parser.data.IEventData data,
+                                                    com.itextpdf.kernel.pdf.canvas.parser.EventType type) {
+                    var t = (com.itextpdf.kernel.pdf.canvas.parser.data.TextRenderInfo) data;
+                    if (hallado[0] == null && t.getText().trim().equals(buscado)) {
+                        var v = t.getBaseline().getStartPoint();
+                        hallado[0] = new float[]{v.get(0), v.get(1)};
+                    }
+                }
+                @Override public java.util.Set<com.itextpdf.kernel.pdf.canvas.parser.EventType> getSupportedEvents() {
+                    return java.util.Set.of(com.itextpdf.kernel.pdf.canvas.parser.EventType.RENDER_TEXT);
+                }
+            }).processPageContent(pdf.getFirstPage());
+        }
+        assertNotNull(hallado[0], "no está «" + buscado + "» en la ficha");
+        return hallado[0];
     }
 
     // ── exportFichasTecnicasMasivas(List<Producto>, MovimientoService) ────────

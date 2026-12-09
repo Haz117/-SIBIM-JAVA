@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.48";
+    public static final String VERSION_NOVEDADES = "1.0.50";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -92,6 +92,7 @@ final class TutorialGuias {
             g.add(resguardoDePersona());
             g.add(conteoFisico());
             g.add(variosSeguidos());
+            g.add(facturaEnPdf());
             g.add(completarDatos());
             g.add(personasYSeries());
             g.add(etiquetas());
@@ -126,11 +127,16 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: las secretarías dan de alta sus bienes nuevos y te avisa la campana; la ventana que sale al hacer un PDF, con su hoja a la vista, «Imprimir» que imprime y «Guardar en la USB», y las gráficas de Reportes, de un vistazo. Después, lo de la 1.0.42: las pantallas sin rayas de color a los lados (solo el menú conserva la suya), el tablero de Préstamos con el color de cada columna, la serie de cada bien en el Inventario por Área y el instalador en español",
+                "Primero, lo de esta versión: la factura de cada bien en PDF, guardada en el bien y a un clic, la clave SIACOR de cada bien en su ficha técnica, y que al volver el internet SIBIM se conecta solo y sube lo capturado. Después, lo de la versión anterior: las secretarías dan de alta sus bienes nuevos y te avisa la campana, la ventana que sale al hacer un PDF, con su hoja a la vista, y las gráficas de Reportes, de un vistazo",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
-                "Lo de la 1.0.41 está en su guía (F2): «Bienes y las listas, con dibujos»; lo de la 1.0.40, en «Préstamos, encargados y actas»; lo de la 1.0.38 y la 1.0.39, en «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+                "Lo de la 1.0.42 ya está en «Pantallas más claras» (F2); lo de la 1.0.41, en «Bienes y las listas, con dibujos»; lo de la 1.0.40, en «Préstamos, encargados y actas»; lo de la 1.0.38 y la 1.0.39, en «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+            // 9-dic-2026: 1.0.50, «un apartado para agregar la factura en formato PDF en los bienes» and the clave SIACOR.
+            p.add(probar(facturaEnPdfNueva(true), "Abrir Bienes", ir("productos")));
+            p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
+            p.add(cuandoVuelveElInternet());
+            int deEstaVersion = p.size();
             // 8-dic-2026: 1.0.48, «que los secretarios puedan subir bienes, los directores no».
             p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Las secretarías dan de alta sus bienes", "productos", null,
                 "Las cuentas de las secretarías (y Presidencia) ya tienen «Nuevo Bien»: dan de alta lo que les llega, en su secretaría o en sus direcciones; las direcciones no",
@@ -146,39 +152,22 @@ final class TutorialGuias {
                 "Abrir Reportes", ir("reportes")));
             // 7-dic-2026: the charts of Reportes («se ven viejas y anticuadas»; she liked the C).
             p.add(probar(graficasDeUnVistazo(true), "Abrir Reportes", ir("reportes")));
-            int deEstaVersion = p.size();
-            // 4-dic-2026 (tarde): 1.0.42.
-            p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
-                "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor, igual en todas las pantallas",
-                "En Inicio los títulos (Por hacer, Acciones rápidas, Resumen…) van solos y el aviso de arriba lleva un borde fino; en el Organigrama, cada dirección dentro de su secretaría también",
-                "La fila que eliges en una tabla se marca solo con su fondo rosa: su foto y su texto ya no se recorren",
-                "Los avisos que salen solos (guardado, error…) llevan un borde fino de su color, y las pastillas de advertencia y peligro, solo su color",
-                "Solo el menú de la izquierda conserva su raya: marca la pantalla en la que estás"));
-            p.add(probar(paso("mdi2v-view-column-outline", GUINDA, GUINDA_D, "El tablero de Préstamos, con sus colores", "prestamos", "#btnKanban",
-                "Préstamos › «Vista Kanban»: cada columna trae su ícono en un circulito de su color (Prestados en verde, Vencidos en ámbar y Devueltos en guinda) y su número en una pastilla",
-                "Una columna vacía enseña su ícono en el mismo color",
-                "«Ver como tabla», para regresar a la lista, ya trae su ícono (salía sin él)"),
-                "Abrir Préstamos", ir("prestamos")));
-            p.add(probar(paso("mdi2b-barcode", GUINDA, GUINDA_D, "La serie en el Inventario por Área", "reportes", null,
-                "Reportes › «Inventario por área»: una columna «Serie» después del número de cada bien; «—» cuando no la tiene",
-                "Con ella se encuentra el bien al revisarlo en físico, aunque haya varios iguales",
-                "El Inventario General y el General por Área usan la misma hoja: también la llevan"),
-                "Abrir Reportes", ir("reportes")));
-            p.add(paso("mdi2d-download-box-outline", VERDE, VERDE_D, "El instalador, en español", null, null,
-                "Cuando una computadora se actualiza, el instalador dice «Actualizar SIBIM» y que lo capturado no se pierde; antes decía «instalar» y tenía textos en inglés",
-                "Si SIBIM ya está en esa carpeta lo dice como lo normal al actualizar, con «Siguiente» para seguir",
-                "Al terminar dice qué versión quedó y trae marcado «Abrir SIBIM ahora»",
-                "Si se repara o se quita, también lo dice con sus palabras; los colores y el logo son los de SIBIM"));
-            // What is new (1.0.43) and what came in 1.0.42; 1.0.41 is in «Bienes y las listas, con dibujos» (F2).
+            // What is new (1.0.50) and what came in 1.0.43 to 1.0.49; 1.0.42 is in «Pantallas más claras» (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                (com.sibim.session.Permisos.daDeAltaBienes() ? "Primero, lo de esta versión: ya das de alta los bienes nuevos de tu secretaría; la ventana" : "Primero, lo de esta versión: la ventana")
-                    + " que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime, y las gráficas de Reportes, de un vistazo. Después, lo de las versiones anteriores: las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
+                "Primero, lo de esta versión: la factura de tus bienes en PDF, a un clic, su clave SIACOR, y que al volver el internet SIBIM se conecta solo y sube lo capturado. Después, lo de las versiones anteriores: "
+                    + (com.sibim.session.Permisos.daDeAltaBienes() ? "ya das de alta los bienes nuevos de tu secretaría, la ventana" : "la ventana")
+                    + " que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime, las gráficas de Reportes, de un vistazo, las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 9-dic-2026: 1.0.50.
+            p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
+            p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
+            p.add(cuandoVuelveElInternet());
+            int deEstaVersionArea = p.size();
             // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
             if (com.sibim.session.Permisos.daDeAltaBienes())
                 p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Das de alta los bienes de tu secretaría", "productos", "#btnNuevoBien",
@@ -192,7 +181,6 @@ final class TutorialGuias {
                 "«Guardar como…» propone un nombre claro, como «Resguardo 07-12-2026.pdf», y dice ahí mismo dónde quedó"),
                 "Abrir Reportes", ir("reportes")));
             p.add(probar(graficasDeUnVistazo(false), "Abrir Reportes", ir("reportes")));
-            int deEstaVersionArea = p.size();
             // 4-dic-2026 (tarde): 1.0.42.
             p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
                 "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor",
@@ -246,6 +234,49 @@ final class TutorialGuias {
             enGrupo(p, deEstaVersionArea, p.size(), ANTERIOR);
         }
         return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
+    }
+
+    /** 9-dic-2026, 1.0.50: «un apartado para agregar la factura en formato PDF en los bienes». An área
+     *  sees it in the detalle; a secretaría also puts it when it registers a bien. */
+    private static Paso facturaEnPdfNueva(boolean patrimonio) {
+        List<String> b = new ArrayList<>();
+        if (patrimonio) {
+            b.add("En el formulario del bien, paso «Datos básicos», abajo de «Imagen»: «Factura (PDF)». «Elegir…» pone el PDF de su factura (o una foto, como antes) y se ve su primera hoja en chiquito");
+            b.add("Se sube tal cual, sin convertirlo en imagen; al guardar, SIBIM ofrece ponerlo también a los demás bienes de esa compra que no tienen archivo");
+            b.add("En el detalle del bien (doble clic), «Ver la factura (PDF)» la abre con el lector de PDF de la computadora");
+            b.add("Los pasos, uno por uno, en la guía «Poner la factura en PDF a un bien» (F2)");
+        } else {
+            b.add("En Bienes, doble clic en un bien: si ya tiene su factura, se ve su hoja; «Ver la factura (PDF)» la abre con el lector de PDF de la computadora");
+            if (com.sibim.session.Permisos.daDeAltaBienes())
+                b.add("Al dar de alta un bien, en «Factura (PDF)», abajo de «Imagen», «Elegir…» pone el PDF de su factura");
+            b.add("Ponerla o cambiarla en los bienes ya registrados es de Patrimonio");
+        }
+        return paso("mdi2f-file-pdf-box", GUINDA, GUINDA_D, "La factura del bien, en PDF", "productos", patrimonio ? "#btnEditar" : "#table",
+            b.toArray(new String[0]));
+    }
+
+    /** 9-dic-2026, 1.0.50: «a muchos les sale "No hay conexión" y no deja meter al sistema» and «que cuando
+     *  entre sin conexión, cuando vuelva el internet se conecte a la base de datos y se suban los cambios». */
+    private static Paso cuandoVuelveElInternet() {
+        return paso("mdi2c-cloud-sync", VERDE, VERDE_D, "Cuando vuelve el internet", null, null,
+            "Si SIBIM abre sin internet, al iniciar sesión vuelve a intentar conectarse; si no puede, el aviso dice por qué (sin internet, la red lo bloquea, el servidor no respondió…)",
+            "Mientras no hay internet, revisa cada 20 segundos si ya volvió: en cuanto vuelve se conecta solo y sube lo que capturaste en esta computadora",
+            "Te avisa «Volvió la conexión» y se quita la franja «Sin conexión»; «Sincronizar ahora», en esa franja, lo intenta en ese momento",
+            "Si entraste sin internet, al volver la conexión se renueva tu acceso en esta computadora: los 30 días para entrar sin internet empiezan otra vez");
+    }
+
+    /** 9-dic-2026, 1.0.50: «mete la clave SIACOR a los bienes y en ficha técnica abajo de la otra clave». */
+    private static Paso claveSiacor(boolean patrimonio) {
+        List<String> b = new ArrayList<>(List.of(
+            "En la ficha técnica del bien (en su detalle, «Imprimir ficha») la clave SIACOR sale abajo de la clave armonizada; «—» si todavía no la tiene",
+            "En Bienes, el buscador también encuentra un bien por su clave SIACOR («5110010049I»), y su detalle (doble clic) la dice"));
+        if (patrimonio) {
+            b.add("Ya la tienen los bienes que se reconocieron sin duda en el reporte de SIACOR, por su serie, su factura o su número anterior; a los demás se les pone a mano");
+            b.add("Para ponerla o corregirla: en el formulario, paso «Patrimonio», abajo de «Clave Armonizada»; solo Patrimonio la cambia");
+        } else {
+            b.add("La pone Patrimonio");
+        }
+        return paso("mdi2k-key-outline", GUINDA, GUINDA_D, "La clave SIACOR de cada bien", "productos", "#searchField", b.toArray(new String[0]));
     }
 
     /** 7-dic-2026: the window after a PDF («haz la A y ponle la hoja del B»), for Patrimonio and the áreas. */
@@ -540,6 +571,29 @@ final class TutorialGuias {
                 "Las listas de los filtros dicen completo el nombre del área y de la persona, y las categorías llevan su ícono (antes decían «Truck», «Zap»…)",
                 "En los formularios, las listas y las fechas miden lo mismo que los demás campos",
                 "Bienes › «Más» cabe entero en una laptop, y los atajos (F1) van en una sola columna"));
+            // 4-dic-2026 (tarde): 1.0.42, told in Novedades until 1.0.50.
+            // 4-dic-2026 (tarde): 1.0.42.
+            p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
+                "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor, igual en todas las pantallas",
+                "En Inicio los títulos (Por hacer, Acciones rápidas, Resumen…) van solos y el aviso de arriba lleva un borde fino; en el Organigrama, cada dirección dentro de su secretaría también",
+                "La fila que eliges en una tabla se marca solo con su fondo rosa: su foto y su texto ya no se recorren",
+                "Los avisos que salen solos (guardado, error…) llevan un borde fino de su color, y las pastillas de advertencia y peligro, solo su color",
+                "Solo el menú de la izquierda conserva su raya: marca la pantalla en la que estás"));
+            p.add(probar(paso("mdi2v-view-column-outline", GUINDA, GUINDA_D, "El tablero de Préstamos, con sus colores", "prestamos", "#btnKanban",
+                "Préstamos › «Vista Kanban»: cada columna trae su ícono en un circulito de su color (Prestados en verde, Vencidos en ámbar y Devueltos en guinda) y su número en una pastilla",
+                "Una columna vacía enseña su ícono en el mismo color",
+                "«Ver como tabla», para regresar a la lista, ya trae su ícono (salía sin él)"),
+                "Abrir Préstamos", ir("prestamos")));
+            p.add(probar(paso("mdi2b-barcode", GUINDA, GUINDA_D, "La serie en el Inventario por Área", "reportes", null,
+                "Reportes › «Inventario por área»: una columna «Serie» después del número de cada bien; «—» cuando no la tiene",
+                "Con ella se encuentra el bien al revisarlo en físico, aunque haya varios iguales",
+                "El Inventario General y el General por Área usan la misma hoja: también la llevan"),
+                "Abrir Reportes", ir("reportes")));
+            p.add(paso("mdi2d-download-box-outline", VERDE, VERDE_D, "El instalador, en español", null, null,
+                "Cuando una computadora se actualiza, el instalador dice «Actualizar SIBIM» y que lo capturado no se pierde; antes decía «instalar» y tenía textos en inglés",
+                "Si SIBIM ya está en esa carpeta lo dice como lo normal al actualizar, con «Siguiente» para seguir",
+                "Al terminar dice qué versión quedó y trae marcado «Abrir SIBIM ahora»",
+                "Si se repara o se quita, también lo dice con sus palabras; los colores y el logo son los de SIBIM"));
         return new Guia("pantallas-claras", "Pantallas más claras", "Cómo se ven ahora Bienes, Movimientos, los QR y las ventanas", "mdi2e-eye-check-outline", p);
     }
 
@@ -997,6 +1051,32 @@ final class TutorialGuias {
                 "Conserva el área, la categoría, la ubicación y el resguardante; lo demás va en blanco")), deVersionesAnterioresVarios()));
     }
 
+    /** 9-dic-2026: «haz un apartado para enseñar cómo se hace» (the factura of a bien, in PDF; 1.0.50). */
+    private static Guia facturaEnPdf() {
+        return new Guia("factura-pdf", "Poner la factura en PDF a un bien", "El PDF de su compra, guardado en el bien y a un clic", "mdi2f-file-pdf-box", List.of(
+            probar(paso("mdi2p-pencil", GUINDA, GUINDA_D, "1. Abre el bien", "productos", "#btnEditar",
+                "En Bienes, busca el bien, selecciónalo y pulsa «Editar» (Ctrl+E); si acaba de llegar, «Nuevo Bien» (Ctrl+N)",
+                "Se abre en el primer paso, «Datos básicos»: abajo de «Imagen» está «Factura (PDF)»",
+                "Si todavía no tiene, dice «Sin factura»"),
+                "Abrir Bienes", ir("productos")),
+            paso("mdi2f-file-pdf-box", GUINDA, GUINDA_D, "2. Elige el PDF de su factura", "productos", "#btnEditar",
+                "Pulsa «Elegir…»: se abre la carpeta de las facturas, la última que usaste",
+                "Elige el PDF que mandó el proveedor. Si solo la tienes en papel, tómale una foto y, abajo en esa ventana, cambia «Factura en PDF» por «Foto de la factura»",
+                "Se ve su primera hoja en chiquito y abajo su nombre, por ejemplo «Factura en PDF · Factura A 667.pdf»",
+                "Si el archivo no es un PDF de verdad o pesa más de 15 MB, SIBIM te lo dice y no lo pone: elige otro"),
+            paso("mdi2c-content-save-outline", GUINDA, GUINDA_D, "3. Guarda y pásala a su compra", "productos", "#btnEditar",
+                "«Guardar cambios» (Ctrl+S): el PDF se sube tal cual, sin convertirlo en imagen",
+                "Si otros bienes de esa factura no tienen archivo, sale «Lo mismo para la factura…»: deja marcada «Factura (PDF)» y pulsa «Ponérselo a…»; con «Solo a este» queda solo en este bien",
+                "Para los que ya estaban registrados: Bienes › Más › «Copiar datos de la misma factura» pasa el PDF que ya tiene uno a los demás de su factura",
+                "Sin internet se guarda en la computadora y se sube solo cuando vuelve la conexión"),
+            probar(paso("mdi2e-eye-outline", VERDE, VERDE_D, "4. Ábrela cuando la necesites", "productos", "#table",
+                "Doble clic en el bien: en su detalle sale la hoja de la factura",
+                "«Ver la factura (PDF)», o un clic en la hoja, la abre con el lector de PDF de la computadora, para verla o imprimirla",
+                "Para cambiarla, «Editar» y «Elegir…» otra vez; «Quitar» la quita al guardar",
+                "Las áreas también la ven en el detalle de sus bienes; ponerla o cambiarla es de Patrimonio (una secretaría la pone al dar de alta un bien)"),
+                "Abrir Bienes", ir("productos"))));
+    }
+
     private static Guia completarDatos() {
         return new Guia("completar", "Completar los datos de los bienes", "Lo que le falta a cada bien, sin abrir ficha por ficha", "mdi2c-clipboard-edit-outline", mas(List.of(
             paso("mdi2c-clipboard-edit-outline", GUINDA, GUINDA_D, "1. Ábrelo y elige un área", "productos", "#btnMasBienes",
@@ -1148,7 +1228,7 @@ final class TutorialGuias {
                 "Abrir Bienes", ir("productos")),
             paso("mdi2r-receipt", GUINDA, GUINDA_D, "2. Escribe lo de su factura", "productos", "#btnNuevoBien",
                 "Nombre, categoría, marca, modelo y serie; la factura, la fecha y el costo",
-                "Quién lo va a tener a su cargo y una foto, si ya la tienes",
+                "Quién lo va a tener a su cargo y una foto, si ya la tienes; en «Factura (PDF)», abajo de «Imagen», «Elegir…» pone el PDF de su factura",
                 "Si llegaron varios iguales, «Guardar y registrar otro»; en el siguiente, «Copiar de…» (Ctrl+D) pone la factura, el proveedor y la fecha"),
             paso("mdi2b-bell-outline", VERDE, VERDE_D, "3. Patrimonio lo revisa", "productos", null,
                 "Al guardar, el bien ya está en tu lista con su número",

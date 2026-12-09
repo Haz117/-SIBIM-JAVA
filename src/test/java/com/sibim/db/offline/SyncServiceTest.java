@@ -1110,4 +1110,44 @@ class SyncServiceTest extends IntegrationTestBase {
         assertEquals("SYNCED", getOutboxStatus("product_outbox", rowId2));
         assertEquals("SYNCED", getOutboxStatus("product_outbox", rowId3));
     }
+
+    // ── Cuando vuelve el internet (9-dic-2026) ───────────────────────────────
+
+    /** «que cuando vuelva el internet se conecte a la base de datos y se suban los cambios»: while the
+     *  server's door is shut it doesn't try; the moment it opens it tries at once, even after failures. */
+    @Test
+    void sinConexion_tocaLaPuerta_yEnCuantoSeAbreIntenta() {
+        java.net.InetSocketAddress dir = java.net.InetSocketAddress.createUnresolved("servidor.prueba", 5432);
+        java.util.function.Predicate<java.net.InetSocketAddress> antes = SyncService.puerta;
+        boolean[] abierta = {false};
+        SyncService.puerta = d -> abierta[0];
+        try {
+            SyncService.reiniciarSondeo();
+            assertFalse(SyncService.tocaIntentarConexion(dir), "sin internet no intenta conectarse");
+            SyncService.anotarIntentoFallido();
+            abierta[0] = true;
+            assertTrue(SyncService.tocaIntentarConexion(dir), "volvió el internet: intenta ya");
+            SyncService.anotarIntentoFallido();
+            assertFalse(SyncService.tocaIntentarConexion(dir), "con la puerta abierta pero sin lograrlo, espera su turno");
+            assertEquals(SyncService.SONDEO_SIN_CONEXION_SEGUNDOS, SyncService.esperaSinConexion(60, dir), "revisa cada 20 s");
+            assertEquals(120, SyncService.esperaSinConexion(60, null), "sin la dirección del servidor, como antes");
+            assertEquals(300, SyncService.esperaSinConexion(300, null));
+            SyncService.reiniciarSondeo();
+            assertTrue(SyncService.tocaIntentarConexion(null), "sin la dirección, siempre intenta");
+        } finally {
+            SyncService.puerta = antes;
+            SyncService.reiniciarSondeo();
+        }
+    }
+
+    @Test
+    void laPuerta_estaAbiertaSoloSiAlguienEscucha() throws Exception {
+        try (java.net.ServerSocket ss = new java.net.ServerSocket(0)) {
+            assertTrue(SyncService.tocarLaPuerta(java.net.InetSocketAddress.createUnresolved("127.0.0.1", ss.getLocalPort())));
+        }
+        int libre;
+        try (java.net.ServerSocket ss = new java.net.ServerSocket(0)) { libre = ss.getLocalPort(); }
+        assertFalse(SyncService.tocarLaPuerta(java.net.InetSocketAddress.createUnresolved("127.0.0.1", libre)));
+        assertFalse(SyncService.tocarLaPuerta(java.net.InetSocketAddress.createUnresolved("no-existe.invalid", 5432)));
+    }
 }

@@ -237,4 +237,31 @@ class MismaFacturaTest {
         assertNull(guardados.get(0).getProveedor());
         assertNull(guardados.get(0).getVidaUtilAnios());
     }
+
+    /** 9-dic-2026: the PDF of the factura, put on one bien, is offered to the others of its factura
+     *  once it is in Storage; a path of this PC is not passed on. */
+    @Test
+    void elPdfDeLaFactura_seOfreceALosDeLaMismaFactura_soloSiYaEstaEnLaNube() {
+        Producto antes = bien("SILLA", "F-MR-003343"), otra = bien("ESCRITORIO", "F-MR-03343"), conLaSuya = bien("SILLA", "F-MR-3343");
+        conLaSuya.setFacturaUrl("https://x.supabase.co/storage/v1/object/public/sibim-fotos/otra.pdf");
+        Producto despues = antes.copia();
+        despues.setFacturaUrl("https://x.supabase.co/storage/v1/object/public/sibim-fotos/id_factura_ab.pdf");
+
+        Cambio c = de(MismaFactura.proponer(antes, despues, List.of(antes, otra, conLaSuya)), Dato.ARCHIVO);
+        assertNotNull(c);
+        assertEquals(Set.of(otra.getCodigo()), codigos(c), "a toda la factura, pero no al que ya tiene otro archivo");
+        assertEquals("Su PDF", Dato.ARCHIVO.texto(c.nuevo()));
+
+        despues.setFacturaUrl("C:\\Users\\x\\.sibim\\imagenes\\facturas\\id_factura_ab.pdf");
+        assertNull(de(MismaFactura.proponer(antes, despues, List.of(antes, otra)), Dato.ARCHIVO));
+    }
+
+    @Test
+    void copiarDatosDeLaMismaFactura_tambienPasaElPdf() {
+        Producto a = bien("SILLA", "AB-778812"), b = bien("MESA", "AB 778812");
+        a.setFacturaUrl("https://x.supabase.co/storage/v1/object/public/sibim-fotos/a_factura.pdf");
+        Cambio c = de(MismaFactura.pendientes(List.of(a, b)), Dato.ARCHIVO);
+        assertNotNull(c);
+        assertEquals(Set.of(b.getCodigo()), codigos(c));
+    }
 }

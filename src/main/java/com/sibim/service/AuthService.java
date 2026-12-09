@@ -30,9 +30,27 @@ public class AuthService {
         this(usuarioRepo, auditRepo, new LoginAttemptRepository());
     }
     AuthService(UsuarioRepository usuarioRepo, AuditLogRepository auditRepo, LoginAttemptRepository intentosRepo) {
+        this(usuarioRepo, auditRepo, intentosRepo, AuthService::reconectarAhora);
+    }
+    AuthService(UsuarioRepository usuarioRepo, AuditLogRepository auditRepo, LoginAttemptRepository intentosRepo,
+                java.util.function.BooleanSupplier reconectar) {
         this.usuarioRepo  = usuarioRepo;
         this.auditRepo    = auditRepo;
         this.intentosRepo = intentosRepo;
+        this.reconectar   = reconectar;
+    }
+
+    /** One try to reach the server now; true if SIBIM is back online. */
+    private final java.util.function.BooleanSupplier reconectar;
+
+    /** What the background watcher does every 1 to 5 minutes (SyncService), done now. */
+    static boolean reconectarAhora() {
+        try {
+            com.sibim.db.offline.SyncService.syncNow();
+        } catch (RuntimeException e) {
+            log.warn("No se pudo reintentar la conexión al iniciar sesión: {}", e.getMessage());
+        }
+        return !DatabaseConfig.isOfflineMode();
     }
 
     private static final int  MAX_INTENTOS = 5;
@@ -69,7 +87,16 @@ public class AuthService {
                 AuthAttemptStore.clear(key); // ventana expirada — reiniciar
             }
 
-            if (DatabaseConfig.isOfflineMode()) return loginOffline(key, password);
+            // 9-dic-2026: «a muchos les sale y no deja meter al sistema». SIBIM opened without a
+            // connection (one slow or failed attempt while it started) and only tried again every 1 to 5
+            // minutes: whoever had never signed in on this PC was turned away meanwhile with «No hay
+            // conexión». They get one try now; someone already known here signs in offline at once.
+            if (DatabaseConfig.isOfflineMode()) {
+                if (DatabaseConfig.isDemoMode() || OfflineStore.findCachedUserByUsername(key).isPresent()
+                        || !reconectar.getAsBoolean())
+                    return loginOffline(key, password);
+                log.info("Se recuperó la conexión con el servidor al iniciar sesión '{}'", key);
+            }
 
             // Shared lockout (every PC): the local counter above only covers
             // this computer and lives in a file the user can delete.
@@ -158,9 +185,10 @@ public class AuthService {
     private LoginResult loginOffline(String key, String password) throws AuthException, SQLException {
         Optional<Usuario> cached = OfflineStore.findCachedUserByUsername(key);
         if (cached.isEmpty()) {
-            throw new AuthException("No hay conexión. El acceso sin conexión requiere haber iniciado sesión "
-                + "en esta PC con conexión activa en los últimos "
-                + com.sibim.db.offline.OfflineUserCache.OFFLINE_CACHE_TTL_DAYS + " días.");
+            String motivo = DatabaseConfig.motivoSinConexion();
+            throw new AuthException("No hay conexión con el servidor" + (motivo != null ? ": " + motivo : "")
+                + ". Vuelve a intentar en un momento. Sin conexión solo entra quien ya inició sesión en esta "
+                + "computadora en los últimos " + com.sibim.db.offline.OfflineUserCache.OFFLINE_CACHE_TTL_DAYS + " días.");
         }
         Usuario user = cached.get();
         if (!user.isActivo())

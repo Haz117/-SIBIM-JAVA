@@ -389,7 +389,7 @@ public class SplashController {
             // user; Flyway wraps plain connection/IO errors in other exceptions.
             motivoOffline = MigrationRunner.motivoEsquema(e);
             if (motivoOffline != null) log.error(motivoOffline);
-            else log.warn("No se pudo conectar a la base de datos: {}", e.getMessage());
+            else log.warn("No se pudo conectar a la base de datos ({})", DatabaseConfig.anotarFalla(e), e);
             DatabaseConfig.close();
             log.info("Iniciando en modo offline.");
             DatabaseConfig.setOfflineMode(true);

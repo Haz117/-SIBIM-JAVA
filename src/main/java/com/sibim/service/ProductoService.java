@@ -568,6 +568,7 @@ public class ProductoService {
         if (antes.isEtiquetado() != despues.isEtiquetado())
             c.add(despues.isEtiquetado() ? "marcado como etiquetado" : "marcado sin etiqueta");
         valor(c, "clave armonizada", antes.getClaveArmonizada(), despues.getClaveArmonizada());
+        valor(c, "clave SIACOR", antes.getClaveSiacor(), despues.getClaveSiacor());
         valor(c, "color", antes.getColor(), despues.getColor());
         valor(c, "tipo de bien", antes.getTipoBien(), despues.getTipoBien());
         valor(c, "no. de motor", antes.getNoMotor(), despues.getNoMotor());

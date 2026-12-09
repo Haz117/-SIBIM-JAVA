@@ -292,6 +292,87 @@ class NuevoBienDialogSmokeTest extends ControllerSmokeTestBase {
         }
     }
 
+    /** 9-dic-2026: «un apartado para agregar la factura en formato PDF»: the bien's PDF is drawn
+     *  small (its first sheet), says it is a PDF and «Ver» opens it. */
+    @Test
+    void laFacturaEnPdf_seVeSuHoja_yVerEstaActivo() throws Exception {
+        java.io.File pdf = java.io.File.createTempFile("factura A 667 ", ".pdf");
+        pdf.deleteOnExit();
+        try (var doc = new com.itextpdf.layout.Document(new com.itextpdf.kernel.pdf.PdfDocument(
+                new com.itextpdf.kernel.pdf.PdfWriter(pdf)))) {
+            doc.add(new com.itextpdf.layout.element.Paragraph("FACTURA A 667 · ESCRITORIO EJECUTIVO · $6,304.02"));
+        }
+        com.sibim.model.Producto p = bienCompleto();
+        p.setFacturaUrl(pdf.getAbsolutePath());
+        PREFS.putInt(PASO, 0);
+        Categoria cat = new Categoria("cat-prueba", "Mobiliario", null, "#8B5CF6", null, null);
+        Platform.runLater(() -> ProductoDialogFactory.show(p, List.of(cat), new HashMap<>(),
+            LoggerFactory.getLogger("prueba"), List.of(),
+            new ProductoDialogFactory.Extras(List.of(), List.of(), List.of(), List.of(), null), null, null));
+        for (int i = 0; i < 50 && lookup(".stepper-nav-bar").tryQuery().isEmpty(); i++) sleep(100);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        Button ver = lookup(".button").queryAllAs(Button.class).stream()
+            .filter(x -> "Ver".equals(x.getText())).findFirst().orElseThrow();
+        assertFalse(ver.isDisabled(), "con factura, «Ver» está activo");
+        assertTrue(lookup(".label").queryAllAs(javafx.scene.control.Label.class).stream()
+            .anyMatch(l -> ("Factura en PDF · " + pdf.getName()).equals(l.getText())));
+        javafx.scene.image.ImageView hoja = null;
+        for (int i = 0; i < 60 && hoja == null; i++) {
+            hoja = lookup(".dlg-img-box").queryAllAs(StackPane.class).stream()
+                .flatMap(b -> b.getChildren().stream())
+                .filter(n -> n instanceof javafx.scene.image.ImageView iv && iv.getImage() != null)
+                .map(n -> (javafx.scene.image.ImageView) n).findFirst().orElse(null);
+            if (hoja == null) { sleep(100); WaitForAsyncUtils.waitForFxEvents(); }
+        }
+        assertNotNull(hoja, "la primera hoja del PDF se dibuja");
+        assertEquals(300, hoja.getImage().getWidth(), 1);
+        interact(() -> lookup(".stepper-nav-bar").queryAs(HBox.class).getScene().getWindow().hide());
+    }
+
+    /** 9-dic-2026: the factura is Patrimonio's, like the rest of the purchase. A dirección editing one of
+     *  its bienes sees it and opens it with «Ver», but «Elegir…» and «Quitar» are off: what it chose
+     *  was dropped on saving without a word (ProductoService.soloLoQueEditaUnArea). */
+    @Test
+    void unaDireccion_veLaFactura_peroNoLaCambia() throws Exception {
+        String area = com.sibim.config.Areas.getAllAreaNames().iterator().next();
+        com.sibim.model.Usuario direccion = new com.sibim.model.Usuario();
+        direccion.setId("smoke-direccion-1");
+        direccion.setUsername("testdireccion");
+        direccion.setNombre("Test Direccion");
+        direccion.setRol(com.sibim.model.enums.Rol.DIRECCION);
+        direccion.setArea(area);
+        java.io.File pdf = java.io.File.createTempFile("factura B 12 ", ".pdf");
+        pdf.deleteOnExit();
+        try (var doc = new com.itextpdf.layout.Document(new com.itextpdf.kernel.pdf.PdfDocument(
+                new com.itextpdf.kernel.pdf.PdfWriter(pdf)))) {
+            doc.add(new com.itextpdf.layout.element.Paragraph("FACTURA B 12"));
+        }
+        try {
+            SessionManager.setCurrentUser(direccion);
+            com.sibim.model.Producto p = bienCompleto();
+            p.setArea(area);
+            p.setFacturaUrl(pdf.getAbsolutePath());
+            PREFS.putInt(PASO, 0);
+            Categoria cat = new Categoria("cat-prueba", "Mobiliario", null, "#8B5CF6", null, null);
+            Platform.runLater(() -> ProductoDialogFactory.show(p, List.of(cat), new HashMap<>(),
+                LoggerFactory.getLogger("prueba"), List.of(),
+                new ProductoDialogFactory.Extras(List.of(), List.of(), List.of(), List.of(), null), null, null));
+            for (int i = 0; i < 50 && lookup(".stepper-nav-bar").tryQuery().isEmpty(); i++) sleep(100);
+            WaitForAsyncUtils.waitForFxEvents();
+
+            java.util.function.Function<String, Button> boton = t -> lookup(".button").queryAllAs(Button.class).stream()
+                .filter(x -> t.equals(x.getText())).findFirst().orElseThrow(() -> new AssertionError("no está «" + t + "»"));
+            assertFalse(boton.apply("Ver").isDisabled(), "la ve");
+            assertTrue(boton.apply("Elegir…").isDisabled(), "no elige otra");
+            assertTrue(boton.apply("Quitar").isDisabled(), "no la quita");
+            assertEquals("Solo Patrimonio (administrador) puede cambiar este dato", boton.apply("Elegir…").getTooltip().getText());
+            interact(() -> lookup(".stepper-nav-bar").queryAs(HBox.class).getScene().getWindow().hide());
+        } finally {
+            SessionManager.setCurrentUser(adminUser());
+        }
+    }
+
     private static com.sibim.model.Producto bienCompleto() {
         com.sibim.model.Producto p = new com.sibim.model.Producto();
         p.setId("p-serie"); p.setNombre("Escritorio"); p.setCodigo("SGM/34");

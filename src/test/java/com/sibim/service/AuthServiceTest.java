@@ -243,6 +243,83 @@ class AuthServiceTest {
         }
     }
 
+    // ── SIBIM abrió sin conexión (9-dic-2026: «a muchos les sale y no deja meter al sistema») ──
+
+    /** Whoever never signed in on this PC isn't turned away while the server is back: one try now. */
+    @Test
+    void sinConexion_yNuncaEntroAqui_reintentaYEntraEnLinea() throws Exception {
+        String hash = BCrypt.withDefaults().hashToString(4, "buena".toCharArray());
+        Usuario u = usuario(hash);
+        u.setId("u-nuevo-aqui");
+        u.setUsername("nuevoaqui");
+        UsuarioRepository repo = mock(UsuarioRepository.class);
+        when(repo.findByUsername("nuevoaqui")).thenReturn(Optional.of(u));
+        int[] intentos = {0};
+        DatabaseConfig.setOfflineMode(true);
+        try {
+            AuthService svc = new AuthService(repo, mock(AuditLogRepository.class), mock(LoginAttemptRepository.class), () -> {
+                intentos[0]++;
+                DatabaseConfig.setOfflineMode(false);
+                return true;
+            });
+            assertEquals("u-nuevo-aqui", svc.login("NuevoAqui", "buena").user().getId());
+            assertEquals(1, intentos[0], "intentó conectarse una vez");
+            assertFalse(DatabaseConfig.isOfflineMode(), "entró en línea");
+        } finally {
+            DatabaseConfig.setOfflineMode(false);
+        }
+    }
+
+    /** Still no server: it says why, and that trying again in a moment may work. */
+    @Test
+    void sinConexion_yNoSeLogra_diceElMotivo() {
+        DatabaseConfig.anotarFalla(new java.sql.SQLException("El intento de conexión falló.", "08001",
+            new java.net.SocketTimeoutException("connect timed out")));
+        DatabaseConfig.setOfflineMode(true);
+        try {
+            AuthService svc = new AuthService(mock(UsuarioRepository.class), mock(AuditLogRepository.class),
+                mock(LoginAttemptRepository.class), () -> false);
+            AuthService.AuthException ex = assertThrows(AuthService.AuthException.class, () -> svc.login("nadieaqui", "x"));
+            assertTrue(ex.getMessage().startsWith("No hay conexión con el servidor: el servidor no respondió a tiempo"), ex.getMessage());
+            assertTrue(ex.getMessage().contains("Vuelve a intentar en un momento"), ex.getMessage());
+        } finally {
+            DatabaseConfig.setOfflineMode(false);
+        }
+    }
+
+    /** Someone known on this PC signs in offline at once, without waiting for the server. */
+    @Test
+    void sinConexion_conCredencialGuardada_entraSinEsperar() throws Exception {
+        String hash = BCrypt.withDefaults().hashToString(4, "buena".toCharArray());
+        Usuario u = usuario(hash);
+        u.setId("u-conocido");
+        u.setUsername("conocido");
+        com.sibim.db.offline.OfflineStore.cacheUser(u);
+        DatabaseConfig.setOfflineMode(true);
+        try {
+            AuthService svc = new AuthService(mock(UsuarioRepository.class), mock(AuditLogRepository.class),
+                mock(LoginAttemptRepository.class), () -> { throw new AssertionError("no debía esperar al servidor"); });
+            assertEquals("u-conocido", svc.login("conocido", "buena").user().getId());
+        } finally {
+            DatabaseConfig.setOfflineMode(false);
+        }
+    }
+
+    @Test
+    void elMotivo_dicePorQueNoSeConecto() {
+        assertEquals("no se encuentra el servidor: revisa que esta computadora tenga internet",
+            DatabaseConfig.anotarFalla(new RuntimeException("Failed to initialize pool",
+                new java.sql.SQLException("x", new java.net.UnknownHostException("aws-0-us-east-1.pooler.supabase.com")))));
+        assertTrue(DatabaseConfig.anotarFalla(new java.net.ConnectException("Connection refused: connect")).contains("firewall"));
+        assertTrue(DatabaseConfig.anotarFalla(new java.net.ConnectException("Connection timed out: connect")).contains("no respondió a tiempo"));
+        assertTrue(DatabaseConfig.anotarFalla(new java.sql.SQLException(
+            "FATAL: Max client connections reached")).contains("ocupadas todas sus conexiones"));
+        assertTrue(DatabaseConfig.anotarFalla(new java.sql.SQLException("x",
+            new javax.net.ssl.SSLHandshakeException("PKIX path building failed"))).contains("fecha y la hora"));
+        assertEquals(DatabaseConfig.motivoSinConexion(), DatabaseConfig.anotarFalla(new java.sql.SQLException("x",
+            new javax.net.ssl.SSLHandshakeException("PKIX path building failed"))));
+    }
+
     @Test
     void esFallaDeConexion_distingueRedDeErrorDelServidor() {
         assertTrue(AuthService.esFallaDeConexion(new java.sql.SQLException("x", "08001")));

@@ -111,13 +111,16 @@ class MovimientosControllerSmokeTest extends ApplicationTest {
 
         javafx.scene.control.ComboBox<String> periodo = lookup("#periodoFilter").queryComboBox();
         javafx.scene.Node fechas = lookup("#fechasBox").query();
+        // Looked up before the period changes: changing it reloads the table, and a lookup
+        // from this thread while the FX thread rebuilds the rows can trip over a list in flux.
+        javafx.scene.control.DatePicker desde = lookup("#desdeFilter").queryAs(javafx.scene.control.DatePicker.class);
         assertFalse(fechas.isVisible(), "sin «Entre fechas…» no se ven Desde y Hasta");
         try {
             interact(() -> periodo.setValue(MovimientosController.ENTRE_FECHAS));
             assertTrue(fechas.isVisible(), "«Entre fechas…» enseña Desde y Hasta");
             interact(() -> periodo.setValue(MovimientosController.HOY));
             assertFalse(fechas.isVisible());
-            assertEquals(java.time.LocalDate.now(), lookup("#desdeFilter").queryAs(javafx.scene.control.DatePicker.class).getValue());
+            assertEquals(java.time.LocalDate.now(), desde.getValue());
         } finally {
             interact(() -> periodo.setValue(MovimientosController.TODO_EL_HISTORIAL));
             WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> !table().getItems().isEmpty());
@@ -125,15 +128,15 @@ class MovimientosControllerSmokeTest extends ApplicationTest {
 
         assertTrue(table().getColumns().stream().noneMatch(c -> "Quién".equals(c.getText())));
         WaitForAsyncUtils.waitForFxEvents();
-        java.util.List<Double> altos = lookup(".table-row-cell").queryAll().stream()
+        java.util.List<Double> altos = WaitForAsyncUtils.asyncFx(() -> lookup(".table-row-cell").queryAll().stream()
             .filter(n -> ((javafx.scene.control.TableRow<?>) n).getItem() != null)
-            .map(n -> n.getBoundsInParent().getHeight()).toList();
+            .map(n -> n.getBoundsInParent().getHeight()).toList()).get(15, TimeUnit.SECONDS);
         assertFalse(altos.isEmpty());
         double min = altos.stream().mapToDouble(Double::doubleValue).min().orElseThrow();
         double max = altos.stream().mapToDouble(Double::doubleValue).max().orElseThrow();
         assertTrue(max - min < 1, "renglones de distinto alto: " + altos);
         // Estado says a word on every row.
-        for (javafx.scene.Node n : lookup(".table-cell .cell-badge").queryAll())
+        for (javafx.scene.Node n : WaitForAsyncUtils.<java.util.List<javafx.scene.Node>>asyncFx(() -> java.util.List.copyOf(lookup(".table-cell .cell-badge").queryAll())).get(15, TimeUnit.SECONDS))
             assertFalse(((Label) n).getText().isBlank());
     }
 

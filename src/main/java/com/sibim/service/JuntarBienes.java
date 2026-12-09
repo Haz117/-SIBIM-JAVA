@@ -44,6 +44,7 @@ public final class JuntarBienes {
         new Campo("Vida útil", "vida_util_anios", Producto::getVidaUtilAnios),
         new Campo("Valor residual", "valor_residual", Producto::getValorResidual),
         new Campo("Clave CONAC", "clave_armonizada", Producto::getClaveArmonizada),
+        new Campo("Clave SIACOR", "clave_siacor", Producto::getClaveSiacor),
         new Campo("Estado físico", "estado_fisico", Producto::getEstadoFisico),
         new Campo("Ubicación", "ubicacion", Producto::getUbicacion),
         new Campo("Color", "color", Producto::getColor),

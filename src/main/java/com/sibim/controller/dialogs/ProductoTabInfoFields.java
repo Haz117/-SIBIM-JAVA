@@ -48,6 +48,9 @@ class ProductoTabInfoFields {
     /** Its photos; ProductoDialogFactory gives it the serie and resguardante of the other tab. */
     final GaleriaFotos galeria;
     final String[] facturaHolder;
+    /** «Elegir…» and «Quitar» of the factura: Patrimonio's, like the rest of the purchase (an área
+     *  editing one of its bienes only sees it, with «Ver»). */
+    final Button btnElegirFactura, btnQuitarFactura;
 
     ProductoTabInfoFields(
             Producto existing,
@@ -320,10 +323,10 @@ class ProductoTabInfoFields {
         fotosHolder = galeria.fotos;
         VBox imgSection = galeria.nodo;
 
-        // ── Factura picker ────────────────────────────────────────────────────
+        // ── Factura: its PDF (9-dic-2026), or a photo of it as before ───────────
         facturaHolder = new String[]{ existing != null ? existing.getFacturaUrl() : null };
 
-        FontIcon docIcon = new FontIcon("mdi2f-file-document-outline");
+        FontIcon docIcon = new FontIcon("mdi2f-file-pdf-box");
         docIcon.setIconSize(28);
         Label factPlaceholder = new Label("Sin factura", docIcon);
         factPlaceholder.setContentDisplay(javafx.scene.control.ContentDisplay.TOP);
@@ -336,71 +339,104 @@ class ProductoTabInfoFields {
 
         StackPane factBox = new StackPane(factPlaceholder, factPreview);
         factBox.setPrefSize(150, 112);
+        // The size of a sheet, not the whole row: a PDF's page was lost in the middle of a grey band.
+        factBox.setMaxWidth(Region.USE_PREF_SIZE);
         factBox.getStyleClass().add("dlg-img-box");
+        Label lblFactQue = new Label();
+        lblFactQue.getStyleClass().addAll("field-hint", "muted-sm");
+        lblFactQue.setWrapText(true);
+        lblFactQue.setMaxWidth(320);
 
-        Runnable loadFact = () -> {
-            if (facturaHolder[0] != null && !facturaHolder[0].isBlank()) {
-                try {
-                    String fu = facturaHolder[0];
-                    String factImgUrl = com.sibim.util.SupabaseStorage.isRemoteUrl(fu)
-                        ? fu : java.nio.file.Path.of(fu).toUri().toString();
-                    Image img = new Image(factImgUrl, 150, 112, true, true, true);
-                    factPreview.setImage(img);
-                    factPlaceholder.setVisible(false);
-                } catch (Exception ex) {
-                    factPlaceholder.setVisible(true);
-                }
-            } else {
-                factPreview.setImage(null);
-                factPlaceholder.setVisible(true);
-            }
-        };
-        loadFact.run();
-
-        Button btnSelFact    = new Button("Seleccionar");
-        btnSelFact.setGraphic(new FontIcon("mdi2f-file-document-outline"));
+        Button btnSelFact    = new Button("Elegir…");
+        btnSelFact.setGraphic(new FontIcon("mdi2f-file-pdf-box"));
+        Button btnVerFact    = new Button("Ver");
+        btnVerFact.setGraphic(new FontIcon("mdi2e-eye-outline"));
         Button btnQuitarFact = new Button("Quitar");
         btnQuitarFact.setGraphic(new FontIcon("mdi2c-close-circle-outline"));
         btnSelFact.getStyleClass().add("btn-secondary");
+        btnVerFact.getStyleClass().add("btn-secondary");
         btnQuitarFact.getStyleClass().add("btn-secondary");
-        btnQuitarFact.setDisable(facturaHolder[0] == null || facturaHolder[0].isBlank());
+        btnSelFact.setTooltip(new Tooltip("El PDF de la factura de compra (o una foto de ella)"));
+        btnElegirFactura = btnSelFact;
+        btnQuitarFactura = btnQuitarFact;
+
+        // The first sheet of a PDF is drawn off the FX thread (one in Storage is downloaded first);
+        // a later choice wins over a drawing still on its way.
+        final int[] turno = {0};
+        Runnable loadFact = () -> {
+            String fu = facturaHolder[0];
+            int mio = ++turno[0];
+            boolean hay = fu != null && !fu.isBlank();
+            factPreview.setImage(null);
+            factPlaceholder.setVisible(true);
+            btnVerFact.setDisable(!hay);
+            btnQuitarFact.setDisable(!hay);
+            if (!hay) {
+                lblFactQue.setText("");
+                return;
+            }
+            boolean pdf = com.sibim.util.FacturaDelBien.esPdf(fu);
+            String nombre = com.sibim.util.SupabaseStorage.isRemoteUrl(fu) ? null : new File(fu).getName();
+            lblFactQue.setText((pdf ? "Factura en PDF" : "Foto de la factura") + (nombre != null ? " · " + nombre : ""));
+            AppExecutor.submit(() -> {
+                try {
+                    Image img = com.sibim.util.FacturaDelBien.miniatura(fu, 300);
+                    Platform.runLater(() -> {
+                        if (turno[0] != mio || img.isError()) return;
+                        factPreview.setImage(img);
+                        factPlaceholder.setVisible(false);
+                    });
+                } catch (Exception ex) {
+                    log.debug("Sin miniatura de la factura {}: {}", fu, ex.getMessage());
+                }
+            });
+        };
+        loadFact.run();
+
+        Runnable verFact = () -> com.sibim.util.FacturaDelBien.ver(dialog.getDialogPane().getScene(), facturaHolder[0],
+            "Factura — " + fNombre.getText());
+        btnVerFact.setOnAction(ev -> verFact.run());
+        // With the mouse only: «Ver» is the same for the keyboard, without one more Tab stop.
+        factBox.setOnMouseClicked(ev -> { if (!btnVerFact.isDisabled()) verFact.run(); });
 
         btnSelFact.setOnAction(ev -> {
             FileChooser chooser = new FileChooser();
-            chooser.setTitle("Seleccionar foto de factura");
-            chooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter("Imágenes",
+            chooser.setTitle("Factura del bien (PDF o foto)");
+            chooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter("Factura en PDF", "*.pdf", "*.PDF"),
+                new FileChooser.ExtensionFilter("Foto de la factura",
                     "*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"));
+            File carpeta = com.sibim.util.CarpetaRecordada.FACTURAS.ultima();
+            if (carpeta != null) chooser.setInitialDirectory(carpeta);
             File file = chooser.showOpenDialog(dialog.getOwner());
-            if (file != null) {
-                if (ImageUtils.exceedsMaxSize(file)) {
-                    Dialog<ButtonType> tooBig = DialogUtil.styledMessage(
-                        "mdi2a-alert-circle-outline", "Imagen demasiado pesada",
-                        "Elige un archivo más pequeño",
-                        "#D97706", "#B45309",
-                        "La imagen pesa " + (file.length() / (1024 * 1024))
-                        + " MB — el máximo permitido es "
-                        + (ImageUtils.maxSourceBytes() / (1024 * 1024)) + " MB.",
-                        dialog.getOwner());
-                    tooBig.getDialogPane().getButtonTypes().setAll(ButtonType.OK);
-                    DialogUtil.styleButton(tooBig.getDialogPane(), ButtonType.OK, "#D97706");
-                    tooBig.showAndWait();
-                    return;
-                }
-                facturaHolder[0] = file.getAbsolutePath();
-                loadFact.run();
-                btnQuitarFact.setDisable(false);
-                if (markDirtyRef[0] != null) markDirtyRef[0].run();
+            if (file == null) return;
+            com.sibim.util.CarpetaRecordada.FACTURAS.recordar(file);
+            String problema = com.sibim.util.FacturaDelBien.esPdf(file.getName())
+                ? com.sibim.util.FacturaDelBien.problema(file)
+                : ImageUtils.exceedsMaxSize(file)
+                    ? "La imagen pesa " + (file.length() / (1024 * 1024)) + " MB; el máximo es "
+                        + (ImageUtils.maxSourceBytes() / (1024 * 1024)) + " MB."
+                    : null;
+            if (problema != null) {
+                Dialog<ButtonType> tooBig = DialogUtil.styledMessage(
+                    "mdi2a-alert-circle-outline", "No se puede usar ese archivo",
+                    "Elige otro", "#D97706", "#B45309", problema, dialog.getOwner());
+                tooBig.getDialogPane().getButtonTypes().setAll(ButtonType.OK);
+                DialogUtil.styleButton(tooBig.getDialogPane(), ButtonType.OK, "#D97706");
+                tooBig.showAndWait();
+                return;
             }
+            facturaHolder[0] = file.getAbsolutePath();
+            loadFact.run();
+            if (markDirtyRef[0] != null) markDirtyRef[0].run();
         });
         btnQuitarFact.setOnAction(ev -> {
             facturaHolder[0] = null;
             loadFact.run();
-            btnQuitarFact.setDisable(true);
             if (markDirtyRef[0] != null) markDirtyRef[0].run();
         });
 
-        VBox factSection = new VBox(6, factBox, new HBox(6, btnSelFact, btnQuitarFact));
+        VBox factSection = new VBox(6, factBox, lblFactQue, new HBox(6, btnSelFact, btnVerFact, btnQuitarFact));
 
         // ── Assemble gridInfo ─────────────────────────────────────────────────
         VBox codigoBox = new VBox(2, fCodigo, lblCodigoHint);
@@ -425,7 +461,9 @@ class ProductoTabInfoFields {
         aparte.setManaged(aparte.isVisible());
         grid.add(DialogUtil.fieldLabel("Descripción"), 0, r); grid.add(new VBox(2, fDesc, aparte), 1, r++);
         grid.add(DialogUtil.fieldLabel("Imagen"),      0, r); grid.add(imgSection, 1, r++);
-        grid.add(DialogUtil.fieldLabel("Foto factura"), 0, r); grid.add(factSection, 1, r++);
+        grid.add(DialogUtil.fieldLabelWithHelp("Factura (PDF)",
+            "El PDF de la factura de compra (o una foto de ella).\nClic en la hoja o «Ver» la abre. Al guardar, SIBIM ofrece\n"
+                + "ponerla también a los otros bienes de la misma factura."), 0, r); grid.add(factSection, 1, r++);
         grid.add(lblInfoReq,                           1, r);
     }
 

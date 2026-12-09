@@ -45,6 +45,7 @@ class ProductoTabPatrimonioFields {
     final TextField fValorResidual;
     final TextArea  fNotasMant;
     final TextField fClaveArm;
+    final TextField fClaveSiacor;
     final TextField fColor;
     final TextField fTipoBien;
     final TextField fNoMotor;
@@ -206,6 +207,11 @@ class ProductoTabPatrimonioFields {
         // The format of the inventory and of Categorías (cuenta CONAC + partida).
         fClaveArm.setPromptText("Ej. 1.2.4.1.1.511");
         fClaveArm.getStyleClass().add("form-input");
+        // Its number in SIACOR (9-dic-2026): written as SIACOR has it, in capitals.
+        fClaveSiacor = new TextField(existing != null && existing.getClaveSiacor() != null ? existing.getClaveSiacor() : "");
+        fClaveSiacor.setPromptText("Ej. 5110010049I");
+        fClaveSiacor.getStyleClass().add("form-input");
+        fClaveSiacor.setId("claveSiacor");
 
         fColor = new TextField(existing != null && existing.getColor() != null
                 ? existing.getColor() : "");
@@ -280,7 +286,7 @@ class ProductoTabPatrimonioFields {
         GridPane.setHalignment(lnkAnterior, javafx.geometry.HPos.RIGHT);
         grid.add(lnkAnterior, 1, rp - 1);
         grid.add(DialogUtil.fieldLabelWithHelp("N° Factura",
-            "Número del documento de compra o factura.\nDistinto de la foto de factura — este es el folio para cruce contable."),
+            "Número del documento de compra o factura.\nDistinto del PDF de la factura (paso «Datos básicos»): este es el folio para cruce contable."),
                                                          0, rp); grid.add(new javafx.scene.layout.VBox(2, fNumeroFactura, lnkFolioALugar), 1, rp++);
         grid.add(DialogUtil.fieldLabelWithHelp("Folio fiscal (UUID)",
             "El UUID del CFDI de la factura (36 caracteres, viene en su PDF o XML).\nUn UUID escrito en N° Factura se pasa aquí solo.\n"
@@ -326,6 +332,9 @@ class ProductoTabPatrimonioFields {
         g.add(DialogUtil.fieldLabelWithHelp("Clave Armonizada",
             "Clave CONAC del bien: la de su categoría (Ej. 1.2.4.1.1.511).\nSe llena al elegir la categoría. Aparece en ANEXO V.4 e Inventario de Parque Vehicular."),
             0, rp); g.add(fClaveArm, 1, rp++);
+        g.add(DialogUtil.fieldLabelWithHelp("Clave SIACOR",
+            "El número del bien en SIACOR, el sistema de contabilidad (Ej. 5110010049I).\nSale en la ficha técnica, abajo de la clave armonizada."),
+            0, rp); g.add(fClaveSiacor, 1, rp++);
 
         g = gridDonde;
         rp = seccion(g, "Dónde está", 0, false);
@@ -834,6 +843,7 @@ class ProductoTabPatrimonioFields {
         fValorResidual.textProperty().addListener((o, a, b)    -> markDirty.run());
         fNotasMant.textProperty().addListener((o, a, b)        -> markDirty.run());
         fClaveArm.textProperty().addListener((o, a, b)         -> markDirty.run());
+        fClaveSiacor.textProperty().addListener((o, a, b)      -> markDirty.run());
         fColor.textProperty().addListener((o, a, b)            -> markDirty.run());
         fTipoBien.textProperty().addListener((o, a, b)         -> markDirty.run());
         fNoMotor.textProperty().addListener((o, a, b)          -> markDirty.run());

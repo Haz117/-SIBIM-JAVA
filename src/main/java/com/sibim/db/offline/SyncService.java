@@ -89,6 +89,68 @@ public final class SyncService {
 
     private static ScheduledExecutorService executor;
 
+    /** While offline, how often SIBIM looks whether the server is there again (9-dic-2026: «que cuando
+     *  entre sin conexión, cuando vuelva el internet se conecte a la base de datos y se suban los
+     *  cambios»). It used to try every 60 s and then wait longer each time, up to 5 minutes: the
+     *  internet came back and SIBIM went on offline for minutes. Now it knocks on the server's door
+     *  (a bare TCP connection, no pool, nothing in the log) every 20 s, and connects as soon as it opens. */
+    static final long SONDEO_SIN_CONEXION_SEGUNDOS = 20;
+
+    /** A server that answers the knock but where the full attempt fails (or leaves changes it couldn't
+     *  upload) isn't tried every 20 s: 30 s, 1, 2, 4 and then every 5 minutes. */
+    private static final long ESPERA_TRAS_FALLO_SEGUNDOS = 30;
+    private static volatile int intentosFallidosSinConexion;
+    private static volatile long proximoIntentoCompleto;
+    private static volatile boolean puertaAbiertaAntes = true;
+
+    /** The knock; tests replace it. */
+    static java.util.function.Predicate<java.net.InetSocketAddress> puerta = SyncService::tocarLaPuerta;
+
+    static boolean tocarLaPuerta(java.net.InetSocketAddress dir) {
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new java.net.InetSocketAddress(dir.getHostString(), dir.getPort()), 3_000);
+            return true;
+        } catch (java.io.IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Offline: whether to try the server for real now. With its door shut there is nothing to try;
+     *  the moment it opens (the internet came back) it is tried at once, and after a failed try it
+     *  waits its turn (see {@link #ESPERA_TRAS_FALLO_SEGUNDOS}). Without the server's address (never
+     *  read), always, as before. */
+    static boolean tocaIntentarConexion(java.net.InetSocketAddress dir) {
+        if (dir != null) {
+            boolean abierta = puerta.test(dir);
+            boolean seAbrio = abierta && !puertaAbiertaAntes;
+            puertaAbiertaAntes = abierta;
+            if (!abierta) return false;
+            if (seAbrio) proximoIntentoCompleto = 0;
+        }
+        return System.currentTimeMillis() >= proximoIntentoCompleto;
+    }
+
+    /** The full attempt failed, or the server was there but SIBIM stayed offline. */
+    static void anotarIntentoFallido() {
+        int n = Math.min(++intentosFallidosSinConexion, 6);
+        long espera = Math.min(MAX_POLL_SECONDS, ESPERA_TRAS_FALLO_SEGUNDOS << (n - 1));
+        proximoIntentoCompleto = System.currentTimeMillis() + espera * 1000;
+    }
+
+    /** Back online: the next time it goes offline starts from scratch. */
+    static void reiniciarSondeo() {
+        intentosFallidosSinConexion = 0;
+        proximoIntentoCompleto = 0;
+        puertaAbiertaAntes = true;
+    }
+
+    /** How long until the next poll while offline: the knock is cheap, so it is short; without the
+     *  server's address, the old wait that grows up to 5 minutes. */
+    static long esperaSinConexion(long actual, java.net.InetSocketAddress dir) {
+        return dir != null ? SONDEO_SIN_CONEXION_SEGUNDOS
+            : Math.min(actual * 2, MAX_POLL_SECONDS);
+    }
+
     private SyncService() {}
 
     public static synchronized void startWatching() {
@@ -111,11 +173,11 @@ public final class SyncService {
     private static void tickAndReschedule() {
         try {
             boolean wasOffline = DatabaseConfig.isOfflineMode();
-            tick();
+            tick(false);
             boolean stillOffline = DatabaseConfig.isOfflineMode();
             // Back off when we're offline and couldn't reconnect; reset on success
             if (stillOffline && wasOffline) {
-                currentPollDelay = Math.min(currentPollDelay * 2, MAX_POLL_SECONDS);
+                currentPollDelay = esperaSinConexion(currentPollDelay, DatabaseConfig.direccionServidor());
                 log.debug("SyncService: sin conexión — próximo intento en {}s", currentPollDelay);
             } else {
                 currentPollDelay = fallosSeguidos > 0 ? REINTENTO_SEGUNDOS : MIN_POLL_SECONDS;
@@ -136,7 +198,7 @@ public final class SyncService {
      *  so the next scheduled tick returns to the baseline interval. */
     public static void syncNow() {
         currentPollDelay = MIN_POLL_SECONDS;
-        tick();
+        tick(true);
     }
 
     /** Runs on every poll regardless of which mode we're currently in — this
@@ -147,20 +209,28 @@ public final class SyncService {
      *  screen's initial connection attempt — if the connection dropped
      *  later, mid-session, nothing detected it, and every screen just threw
      *  raw SQLExceptions until the app was restarted. */
-    private static void tick() {
+    /** @param manual «Sincronizar ahora» or signing in: it tries now, without the knock or the wait */
+    private static void tick(boolean manual) {
         PASADA.lock();
         try {
-            DatabaseConfig.comoSincronizacion(SyncService::tickSinAtajo);
+            DatabaseConfig.comoSincronizacion(() -> tickSinAtajo(manual));
         } finally {
             PASADA.unlock();
         }
     }
 
-    private static void tickSinAtajo() {
+    private static void tickSinAtajo(boolean manual) {
         if (DatabaseConfig.isDemoMode()) return;
         if (DatabaseConfig.isOfflineMode()) {
+            if (!manual && !tocaIntentarConexion(DatabaseConfig.direccionServidor())) return;
             if (postgresReachable()) syncPendingChanges();
-            if (!DatabaseConfig.isOfflineMode()) refrescarAreas();
+            if (DatabaseConfig.isOfflineMode()) {
+                anotarIntentoFallido();
+                return;
+            }
+            reiniciarSondeo();
+            refrescarAreas();
+            renovarSesion();
             return;
         }
         if (postgresReachable()) {
@@ -177,6 +247,23 @@ public final class SyncService {
 
     static boolean debePasarAOffline(int fallosConsecutivos) {
         return fallosConsecutivos >= FALLOS_PARA_OFFLINE;
+    }
+
+    /** Back online after signing in offline: this PC's copy of the account is renewed (the 30 days
+     *  to enter without internet start again, with the password and the state the server has now) and
+     *  Patrimonio sees the PC used, as when signing in online. */
+    private static void renovarSesion() {
+        com.sibim.model.Usuario u = com.sibim.session.SessionManager.getCurrentUser();
+        if (u == null || u.getId() == null) return;
+        try {
+            new com.sibim.repository.UsuarioRepository().findById(u.getId()).ifPresent(fresco -> {
+                try { OfflineStore.cacheUser(fresco); }
+                catch (SQLException e) { log.debug("No se renovó la copia de la cuenta en esta PC: {}", e.getMessage()); }
+            });
+            new com.sibim.service.AccesosEquipoService().registrar(u.getId());
+        } catch (SQLException | RuntimeException e) {
+            log.debug("No se renovó la sesión al volver la conexión: {}", e.getMessage());
+        }
     }
 
     /** Areas added or edited on another PC show up here within one poll; photos
@@ -220,6 +307,7 @@ public final class SyncService {
      *  it can't hand out a connection. */
     private static void enterOfflineMode() {
         log.warn("SyncService: se perdió la conexión con la base de datos — entrando a modo offline.");
+        reiniciarSondeo();
         DatabaseConfig.setOfflineMode(true);
         Platform.runLater(() -> {
             MainController mc = MainController.getInstance();
@@ -322,7 +410,7 @@ public final class SyncService {
         } else {
             log.warn("SyncService: quedaron {} cambio(s) sin poder sincronizar — requieren revisión manual.", pending);
         }
-        notifyUi(synced.get(), failed.get(), conflicts, pending);
+        notifyUi(synced.get(), failed.get(), conflicts, pending, !DatabaseConfig.isOfflineMode());
     }
 
     private static final java.util.concurrent.atomic.AtomicBoolean MOSTRANDO_CONFLICTOS =
@@ -341,11 +429,18 @@ public final class SyncService {
         }
     }
 
-    private static void notifyUi(int synced, int failed, List<ConflictoInfo> conflicts, int stillPending) {
+    /** @param volvio SIBIM is online again: it says so even when there was nothing to upload, and the
+     *               franja «Sin conexión» goes away at once */
+    private static void notifyUi(int synced, int failed, List<ConflictoInfo> conflicts, int stillPending, boolean volvio) {
         Platform.runLater(() -> {
             MainController mc = MainController.getInstance();
             var scene = mc != null ? mc.getContentAreaScene() : null;
-            if (synced > 0) {
+            if (volvio) {
+                if (scene != null) NotificacionUtil.exito(scene, synced > 0
+                    ? "Volvió la conexión: " + (synced == 1 ? "se subió 1 cambio" : "se subieron " + FormatUtils.plural(synced, "cambio", "cambios"))
+                        + " al servidor."
+                    : "Volvió la conexión: ya trabajas en línea.");
+            } else if (synced > 0) {
                 String msg = (synced == 1 ? "Se sincronizó 1 cambio" : "Se sincronizaron " + synced + " cambios") + " con el servidor.";
                 if (scene != null) NotificacionUtil.exito(scene, msg);
             }
