@@ -1149,7 +1149,7 @@ final class TutorialGuias {
             paso("mdi2r-receipt", GUINDA, GUINDA_D, "2. Escribe lo de su factura", "productos", "#btnNuevoBien",
                 "Nombre, categoría, marca, modelo y serie; la factura, la fecha y el costo",
                 "Quién lo va a tener a su cargo y una foto, si ya la tienes",
-                "Si llegaron varios iguales, «Guardar y registrar otro» deja escritos los datos de la compra"),
+                "Si llegaron varios iguales, «Guardar y registrar otro»; en el siguiente, «Copiar de…» (Ctrl+D) pone la factura, el proveedor y la fecha"),
             paso("mdi2b-bell-outline", VERDE, VERDE_D, "3. Patrimonio lo revisa", "productos", null,
                 "Al guardar, el bien ya está en tu lista con su número",
                 "A Patrimonio le llega el aviso en su campana: lo revisa y, si algo no cuadra, lo corrige",

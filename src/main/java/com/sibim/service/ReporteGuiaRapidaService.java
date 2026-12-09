@@ -86,7 +86,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
                 + "solo cambias ubicación, estado físico, descripción y fotos: si un dato de la factura quedó mal, pídele a "
                 + "Patrimonio que lo corrija.",
             "Llegaron 2 sillas nuevas para Catastro. En Bienes, «Nuevo Bien», área «Dirección de Catastro», escribe lo de la "
-                + "factura y pulsa «Guardar y registrar otro»: la segunda ya trae la factura y el proveedor, solo le pones su serie.",
+                + "factura y pulsa «Guardar y registrar otro»; en la segunda, «Copiar de…» (Ctrl+D) pone la factura, el proveedor y la fecha: le escribes su serie.",
             "En Bienes, pulsa «Nuevo Bien» [Ctrl+N].",
             "Elige el área (tu secretaría o una de sus direcciones) y escribe lo de la factura: nombre, categoría, marca, "
                 + "modelo, serie, fecha, costo y quién lo va a tener.",

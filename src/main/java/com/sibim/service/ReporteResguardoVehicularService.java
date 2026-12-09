@@ -299,9 +299,11 @@ public class ReporteResguardoVehicularService extends ReporteService {
             if (hay(p.getEstadoFisico())) partes.add("ESTADO FÍSICO: " + p.getEstadoFisico().trim().toUpperCase(ES));
             if (!estatus.isBlank()) partes.add("ESTATUS: " + estatus);
             // 7-dic-2026: «da una nota para que sepan que se corrigió»: whoever holds a sheet printed
-            // before sees why the NO. DE RESGUARDO changed, and SIBIM's folio still finds it.
+            // before sees why the NO. DE RESGUARDO changed, and SIBIM's folio still finds it. Only on
+            // the resguardos made before the change (9-dic-2026): a new one had nothing corrected.
             String reglamentos = numeroDeReglamentos(p);
-            if (reglamentos != null && r != null && hay(r.getNumero()) && !reglamentos.equals(r.getNumero()))
+            if (reglamentos != null && r != null && hay(r.getNumero()) && !reglamentos.equals(r.getNumero())
+                    && r.getCreadoEn() != null && r.getCreadoEn().isBefore(NOTA_DE_CORRECCION_HASTA))
                 partes.add("NO. DE RESGUARDO CORREGIDO (ANTES " + r.getNumero().trim().toUpperCase(ES) + ")");
             // « / », not « · »: some PDF viewer drew the middle dot as a box (7-dic-2026, her photo).
             return String.join(" / ", partes);
@@ -407,6 +409,10 @@ public class ReporteResguardoVehicularService extends ReporteService {
     private static boolean hay(String s) { return s != null && !s.isBlank(); }
 
     private static String mayus(String s) { return hay(s) ? s.trim().toUpperCase(ES) : ""; }
+
+    /** The NO. DE RESGUARDO changed with 1.0.46/1.0.47 (7-dic-2026): the resguardos made before
+     *  then say so on their sheet; the ones made after carry the number from the start. */
+    static final java.time.LocalDateTime NOTA_DE_CORRECCION_HASTA = java.time.LocalDateTime.of(2026, 12, 8, 0, 0);
 
     private static final Pattern NUMERO_AL_FINAL = Pattern.compile("-\\s*(\\d+)\\s*$");
 

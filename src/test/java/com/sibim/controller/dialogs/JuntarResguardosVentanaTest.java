@@ -92,6 +92,8 @@ class JuntarResguardosVentanaTest extends ApplicationTest {
         assertEquals(3, lista.getItems().get(0).resguardos().size(), "el que tiene más, primero");
         interact(() -> lista.getSelectionModel().select(0));
         WaitForAsyncUtils.waitForFxEvents();
+        // With the whole suite running, the cards can take a pulse more to be laid out.
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> panel.lookupAll(".rsg-tarjeta").size() == 3);
 
         List<CheckBox> casillas = panel.lookupAll(".rsg-tarjeta").stream()
             .map(n -> (CheckBox) ((javafx.scene.layout.HBox) n).getChildren().get(0)).toList();

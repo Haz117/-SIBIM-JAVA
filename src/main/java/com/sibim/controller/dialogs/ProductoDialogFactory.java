@@ -195,7 +195,10 @@ public final class ProductoDialogFactory {
         patrimonioTab.sugerirColorYTipo(extras.colores(), extras.tipos());
         patrimonioTab.ofrecerVidaComun(extras.vidaComun());
         patrimonioTab.ofrecerColorDelNombre(infoTab.fNombre.textProperty(), infoTab.fDesc.textProperty());
-        if (com.sibim.session.Permisos.editaFichaCompleta())
+        // «Copiar de …» (Ctrl+D): Patrimonio, and a secretaría giving de alta a bien (9-dic-2026:
+        // its guide promised the factura and the proveedor in the second of a compra).
+        if (com.sibim.session.Permisos.editaFichaCompleta()
+                || (isNewProduct && com.sibim.session.Permisos.daDeAltaBienes()))
             patrimonioTab.ofrecerAnterior(BienAnterior.get(), existing != null ? existing.getId() : null);
         patrimonioTab.ofrecerXml(stockTab.fPrecioC, () -> infoTab.fNombre.getText());
         // The photo in large, with what the form says now of the bien, to read it against the photo.

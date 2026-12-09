@@ -1815,9 +1815,11 @@ public class ProductosController {
         DialogUtil.runAsync(
             () -> {
                 List<Producto> todos = productoService.getAll();
+                // The costo of its compra: Patrimonio, and a secretaría giving de alta a bien (9-dic-2026).
+                boolean preguntaCosto = com.sibim.session.Permisos.editaFichaCompleta()
+                    || (antes == null && com.sibim.session.Permisos.daDeAltaBienes());
                 return new AntesDeGuardar(com.sibim.service.PosibleRepetido.avisos(p, antes, todos, java.time.LocalDateTime.now()),
-                    com.sibim.session.Permisos.editaFichaCompleta()
-                        ? com.sibim.service.CostoDeSuCompra.alGuardar(p, antes, todos) : Optional.empty());
+                    preguntaCosto ? com.sibim.service.CostoDeSuCompra.alGuardar(p, antes, todos) : Optional.empty());
             },
             r -> {
                 if (!r.repetido().isEmpty() && !com.sibim.util.ConfirmacionUtil.confirmar("¿Ya está registrado?",

@@ -256,6 +256,42 @@ class NuevoBienDialogSmokeTest extends ControllerSmokeTestBase {
         interact(() -> ((Stage) fArea.getScene().getWindow()).close());
     }
 
+    /** 9-dic-2026: the guide of 1.0.48 told a secretaría that «Copiar de…» (Ctrl+D) puts the
+     *  factura and the proveedor in the second bien of a compra, and the form only offered it
+     *  to Patrimonio. A secretaría giving de alta a bien sees it now. */
+    @Test
+    void secretariaDandoDeAlta_veCopiarDelAnterior() throws Exception {
+        String area = com.sibim.config.Areas.getAllAreaNames().iterator().next();
+        com.sibim.model.Usuario secretaria = new com.sibim.model.Usuario();
+        secretaria.setId("smoke-secretaria-1");
+        secretaria.setUsername("testsecretaria");
+        secretaria.setNombre("Test Secretaria");
+        secretaria.setRol(com.sibim.model.enums.Rol.SECRETARIO);
+        secretaria.setArea(area);
+        try {
+            SessionManager.setCurrentUser(secretaria);
+            com.sibim.model.Producto anterior = bienCompleto();
+            anterior.setArea(area);
+            anterior.setNumeroFactura("A-1234");
+            anterior.setProveedor("PROVEEDOR DE PRUEBA");
+            com.sibim.controller.dialogs.BienAnterior.recordar(anterior);
+
+            Categoria cat = new Categoria("cat-prueba", "Mobiliario", null, "#8B5CF6", null, null);
+            Platform.runLater(() -> ProductoDialogFactory.show(null, List.of(cat), new HashMap<>(),
+                LoggerFactory.getLogger("prueba"), List.of(),
+                new ProductoDialogFactory.Extras(List.of(), List.of(), List.of(), List.of(), null), area));
+            javafx.scene.control.Hyperlink copiar = (javafx.scene.control.Hyperlink) esperar(n ->
+                n instanceof javafx.scene.control.Hyperlink h && h.getText() != null && h.getText().startsWith("Copiar de SGM/34"));
+            assertTrue(copiar.isVisible() && copiar.isManaged(), "se le ofrece «Copiar de…»");
+            assertTrue(copiar.getText().contains("(Ctrl+D)"));
+
+            interact(() -> ((Stage) copiar.getScene().getWindow()).close());
+        } finally {
+            com.sibim.controller.dialogs.BienAnterior.olvidar();
+            SessionManager.setCurrentUser(adminUser());
+        }
+    }
+
     private static com.sibim.model.Producto bienCompleto() {
         com.sibim.model.Producto p = new com.sibim.model.Producto();
         p.setId("p-serie"); p.setNombre("Escritorio"); p.setCodigo("SGM/34");

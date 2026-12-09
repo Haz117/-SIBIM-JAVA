@@ -56,8 +56,18 @@ class ReporteResguardoVehicularServiceTest {
         assertEquals("SÍ", v.tarjeta(), "el renglón dice TARJETA DE CIRCULACIÓN (decía DOCUMENTOS): sí o no, como la lista");
         Resguardo r = new Resguardo();
         r.setNumero("RSG-2026-000367");
+        r.setCreadoEn(LocalDateTime.of(2026, 12, 7, 13, 38));
         assertEquals("ESTADO FÍSICO: BUENO / ESTATUS: FUNCIONANDO / NO. DE RESGUARDO CORREGIDO (ANTES RSG-2026-000367)", v.observaciones(frontier(), r),
             "la nota de que el número de resguardo se corrigió (7-dic-2026); « / » y no el punto medio, que un visor pintó como cuadrito");
+        // 9-dic-2026: a resguardo made after the change had nothing corrected.
+        Resguardo nuevo = new Resguardo();
+        nuevo.setNumero("RSG-2026-000420");
+        nuevo.setCreadoEn(LocalDateTime.of(2026, 12, 8, 9, 0));
+        assertEquals("ESTADO FÍSICO: BUENO / ESTATUS: FUNCIONANDO", v.observaciones(frontier(), nuevo),
+            "un resguardo hecho después del cambio ya nace con el número de Reglamentos: no lleva la nota");
+        nuevo.setCreadoEn(null);
+        assertEquals("ESTADO FÍSICO: BUENO / ESTATUS: FUNCIONANDO", v.observaciones(frontier(), nuevo),
+            "uno que aún no se guarda tampoco");
         assertEquals("ESTADO FÍSICO: BUENO / ESTATUS: FUNCIONANDO", v.observaciones(frontier(), null),
             "sin resguardo registrado no hay folio anterior que nombrar");
         Producto conNumero = frontier();
