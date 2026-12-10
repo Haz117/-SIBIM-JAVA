@@ -70,13 +70,48 @@ class PedidosDePatrimonioIntegrationTest extends IntegrationTestBase {
         assertTrue(queda.getObservaciones().contains("Se registró por error"), queda.getObservaciones());
     }
 
+    /** 10-dic-2026: «que se pueda borrar siempre»: a bien registered a year ago, already moved
+     *  and lent, goes with its historial; one dado de baja stays. */
     @Test
-    void unBienViejoNoSeBorra_seDaDeBaja() throws Exception {
+    void unBienViejoConHistorial_tambienSeBorra() throws Exception {
         Producto p = bien("c", "TES/993");
-        assertNull(ProductoService.porQueNoSeBorra(p, LocalDateTime.now()));
-        assertNotNull(ProductoService.porQueNoSeBorra(p, LocalDateTime.now().plusDays(ProductoService.DIAS_PARA_BORRAR + 1)));
-        p.setFechaBaja(java.time.LocalDate.now());
-        assertNotNull(ProductoService.porQueNoSeBorra(p, LocalDateTime.now()));
+        try (Connection c = getConnection()) {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE products SET created_at = NOW() - INTERVAL '400 days' WHERE id = 'c'")) {
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO movements (id, producto_id, tipo, cantidad, stock_anterior, stock_nuevo, usuario_nombre) "
+                        + "VALUES ('m1', 'c', 'transferencia', 1, 1, 1, 'PRUEBA'), ('m2', 'c', 'ajuste', 1, 1, 1, 'PRUEBA')")) {
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO prestamos (id, numero, producto_id, producto_nombre, area_origen, area_destino, "
+                        + "responsable_nombre, fecha_devolucion_prevista, estado) "
+                        + "VALUES ('pr1', 'PRE-PRUEBA-1', 'c', 'BIEN c', 'Tesorería Municipal', 'Contraloría', 'PRUEBA', CURRENT_DATE, 'DEVUELTO')")) {
+                ps.executeUpdate();
+            }
+        }
+        Producto viejo = productos.findById("c").orElseThrow();
+        assertTrue(viejo.getCreadoEn().isBefore(LocalDateTime.now().minusDays(300)));
+        assertNull(ProductoService.porQueNoSeBorra(viejo));
+
+        var fue = service.borrarPorError(viejo);
+
+        assertTrue(productos.findById("c").isEmpty());
+        assertEquals(2, fue.movimientos());
+        assertEquals(1, fue.prestamos());
+        assertEquals(" · con su historial: 2 movimientos, 1 préstamo", ProductoService.historialBorrado(fue));
+        try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement(
+                "SELECT (SELECT COUNT(*) FROM movements WHERE producto_id = 'c') + (SELECT COUNT(*) FROM prestamos WHERE producto_id = 'c')");
+             var rs = ps.executeQuery()) {
+            rs.next();
+            assertEquals(0, rs.getInt(1));
+        }
+
+        Producto deBaja = bien("d", "TES/995");
+        deBaja.setFechaBaja(java.time.LocalDate.now());
+        assertNotNull(ProductoService.porQueNoSeBorra(deBaja));
     }
 
     @Test

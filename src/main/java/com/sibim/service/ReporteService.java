@@ -151,6 +151,20 @@ public class ReporteService {
         }
     }
 
+    /** The logo on a white box, for a header whose band is guinda from edge to edge (10-dic-2026:
+     *  «los PDFs, algunos se pierden, la parte de Ixmiquilpan»: the logo is guinda too and on the
+     *  band it could not be seen). {@code ancho} is the room it has, in points; null without logo. */
+    protected Table logoSobreBlanco(float ancho, float alto) {
+        Image img = loadHeaderLogo();
+        if (img == null) return null;
+        img.setAutoScale(false).scaleToFit(Math.max(30, ancho - 8), alto);
+        return new Table(1).useAllAvailableWidth().addCell(new com.itextpdf.layout.element.Cell()
+            .add(img.setHorizontalAlignment(com.itextpdf.layout.properties.HorizontalAlignment.CENTER))
+            .setBackgroundColor(ColorConstants.WHITE).setPadding(4)
+            .setBorder(com.itextpdf.layout.borders.Border.NO_BORDER)
+            .setVerticalAlignment(com.itextpdf.layout.properties.VerticalAlignment.MIDDLE));
+    }
+
     private static String logoRuta;
     private static ImageData logoImagen;
 

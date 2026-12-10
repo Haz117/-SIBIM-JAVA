@@ -225,6 +225,13 @@ public class ReportesController {
                 new ReporteFila.Formato("Formato en blanco", "mdi2f-file-outline", "report-export-icon-pdf",
                     completo(reporteService::exportDictamenBajaEnBlanco)))));
 
+        // 10-dic-2026: «agrega PDF con campos AcroForms… el objetivo es llenar los PDF desde el sistema».
+        oficiales.add(ReporteFila.crear("mdi2f-form-select", "indigo", "Formularios PDF (trámites)",
+            "Los PDF con campos para llenar, como los de un trámite: Patrimonio los sube una vez y SIBIM los llena con los datos "
+                + "de cada bien (número, descripción, serie, área, resguardante…). Una copia por bien, para imprimir o terminar a mano.",
+            null, null, List.of(new ReporteFila.Formato("Abrir", "mdi2f-form-select", "report-export-icon-pdf",
+                () -> com.sibim.controller.dialogs.FormulariosPdfDialog.abrir(spinner.getScene(), List.of())))));
+
         if (!com.sibim.session.Permisos.exportaHojasDeCalculo())
             lblSubtitulo.setText("Listados de tus bienes y formatos de baja, en PDF");
         if (!control)

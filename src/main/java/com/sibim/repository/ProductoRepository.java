@@ -1045,6 +1045,50 @@ public class ProductoRepository {
         }
     }
 
+    /** What went with a bien erased as registered by mistake. */
+    public record HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos) {
+        public int total() { return movimientos + conteos + prestamos + comodatos; }
+    }
+
+    /** A bien registered by mistake and everything that hangs from it (10-dic-2026: «que se pueda
+     *  borrar siempre, solo Recursos Materiales»): its movimientos, the renglones of the conteos
+     *  where it was counted and its préstamos/comodatos already closed, which the database would
+     *  not let go. One transaction: all of it or nothing. Fotos, precios, mantenimiento and
+     *  solicitudes leave with it (ON DELETE CASCADE); its renglón of an acta stays, unlinked. */
+    public HistorialBorrado borrarConSuHistorial(String id) throws SQLException {
+        if (DatabaseConfig.isOfflineMode())
+            throw new SQLException("Borrar un bien requiere conexión a internet");
+        if (DatabaseConfig.isDemoMode()) {
+            DemoDataStore.deleteProducto(id);
+            return new HistorialBorrado(0, 0, 0, 0);
+        }
+        try (Connection conn = DatabaseConfig.getConnection()) {
+            boolean auto = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                int mov = borrarDe(conn, "DELETE FROM movements WHERE producto_id = ?", id);
+                int con = borrarDe(conn, "DELETE FROM conteo_items WHERE producto_id = ?", id);
+                int pre = borrarDe(conn, "DELETE FROM prestamos WHERE producto_id = ?", id);
+                int com = borrarDe(conn, "DELETE FROM comodatos WHERE producto_id = ?", id);
+                borrarDe(conn, "DELETE FROM products WHERE id = ?", id);
+                conn.commit();
+                return new HistorialBorrado(mov, con, pre, com);
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(auto);
+            }
+        }
+    }
+
+    private static int borrarDe(Connection conn, String sql, String id) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, id);
+            return ps.executeUpdate();
+        }
+    }
+
     /** Only counts active bienes — a bien dado de baja keeps its historical
      *  codigo on record, but that value is free for a new/reactivated bien
      *  to reuse (see V14, idx_products_codigo_activo). */

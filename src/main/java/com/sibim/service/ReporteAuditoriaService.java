@@ -150,7 +150,15 @@ public class ReporteAuditoriaService extends ReporteService {
 
             doc.setMargins(36, 36, 36, 36);
 
-            com.itextpdf.layout.element.Table headerTbl = new com.itextpdf.layout.element.Table(1).useAllAvailableWidth();
+            // With the logo (10-dic-2026: this report was the only one without it).
+            com.itextpdf.layout.element.Table logo = logoSobreBlanco(88, 40);
+            com.itextpdf.layout.element.Table headerTbl = logo != null
+                ? new com.itextpdf.layout.element.Table(com.itextpdf.layout.properties.UnitValue.createPercentArray(new float[]{19, 81})).useAllAvailableWidth()
+                : new com.itextpdf.layout.element.Table(1).useAllAvailableWidth();
+            if (logo != null)
+                headerTbl.addCell(new com.itextpdf.layout.element.Cell().add(logo).setBackgroundColor(colorPurple)
+                    .setPadding(8).setPaddingRight(0).setBorder(null)
+                    .setVerticalAlignment(com.itextpdf.layout.properties.VerticalAlignment.MIDDLE));
             headerTbl.addCell(new com.itextpdf.layout.element.Cell()
                 .add(new com.itextpdf.layout.element.Paragraph("REPORTE DE AUDITORÍA DE BIENES")
                     .setFont(bold).setFontSize(15).setFontColor(com.itextpdf.kernel.colors.ColorConstants.WHITE)

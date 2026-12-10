@@ -33,8 +33,8 @@ class ReportesControllerSmokeTest extends ControllerSmokeTestBase {
     @Test
     void nodosClavePresentes() {
         assertEquals(10, lookup("#listaListados").<javafx.scene.layout.VBox>query().getChildren().size(), "diez listados (con la situación de los vehículos, 19-nov-2026, los bienes sin foto y los candidatos a baja, 24-nov)");
-        assertEquals(7, lookup("#listaFormatos").<javafx.scene.layout.VBox>query().getChildren().size(),
-            "siete formatos oficiales (con saldos por cuenta CONAC y la relación para publicar, 6-nov-2026)");
+        assertEquals(8, lookup("#listaFormatos").<javafx.scene.layout.VBox>query().getChildren().size(),
+            "ocho formatos oficiales (con saldos por cuenta CONAC y la relación para publicar, 6-nov-2026, y los formularios PDF, 10-dic)");
         assertNotNull(lookup("#btnPresetHoy").query(),    "btnPresetHoy debe existir");
         assertNotNull(lookup("#desdeField").query(),      "desdeField debe existir");
         assertNotNull(lookup("#spinner").query(),         "spinner debe existir");
@@ -75,7 +75,8 @@ class ReportesControllerSmokeTest extends ControllerSmokeTestBase {
                 formatos.add(boton instanceof javafx.scene.control.MenuButton m ? m.getItems().size() : 1);
             }
         // After the vehicles' 2: the list to take the missing photos (a PDF) and the candidatos a baja (PDF and Excel), 24-nov-2026.
-        assertEquals(java.util.List.of(1, 4, 2, 3, 3, 3, 2, 1, 2, 3, 2, 4, 2, 2, 1, 1, 2), formatos);
+        // Last, «Formularios PDF (trámites)», one button that opens its window (10-dic-2026).
+        assertEquals(java.util.List.of(1, 4, 2, 3, 3, 3, 2, 1, 2, 3, 2, 4, 2, 2, 1, 1, 2, 1), formatos);
     }
 
     /** The resguardos of a person, without going to Resguardos: first row of the page,

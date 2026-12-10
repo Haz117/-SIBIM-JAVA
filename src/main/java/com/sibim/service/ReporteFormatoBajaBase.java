@@ -75,15 +75,23 @@ abstract class ReporteFormatoBajaBase extends ReporteService {
     /** Logo + institution + title, and the folio/fecha blanks on the right. */
     protected void encabezado(Document doc, String titulo, String subtitulo, String notaFolio,
                               PdfFont bold, PdfFont regular) {
-        Table header = new Table(new float[]{0.7f, 3f, 1.3f}).useAllAvailableWidth();
-        Image logo = loadHeaderLogo();
-        Cell logoCell = new Cell().setBackgroundColor(COLOR_HEADER).setPadding(10)
+        float[] anchos = {0.85f, 3f, 1.3f};
+        float suma = anchos[0] + anchos[1] + anchos[2];
+        float hoja = doc.getPdfDocument().getDefaultPageSize().getWidth() - doc.getLeftMargin() - doc.getRightMargin();
+        Table header = new Table(com.itextpdf.layout.properties.UnitValue.createPercentArray(anchos))
+            .useAllAvailableWidth().setFixedLayout();
+        // The logo on white: on the guinda band it could not be seen (10-dic-2026).
+        Table logo = logoSobreBlanco(hoja * anchos[0] / suma - 12, 40);
+        Cell logoCell = new Cell().setBackgroundColor(COLOR_HEADER).setPadding(6)
             .setBorder(Border.NO_BORDER).setVerticalAlignment(VerticalAlignment.MIDDLE);
         if (logo != null) logoCell.add(logo);
         header.addCell(logoCell);
+        // The title in one line, as before the logo took its room.
+        float cabe = hoja * anchos[1] / suma - 22;
+        float tamano = Math.max(11f, Math.min(14f, cabe / Math.max(1f, bold.getWidth(titulo, 1f))));
         header.addCell(new Cell()
             .add(new Paragraph(orgName()).setFont(bold).setFontSize(10f).setFontColor(ColorConstants.WHITE).setMarginBottom(2))
-            .add(new Paragraph(titulo).setFont(bold).setFontSize(14f)
+            .add(new Paragraph(titulo).setFont(bold).setFontSize(tamano)
                 .setFontColor(ColorConstants.WHITE).setMarginBottom(1))
             .add(new Paragraph(subtitulo).setFont(regular).setFontSize(8f)
                 .setFontColor(GUINDA_CLARO))

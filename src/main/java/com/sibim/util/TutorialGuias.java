@@ -423,7 +423,7 @@ final class TutorialGuias {
             p.add(paso("mdi2f-file-image-outline", GUINDA, GUINDA_D, "Resguardo con fotografías, cilindraje y borrar un error", "resguardos", null,
                 "Resguardos › abre un resguardo › «PDF» › «Resguardo con fotografías»: el mismo resguardo, con la foto de cada bien y las firmas de quien entrega y quien recibe",
                 "Los vehículos tienen «Cilindraje» en su formulario (Vehículos); sale en la hoja de su resguardo, que antes lo dejaba en blanco",
-                "Un bien que registraste por error: en Bienes, clic derecho › «Borrar (lo registré por error)…». Solo los registrados en los últimos 30 días; si estaba en un resguardo sale de él con nota. Uno viejo que ya no existe se da de baja",
+                "Un bien que registraste por error: en Bienes, clic derecho › «Borrar (lo registré por error)…». Solo Recursos Materiales y Patrimonio, y sin importar cuándo se registró; si estaba en un resguardo sale de él con nota y su historial se va con él. Uno que sí existió y ya no está se da de baja",
                 "Pasar todo lo de una persona a otra en su área: abre a la persona (doble clic en su nombre) › «Pasar a otra persona», o en Resguardos › Más › «Pasar a otra persona»",
                 "El comprobante de préstamo, el comodato, la hoja de cambio de resguardante y el conteo físico tienen la cara del resguardo: logo, folio con su QR, la foto de cada bien y las firmas juntas"));
             // 1-dic-2026 (afternoon and night): the way in, and the screens with what matters.

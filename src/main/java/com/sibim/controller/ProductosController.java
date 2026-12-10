@@ -1464,6 +1464,12 @@ public class ProductosController {
         });
         cm.getItems().add(despues + 2, prestar);
         cm.getItems().add(despues + 3, comodato);
+        // 10-dic-2026: «llenar los PDF desde el sistema» — a form of a trámite with these bienes.
+        MenuItem formulario = new MenuItem("Llenar un formulario PDF…");
+        formulario.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2f-form-select"));
+        formulario.setOnAction(e -> com.sibim.controller.dialogs.FormulariosPdfDialog.abrir(table.getScene(),
+            new java.util.ArrayList<>(table.getSelectionModel().getSelectedItems())));
+        cm.getItems().add(despues + 4, formulario);
         // 2-dic-2026: «por si me equivoco, cómo quito un bien que agregué».
         MenuItem borrar = new MenuItem("Borrar (lo registré por error)…");
         borrar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2d-delete-outline"));
@@ -1480,16 +1486,19 @@ public class ProductosController {
             prestar.setText(n > 1 ? "Prestar los " + n + " a otra área…" : "Prestar a otra área…");
             comodato.setVisible(n >= 1 && enLinea && com.sibim.session.Permisos.gestionaDocumentos());
             comodato.setText(n > 1 ? "Dar los " + n + " en comodato…" : "Dar en comodato…");
+            formulario.setVisible(n >= 1);
+            formulario.setText(n > 1 ? "Llenar un formulario PDF con los " + n + "…" : "Llenar un formulario PDF…");
             borrar.setVisible(n == 1 && enLinea && com.sibim.session.SessionManager.isAdmin());
         });
     }
 
-    /** A bien registered by mistake, gone: only a new one, with a clear warning first. */
+    /** A bien registered by mistake, gone — whenever it was registered (10-dic-2026), only by
+     *  Recursos Materiales y Patrimonio, with a clear warning first. */
     private void onBorrarPorError() {
         Producto p = table.getSelectionModel().getSelectedItem();
-        if (p == null) return;
+        if (p == null || !com.sibim.session.SessionManager.isAdmin()) return;
         javafx.scene.Scene scene = table.getScene();
-        String no = ProductoService.porQueNoSeBorra(p, java.time.LocalDateTime.now());
+        String no = ProductoService.porQueNoSeBorra(p);
         if (no != null) {
             NotificacionUtil.advertencia(scene, p.getCodigo() + " no se puede borrar: " + no);
             return;
@@ -1498,12 +1507,14 @@ public class ProductosController {
         if (!com.sibim.util.ConfirmacionUtil.confirmarPeligro("Borrar " + p.getCodigo(),
                 "«" + p.getNombre() + "» desaparece del inventario, como si no se hubiera registrado"
                     + (enResguardo ? "; si está en un resguardo, sale de él con la nota «Se registró por error» (reimprímelo)" : "")
-                    + ".\n\nEs solo para un bien que se registró por error. Su número " + p.getCodigo()
+                    + ". Su historial (movimientos, conteos, préstamos ya cerrados) se borra con él."
+                    + "\n\nEs solo para un bien que se registró mal. Su número " + p.getCodigo()
                     + " no se vuelve a usar y la Auditoría guarda lo que era. No se puede deshacer.",
                 "Borrar")) return;
-        DialogUtil.runAsync(() -> { productoService.borrarPorError(p); return true; },
-            x -> {
-                NotificacionUtil.exito(scene, p.getCodigo() + " se borró del inventario");
+        DialogUtil.runAsync(() -> productoService.borrarPorError(p),
+            fue -> {
+                NotificacionUtil.exito(scene, p.getCodigo() + " se borró del inventario"
+                    + ProductoService.historialBorrado(fue).replace(" · con su historial: ", ", con su historial: "));
                 refreshing = true;
                 loadData();
             },

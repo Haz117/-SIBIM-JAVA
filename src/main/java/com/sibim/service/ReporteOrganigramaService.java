@@ -55,7 +55,16 @@ public class ReporteOrganigramaService extends ReporteService {
             DeviceRgb white   = new DeviceRgb(255, 255, 255);
 
             // ── Header band ────────────────────────────────────────────
-            Table header = new Table(new float[]{1f}).useAllAvailableWidth();
+            // With the logo (10-dic-2026: this report had none).
+            Table logo = logoSobreBlanco(92, 42);
+            Table header = logo != null
+                ? new Table(com.itextpdf.layout.properties.UnitValue.createPercentArray(new float[]{19, 81})).useAllAvailableWidth()
+                : new Table(new float[]{1f}).useAllAvailableWidth();
+            if (logo != null)
+                header.addCell(new com.itextpdf.layout.element.Cell().add(logo).setBackgroundColor(indigo)
+                    .setPadding(18).setPaddingRight(0)
+                    .setVerticalAlignment(com.itextpdf.layout.properties.VerticalAlignment.MIDDLE)
+                    .setBorder(com.itextpdf.layout.borders.Border.NO_BORDER));
             header.addCell(new com.itextpdf.layout.element.Cell()
                 .add(new Paragraph(orgName().toUpperCase())
                     .setFont(bold).setFontSize(9f).setFontColor(white).setMargin(0))

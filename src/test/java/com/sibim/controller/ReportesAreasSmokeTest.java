@@ -52,7 +52,8 @@ class ReportesAreasSmokeTest extends ControllerSmokeTestBase {
                         "las áreas no exportan hojas de cálculo: " + it.getText()));
             }
         assertEquals(List.of("Resguardos por resguardante", "Inventario General", "Inventario por área", "Distribución por Área",
-            "Alertas y pendientes", "Solicitud de Baja", "Dictamen Técnico de Baja"), titulos);
+            "Alertas y pendientes", "Solicitud de Baja", "Dictamen Técnico de Baja",
+            "Formularios PDF (trámites)"), titulos);   // they fill the forms; Patrimonio adds them (10-dic-2026)
     }
 
     /** A dirección does not see amounts: the chart of value per category

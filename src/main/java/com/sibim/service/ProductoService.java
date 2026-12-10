@@ -655,28 +655,26 @@ public class ProductoService {
         }
     }
 
-    /** How long a bien can be erased as registered by mistake (2-dic-2026). */
-    public static final int DIAS_PARA_BORRAR = 30;
-
-    /** Why {@code p} can't be erased as registered by mistake, or null when it can: only a new one
-     *  (registered in the last {@value #DIAS_PARA_BORRAR} days) still in the inventory. One with
-     *  history (movimientos, préstamos, comodatos, conteos) is refused by the database too. */
-    public static String porQueNoSeBorra(Producto p, LocalDateTime ahora) {
+    /** Why {@code p} can't be erased as registered by mistake, or null when it can. Since
+     *  10-dic-2026 («que se pueda siempre, pero solo Recursos Materiales») there is no time limit:
+     *  only a bien dado de baja stays, because its baja is part of the auditoría. */
+    public static String porQueNoSeBorra(Producto p) {
         if (p.isDadoDeBaja()) return "ya está dado de baja: su registro se queda para la auditoría";
-        if (p.getCreadoEn() == null || p.getCreadoEn().isBefore(ahora.minusDays(DIAS_PARA_BORRAR)))
-            return "se registró hace más de " + DIAS_PARA_BORRAR + " días: si ya no existe, dale de baja";
         return null;
     }
 
     /** A bien registered by mistake goes away, as if it never was (2-dic-2026: «por si me equivoco,
      *  cómo quito un bien que agregué»). If it went into a resguardo, it leaves it first with a note
-     *  (the resguardo is reprinted). Its número is not used again; the Auditoría keeps what it was. */
-    public void borrarPorError(Producto p) throws SQLException, ValidationException {
+     *  (the resguardo is reprinted). Its historial goes with it (a registro hecho mal has a wrong
+     *  history too). Its número is not used again; the Auditoría keeps what it was. Only
+     *  Recursos Materiales y Patrimonio (the administrator).
+     *  @return what went with it */
+    public ProductoRepository.HistorialBorrado borrarPorError(Producto p) throws SQLException, ValidationException {
         if (!SessionManager.isAdmin())
-            throw new ValidationException("Solo el administrador puede borrar un bien registrado por error");
+            throw new ValidationException("Solo Recursos Materiales y Patrimonio puede borrar un bien registrado por error");
         Producto actual = productoRepo.findById(p.getId())
             .orElseThrow(() -> new ValidationException("Ese bien ya no está en el inventario"));
-        String no = porQueNoSeBorra(actual, LocalDateTime.now());
+        String no = porQueNoSeBorra(actual);
         if (no != null) throw new ValidationException(actual.getCodigo() + " " + no);
         if (new com.sibim.repository.PrestamoRepository().existsActivoForProducto(actual.getId())
                 || new com.sibim.repository.ComodatoRepository().existsVigenteForProducto(actual.getId()))
@@ -693,19 +691,26 @@ public class ProductoService {
                     + ": quítalo desde Resguardos y vuelve a intentarlo");
             new ResguardoService().quitarBien(completo, renglon, "Se registró por error");
         }
-        try {
-            productoRepo.delete(actual.getId());
-        } catch (SQLException e) {
-            if ("23503".equals(e.getSQLState()))
-                throw new ValidationException("No se puede borrar " + actual.getCodigo()
-                    + ": ya tiene movimientos o conteos en su historial; si ya no existe, dale de baja");
-            throw e;
-        }
+        ProductoRepository.HistorialBorrado fue = productoRepo.borrarConSuHistorial(actual.getId());
         ProductosEnMemoria.invalidar();
         auditRepo.log("producto", actual.getId(), actual.getNombre(), "eliminar",
             "Bien borrado: se registró por error · número " + actual.getCodigo() + " · " + actual.getArea()
                 + (actual.getResguardante() != null && !actual.getResguardante().isBlank() ? " · " + actual.getResguardante() : "")
+                + (actual.getCreadoEn() != null ? " · registrado el " + FormatUtils.formatDate(actual.getCreadoEn().toLocalDate()) : "")
+                + historialBorrado(fue)
                 + " · su número no se vuelve a usar");
+        return fue;
+    }
+
+    /** « · con su historial: 3 movimientos, 1 conteo» — nothing when it had none. */
+    public static String historialBorrado(ProductoRepository.HistorialBorrado h) {
+        if (h == null || h.total() == 0) return "";
+        List<String> partes = new java.util.ArrayList<>();
+        if (h.movimientos() > 0) partes.add(FormatUtils.plural(h.movimientos(), "movimiento", "movimientos"));
+        if (h.conteos() > 0)     partes.add(FormatUtils.plural(h.conteos(), "conteo", "conteos"));
+        if (h.prestamos() > 0)   partes.add(FormatUtils.plural(h.prestamos(), "préstamo", "préstamos"));
+        if (h.comodatos() > 0)   partes.add(FormatUtils.plural(h.comodatos(), "comodato", "comodatos"));
+        return " · con su historial: " + String.join(", ", partes);
     }
 
     /** Formal baja patrimonial — this is the everyday "remove a bien from
