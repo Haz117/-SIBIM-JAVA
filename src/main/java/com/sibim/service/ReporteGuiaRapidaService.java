@@ -101,6 +101,18 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "Escribe parte del nombre o del área, sin importar acentos; con las flechas cambias de persona.",
             "Cada resguardo es una tarjeta y los vigentes ya vienen marcados. [Enter] o «Generar PDF»: varios salen "
                 + "juntos en un solo archivo."),
+        // 10-dic-2026: «el objetivo es llenar los PDF desde el sistema» (1.0.51).
+        tema("Llenar un formulario PDF", "Los PDF de trámites con campos, llenos con los datos de cada bien",
+            "Lo que SIBIM no llena queda en blanco para escribirlo a mano. Los formularios los sube Patrimonio: si te falta "
+                + "uno, llévale el PDF del trámite.",
+            "Les piden el formato del trámite de placas para 2 camionetas. En Reportes › «Formularios PDF (trámites)» › "
+                + "«Abrir», elige el de placas, «Elegir bienes y llenar…» y marca las 2: sale un solo PDF con una hoja llena "
+                + "para cada camioneta.",
+            "Reportes › «Formularios PDF (trámites)» › «Abrir».",
+            "A la izquierda elige el formulario: a la derecha salen sus campos y con qué dato se llena cada uno.",
+            "«Elegir bienes y llenar…», marca los bienes y confirma: sale una copia por bien en un solo PDF.",
+            "Con «Dejar los campos para corregir a mano» marcada se sigue escribiendo en el lector de PDF; desmárcala y lo "
+                + "escrito queda fijo, para imprimir."),
         tema("Pedir la baja de un bien", "Cuando ya no sirve, se perdió o se lo robaron",
             "La respuesta de Patrimonio la ves en tu Inicio, en «Tus solicitudes de baja». Si el área técnica revisó el "
                 + "bien, entrega también el «Dictamen Técnico de Baja» (está en Reportes).",
@@ -224,6 +236,29 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "«Guardar cambios» [Ctrl+S]. Si otros bienes de esa factura no tienen archivo, «Ponérselo a…» se la pone "
                 + "a ellos también.",
             "Para verla: doble clic en el bien › «Ver la factura (PDF)», o un clic en su hoja."),
+        // 10-dic-2026: the forms with fields of a trámite, uploaded by Patrimonio (1.0.51).
+        tema("Subir un formulario PDF", "El PDF de un trámite con campos, listo para que todas las áreas lo llenen",
+            "Solo sirven los PDF con campos para escribir en el lector de PDF, de hasta 10 MB. Los que solo abre Adobe "
+                + "Reader o tienen contraseña no se pueden: SIBIM dice por qué. Los campos con datos de una persona (CURP, "
+                + "teléfono…) quedan en blanco.",
+            "Llegó el formato del trámite de placas. «Agregar PDF…» y elígelo: en «No. de serie» SIBIM ya propone el número "
+                + "de serie del bien; en «Observaciones» elige «Un texto que siempre va…», escribe “Vehículo oficial” y "
+                + "pulsa «Guardar».",
+            "Reportes › «Formularios PDF (trámites)» › «Abrir» › «Agregar PDF…» y elige el PDF del trámite.",
+            "SIBIM lee sus campos y propone con qué dato se llena cada uno: revísalos en «Se llena con».",
+            "Cambia lo que no cuadre: otro dato, «Un texto que siempre va…» o «Lo dejo en blanco». «Buscar campo…» "
+                + "encuentra uno por su nombre.",
+            "«Guardar»: ya lo pueden llenar todas las computadoras, con sus bienes."),
+        // «que se pueda borrar siempre, pero solo Recursos Materiales» (1.0.51).
+        tema("Borrar un bien registrado por error", "Uno que se dio de alta dos veces o que nunca existió",
+            "Un bien que sí existió y ya no está no se borra: se da de baja. Uno dado de baja no se puede borrar. Borrar no se "
+                + "deshace y su número no se vuelve a usar.",
+            "La silla TES/45 se registró dos veces. En Bienes, clic derecho en TES/45 › «Borrar (lo registré por error)…» "
+                + "y «Borrar»: se va con su historial y la Auditoría guarda lo que era.",
+            "En Bienes, busca el bien y dale clic derecho.",
+            "«Borrar (lo registré por error)…»: dice qué pasa con su resguardo y su historial.",
+            "«Borrar». Si estaba en un resguardo, sale de él con una nota que dice que se registró por error: reimprime "
+                + "ese resguardo."),
         tema("Conteo físico", "Revisar que los bienes estén donde dice el sistema",
             "Si cierras la ventana el avance se guarda solo. Lo que nadie marcó queda «sin revisar», no como encontrado.",
             "En la bodega de Servicios Públicos: elige el área a la izquierda, escanea cada etiqueta con la pistola y a "

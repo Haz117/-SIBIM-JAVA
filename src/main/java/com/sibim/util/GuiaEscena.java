@@ -298,6 +298,29 @@ final class GuiaEscena {
         return pon(new Pieza(p, x, y, w, 112));
     }
 
+    /** A form of «Formularios PDF» (1.0.51): its icon, its name and how many fields SIBIM fills; it is
+     *  chosen like a row, with {@link #ilumina}. */
+    Fila formulario(double x, double y, double w, String nombre, String detalle) {
+        Label n = letra(nombre, 10.5, true, TINTA);
+        n.setLayoutX(28);
+        n.setLayoutY(2);
+        n.setMaxWidth(w - 34);
+        Label d = letra(detalle, 9, false, GRIS);
+        d.setLayoutX(28);
+        d.setLayoutY(18);
+        d.setMaxWidth(w - 34);
+        StackPane i = new StackPane(icono("mdi2f-file-document-edit-outline", 15, GUINDA));
+        i.setLayoutX(6);
+        i.setLayoutY(8);
+        Region luz = fondo(w, 34, ROSA, GUINDA, 7);
+        luz.setOpacity(0);
+        Pane p = new Pane(fondo(w, 34, "white", LINEA, 7), luz, i, n, d);
+        p.setPrefSize(w, 34);
+        Fila f = new Fila(p, x, y, w, 34);
+        f.luz = new Pieza(luz, x, y, w, 34);
+        return pon(f);
+    }
+
     /** A printed sheet, with its title and its lines. */
     Pieza hoja(double x, double y, double w, double h, String titulo) { return hoja(x, y, w, h, titulo, true); }
 

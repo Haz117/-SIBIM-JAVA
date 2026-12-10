@@ -165,6 +165,14 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.51 (10-dic-2026): the forms with fields of a trámite, erasing a bien registered by mistake, the logo
+        para(GuiaEscenas::abrirFormularios, "1. Abre los formularios");
+        para(GuiaEscenas::subirFormulario, "2. Sube el PDF del trámite");
+        para(GuiaEscenas::camposDelFormulario, "3. Revisa con qué se llena cada campo");
+        para(GuiaEscenas::llenarFormulario, "4. Elige los bienes y llénalo", "2. Elige los bienes y llénalo", "Formularios PDF para trámites");
+        para(GuiaEscenas::corregirOImprimir, "5. Corrígelo a mano o imprímelo", "3. Corrígelo a mano o imprímelo");
+        para(GuiaEscenas::borrarPorError, "Borrar un bien registrado por error");
+        para(GuiaEscenas::logoVisible, "El logo de Ixmiquilpan en todos los PDF");
     }
 
     // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
@@ -1712,6 +1720,187 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.51 (10-dic-2026) ──────────────────────────────────────────────────
+
+    /** The light blue of a field one can write in, as the PDF readers paint it. */
+    private static final String CAMPO_PDF = "#E8F0FE", CAMPO_PDF_BORDE = "#9DB7E5";
+
+    /** Reportes › Formatos › «Formularios PDF (trámites)» › «Abrir»: the forms on the left and, on choosing
+     *  one, what fills each of its fields. */
+    private static GuiaEscena abrirFormularios() {
+        GuiaEscena e = new GuiaEscena("en Reportes, «Formularios PDF (trámites)» › «Abrir»: a la izquierda los formularios y, al elegir uno, con qué se llena cada campo");
+        e.caja(12, 4, 388, 32, "white", LINEA, 8);
+        e.icono(20, 10, "mdi2f-form-select", 16, "#4F46E5");
+        e.texto(44, 9, 230, "Formularios PDF (trámites)", 11, true, TINTA);
+        Pieza abrir = e.boton(318, 7, 74, "Abrir", null, false);
+        Pieza ventana = e.oculto(e.caja(12, 42, 388, 88, FONDO, LINEA, 8));
+        Fila placas = e.oculto(e.formulario(20, 50, 176, "Trámite de placas", "12 campos · SIBIM llena 7"));
+        Fila uso = e.oculto(e.formulario(20, 88, 176, "Permiso de uso", "8 campos · SIBIM llena 5"));
+        String[] campos = {"No. de inventario", "Marca del equipo", "Fecha"};
+        String[] datos = {"Número", "Marca", "Fecha de hoy"};
+        Pieza[] campo = new Pieza[3], dato = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double y = 52 + i * 25;
+            campo[i] = e.oculto(e.texto(206, y, 96, campos[i], 9.5, false, TINTA));
+            dato[i] = e.oculto(e.chip(304, y, 90, datos[i], ROSA, GUINDA_D));
+        }
+        e.espera(300).clic(abrir).aparece(ventana)
+            .junto(() -> e.aparece(placas), () -> e.aparece(uso))
+            .espera(200).clic(placas).ilumina(placas)
+            .cascada(170,
+                () -> e.junto(() -> e.aparece(campo[0]), () -> e.aparece(dato[0])),
+                () -> e.junto(() -> e.aparece(campo[1]), () -> e.aparece(dato[1])),
+                () -> e.junto(() -> e.aparece(campo[2]), () -> e.aparece(dato[2])))
+            .late(dato[0]);
+        return e;
+    }
+
+    /** «Agregar PDF…» and the PDF of the trámite: SIBIM reads its fields and the form comes into the list. */
+    private static GuiaEscena subirFormulario() {
+        GuiaEscena e = new GuiaEscena("«Agregar PDF…» y el PDF del trámite: SIBIM lee sus campos y propone con qué dato se llena cada uno");
+        e.texto(14, 2, 160, "Formularios", 11, true, TINTA);
+        e.formulario(14, 24, 180, "Permiso de uso", "8 campos · SIBIM llena 5");
+        Fila nuevo = e.oculto(e.formulario(14, 62, 180, "Trámite de placas", "12 campos · SIBIM llena 7"));
+        Pieza agregar = e.boton(14, 102, 128, "Agregar PDF…", "mdi2p-plus", false);
+        Pieza carpeta = e.oculto(e.caja(206, 24, 194, 74, "white", LINEA, 8));
+        Pieza titulo = e.oculto(e.texto(216, 28, 170, "Descargas", 10, true, GRIS));
+        Fila archivo = e.oculto(e.fila(214, 54, 178, "PDF", "Placas.pdf", null));
+        Pieza leyendo = e.oculto(e.chip(206, 62, 194, "Leyendo los campos…", FONDO, GRIS));
+        Pieza aviso = e.aviso("SIBIM propone 7 campos", false);
+        e.espera(300).clic(agregar).junto(() -> e.aparece(carpeta), () -> e.aparece(titulo), () -> e.aparece(archivo))
+            .espera(200).clic(archivo).ilumina(archivo)
+            .junto(() -> e.desaparece(carpeta), () -> e.desaparece(titulo), () -> e.desaparece(archivo))
+            .aparece(leyendo).espera(400).desaparece(leyendo)
+            .sube(nuevo).aparece(aviso).late(nuevo);
+        return e;
+    }
+
+    /** Each field with «Se llena con»: one becomes a text that always goes, and «Guardar». */
+    private static GuiaEscena camposDelFormulario() {
+        GuiaEscena e = new GuiaEscena("en cada campo, «Se llena con» un dato del bien, un texto que siempre va o nada; «Guardar» lo deja igual en todas las computadoras");
+        e.texto(38, 0, 112, "Campo", 9.5, true, GRIS);
+        e.texto(158, 0, 150, "Se llena con", 9.5, true, GRIS);
+        String[] campos = {"No. de inventario", "Marca del equipo", "Observaciones"};
+        String[] datos = {"Número", "Marca", "Lo dejo en blanco"};
+        Pieza combo = null, dato = null;
+        for (int i = 0; i < 3; i++) {
+            double y = 20 + i * 28;
+            e.caja(10, y, 392, 26, "white", LINEA, 7);
+            e.icono(15, y + 4, "mdi2f-form-textbox", 14, GRIS);
+            e.texto(38, y + 4, 112, campos[i], 10.5, false, TINTA);
+            combo = e.caja(156, y + 3, 176, 20, FONDO, LINEA, 5);
+            dato = e.texto(162, y + 4, 150, datos[i], 10, true, TINTA);
+            e.icono(314, y + 4, "mdi2c-chevron-down", 12, GRIS);
+        }
+        Pieza fijo = e.oculto(e.caja(338, 79, 60, 20, "white", GUINDA, 5));
+        Pieza texto = e.oculto(e.texto(343, 80, 52, "NINGUNA", 10, true, TINTA));
+        Pieza guardar = e.boton(10, 106, 110, "Guardar", "mdi2c-content-save-outline", true);
+        // As the window says it once there is nothing left to save.
+        e.espera(300).clic(combo).cambia(dato, "Un texto que siempre va…")
+            .junto(() -> e.aparece(fijo), () -> e.aparece(texto)).late(texto)
+            .espera(250).clic(guardar).cambia(guardar, "Guardado").late(guardar);
+        return e;
+    }
+
+    /** The bienes are marked and «Llenar»: one copy per bien, with its data written, in one PDF. */
+    private static GuiaEscena llenarFormulario() {
+        GuiaEscena e = new GuiaEscena("se marcan los bienes y «Llenar»: una copia del formulario por bien, con sus datos ya escritos, todas en un solo PDF");
+        String[][] r = {{"TES/20", "ESCRITORIO"}, {"TES/21", "SILLA"}, {"TES/22", "ARCHIVERO"}};
+        Pieza[] casilla = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double y = 6 + i * 30;
+            casilla[i] = e.casilla(12, y + 5);
+            e.fila(36, y, 172, r[i][0], r[i][1], null);
+        }
+        Pieza llenar = e.boton(12, 100, 110, "Llenar", "mdi2f-file-pdf-box", true);
+        Pieza[] hoja = new Pieza[2];
+        Pieza[][] escrito = new Pieza[2][];
+        for (int i = 0; i < 2; i++) {
+            double x = 222 + i * 92;
+            hoja[i] = e.oculto(e.hoja(x, 6, 84, 96, "TRÁMITE", false));
+            escrito[i] = new Pieza[]{
+                e.oculto(e.caja(x + 5, 32, 74, 18, CAMPO_PDF, null, 3)),
+                e.oculto(e.caja(x + 5, 54, 74, 18, CAMPO_PDF, null, 3)),
+                e.oculto(e.caja(x + 5, 76, 74, 18, CAMPO_PDF, null, 3)),
+                e.oculto(e.texto(x + 9, 32, 68, r[i][0], 10, true, GUINDA)),
+                e.oculto(e.texto(x + 9, 54, 68, r[i][1], 9.5, false, TINTA))};
+        }
+        Pieza listo = e.oculto(e.chip(222, 108, 176, "1 PDF · 2 copias", VERDE_F, VERDE));
+        e.espera(300).clic(casilla[0]).marca(casilla[0]).clic(casilla[1]).marca(casilla[1])
+            .espera(150).clic(llenar);
+        for (int i = 0; i < 2; i++) {
+            Pieza[] cs = escrito[i];
+            e.sube(hoja[i]).junto(() -> e.aparece(cs[0]), () -> e.aparece(cs[1]), () -> e.aparece(cs[2]),
+                () -> e.aparece(cs[3]), () -> e.aparece(cs[4]));
+        }
+        e.aparece(listo).late(listo);
+        return e;
+    }
+
+    /** Marked, the PDF keeps its fields to write in; unmarked, what is written stays fixed, for printing. */
+    private static GuiaEscena corregirOImprimir() {
+        GuiaEscena e = new GuiaEscena("con «Dejar los campos para corregir a mano» marcada el PDF sale con sus campos para escribir; sin marcar, queda fijo para imprimir");
+        e.hoja(14, 4, 156, 126, "TRÁMITE DE PLACAS", false);
+        e.texto(22, 30, 140, "No. de inventario", 9, true, GRIS);
+        Pieza campo1 = e.caja(22, 47, 140, 20, CAMPO_PDF, CAMPO_PDF_BORDE, 3);
+        e.texto(27, 48, 130, "TES/20", 10, true, TINTA);
+        e.texto(22, 74, 140, "Observaciones", 9, true, GRIS);
+        Pieza campo2 = e.caja(22, 91, 140, 20, CAMPO_PDF, CAMPO_PDF_BORDE, 3);
+        Pieza obs = e.oculto(e.texto(27, 92, 130, "NINGUNA", 10, true, TINTA));
+        Pieza marcada = e.casilla(186, 12);
+        e.opacidadInicial(marcada, 1);
+        e.texto(208, 10, 200, "Dejar los campos para corregir a mano", 9.5, false, TINTA);
+        Pieza como = e.texto(208, 30, 200, "Se corrige en el lector de PDF", 9.5, false, GRIS);
+        Pieza imprimir = e.boton(208, 98, 100, "Imprimir", "mdi2p-printer", true);
+        e.espera(300).clic(campo2).aparece(obs).espera(300)
+            .clic(marcada)
+            .junto(() -> e.opacidad(marcada, 0, 140), () -> e.desaparece(campo1), () -> e.desaparece(campo2),
+                () -> e.cambia(como, "Lo escrito queda fijo, para imprimir"))
+            .espera(250).clic(imprimir).late(imprimir);
+        return e;
+    }
+
+    /** Right clic on the bien › «Borrar (lo registré por error)…», the question, and it is gone with its history. */
+    private static GuiaEscena borrarPorError() {
+        GuiaEscena e = new GuiaEscena("clic derecho en el bien › «Borrar (lo registré por error)…»: se borra con su historial, sin importar cuándo se registró");
+        e.fila(12, 8, 230, "TES/44", "ESCRITORIO", null);
+        Fila mal = e.fila(12, 38, 230, "TES/45", "SILLA REPETIDA", null);
+        Fila sigue = e.fila(12, 68, 230, "TES/46", "ARCHIVERO", null);
+        Pieza menu = e.oculto(e.caja(150, 58, 252, 56, "white", LINEA, 8));
+        Pieza editar = e.oculto(e.texto(162, 62, 230, "Editar", 10.5, false, TINTA));
+        Pieza borrar = e.oculto(e.texto(162, 86, 234, "Borrar (lo registré por error)…", 10.5, true, "#B91C1C"));
+        Pieza confirma = e.oculto(e.caja(150, 46, 252, 84, "white", LINEA, 8));
+        Pieza pregunta = e.oculto(e.texto(162, 52, 230, "¿Borrar TES/45?", 11, true, TINTA));
+        Pieza historial = e.oculto(e.texto(162, 72, 230, "Se va con 2 movimientos", 9.5, false, GRIS));
+        Pieza si = e.oculto(e.boton(162, 98, 100, "Borrar", "mdi2d-delete-outline", true));
+        Pieza aviso = e.aviso("Se borró TES/45", false);
+        e.espera(300).clic(mal).ilumina(mal)
+            .junto(() -> e.aparece(menu), () -> e.aparece(editar), () -> e.aparece(borrar))
+            .espera(200).clic(borrar)
+            .junto(() -> e.desaparece(menu), () -> e.desaparece(editar), () -> e.desaparece(borrar),
+                () -> e.aparece(confirma), () -> e.aparece(pregunta), () -> e.aparece(historial), () -> e.aparece(si))
+            .espera(250).clic(si)
+            .junto(() -> e.desaparece(confirma), () -> e.desaparece(pregunta), () -> e.desaparece(historial), () -> e.desaparece(si))
+            .desaparece(mal).lleva(sigue, 12, 38, 320).aparece(aviso);
+        return e;
+    }
+
+    /** The heading of the Solicitud de baja: the logo, lost on the guinda band, gets its white box. */
+    private static GuiaEscena logoVisible() {
+        GuiaEscena e = new GuiaEscena("en la solicitud y el dictamen de baja, el logo de Ixmiquilpan ya no se pierde en la franja guinda: va en un recuadro blanco");
+        e.caja(14, 6, 384, 122, "white", "#B9C4D3", 4);
+        e.caja(22, 14, 368, 50, GUINDA, null, 4);
+        Pieza perdido = e.icono(46, 22, "mdi2b-bank-outline", 30, GUINDA_D);
+        Pieza blanco = e.oculto(e.caja(28, 19, 70, 40, "white", null, 4));
+        Pieza logo = e.oculto(e.icono(46, 22, "mdi2b-bank-outline", 30, GUINDA));
+        e.texto(108, 20, 276, "SOLICITUD DE BAJA DE BIEN PATRIMONIAL", 10, true, "#FFFFFF");
+        e.texto(108, 40, 276, "H. Ayuntamiento de Ixmiquilpan", 9.5, false, "#F3D3DC");
+        for (int i = 0; i < 4; i++) e.caja(24, 76 + i * 12, i == 3 ? 180 : 364, 4, "#DDE4EC", null, 2);
+        e.espera(400).late(perdido).espera(250)
+            .junto(() -> e.aparece(blanco), () -> e.aparece(logo)).late(logo);
         return e;
     }
 }

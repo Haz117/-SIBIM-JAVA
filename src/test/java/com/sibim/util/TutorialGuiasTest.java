@@ -130,10 +130,11 @@ class TutorialGuiasTest extends ApplicationTest {
         for (String dice : List.of("«Factura (PDF)»", "«Elegir…»", "«Datos básicos»", "«Ver la factura (PDF)»", "«Ponérselo a…»",
                 "«Copiar datos de la misma factura»", "15 MB"))
             assertTrue(texto.contains(dice), dice);
+        // New in 1.0.50; since 1.0.51, of the version before.
         assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La factura del bien, en PDF")
-            && TutorialGuias.NUEVO.equals(p.grupo())));
+            && TutorialGuias.ANTERIOR.equals(p.grupo())));
         assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La clave SIACOR de cada bien")
-            && TutorialGuias.NUEVO.equals(p.grupo())));
+            && TutorialGuias.ANTERIOR.equals(p.grupo())));
 
         entrarComo(Rol.DIRECCION);
         assertFalse(TutorialGuias.disponibles().stream().anyMatch(x -> x.id().equals("factura-pdf")));
@@ -146,6 +147,37 @@ class TutorialGuiasTest extends ApplicationTest {
         String deSecretaria = TutorialGuias.novedades().pasos().stream().filter(p -> p.title().equals("La factura del bien, en PDF"))
             .flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", String::concat);
         assertTrue(deSecretaria.contains("Al dar de alta un bien"), "una secretaría la pone al dar de alta");
+    }
+
+    /** 10-dic-2026 (1.0.51): «el objetivo es llenar los PDF desde el sistema». Patrimonio uploads the forms and
+     *  says what fills each field; an área only fills them, and erasing a bien registered by mistake is not its. */
+    @Test
+    void laGuiaDeLosFormularios_patrimonioLosSube_yLasAreasLosLlenan() {
+        entrarComo(Rol.ADMIN);
+        TutorialGuias.Guia g = TutorialGuias.disponibles().stream().filter(x -> x.id().equals("formularios-pdf")).findFirst().orElseThrow();
+        assertEquals(List.of("1. Abre los formularios", "2. Sube el PDF del trámite", "3. Revisa con qué se llena cada campo",
+                "4. Elige los bienes y llénalo", "5. Corrígelo a mano o imprímelo"),
+            g.pasos().stream().map(TutorialGuias.Paso::title).toList());
+        String texto = g.pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
+        for (String dice : List.of("«Formularios PDF (trámites)»", "«Agregar PDF…»", "«Se llena con»", "«Un texto que siempre va…»",
+                "«Lo dejo en blanco»", "«Marcada siempre»", "«Buscar campo…»", "«Solo los que llena SIBIM»", "«Elegir bienes y llenar…»",
+                "«Llenar sin bien»", "«Dejar los campos para corregir a mano»", "«Llenar un formulario PDF…»", "10 MB"))
+            assertTrue(texto.contains(dice), dice);
+        List<String> nuevos = TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo()))
+            .map(TutorialGuias.Paso::title).toList();
+        assertEquals(List.of("Formularios PDF para trámites", "Borrar un bien registrado por error", "El logo de Ixmiquilpan en todos los PDF"), nuevos);
+
+        for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
+            entrarComo(rol);
+            TutorialGuias.Guia suya = TutorialGuias.disponibles().stream().filter(x -> x.id().equals("formularios-pdf")).findFirst().orElseThrow();
+            assertEquals(List.of("1. Abre los formularios", "2. Elige los bienes y llénalo", "3. Corrígelo a mano o imprímelo"),
+                suya.pasos().stream().map(TutorialGuias.Paso::title).toList(), rol.name());
+            String deArea = todas().stream().flatMap(x -> x.pasos().stream()).flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
+            for (String noEsSuyo : List.of("«Agregar PDF…»", "«Llenar un formulario PDF…»", "«Borrar (lo registré por error)…»", "Auditoría consolidada"))
+                assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
+            assertEquals(List.of("Formularios PDF para trámites", "El logo de Ixmiquilpan en todos los PDF"),
+                TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList());
+        }
     }
 
     @Test

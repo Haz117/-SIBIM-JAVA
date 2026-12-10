@@ -99,6 +99,9 @@ public class ReportesController {
         AnimationUtils.staggeredFadeInUp(List.of(periodCard, listaListados, listaFormatos), 300, 70);
         String abrir = com.sibim.session.NavigationContext.consumePendingAbrir();
         if ("resguardante".equals(abrir)) Platform.runLater(this::resguardoDePersona);
+        // The guides (F2) › «Abrir los formularios» (1.0.51).
+        if ("formularios".equals(abrir))
+            Platform.runLater(() -> com.sibim.controller.dialogs.FormulariosPdfDialog.abrir(spinner.getScene(), List.of()));
         // Inicio › Por hacer › «Ver su situación»: the report, ready.
         if ("vehiculos".equals(abrir)) Platform.runLater(() -> completo(() -> new com.sibim.service.ReporteSituacionVehiculosService()
             .exportPdf(productoService.getAll())).run());

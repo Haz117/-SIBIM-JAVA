@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.50";
+    public static final String VERSION_NOVEDADES = "1.0.51";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -93,6 +93,7 @@ final class TutorialGuias {
             g.add(conteoFisico());
             g.add(variosSeguidos());
             g.add(facturaEnPdf());
+            g.add(formulariosPdf());
             g.add(completarDatos());
             g.add(personasYSeries());
             g.add(etiquetas());
@@ -116,6 +117,8 @@ final class TutorialGuias {
             // 8-dic-2026: a secretaría registers its new bienes; a dirección doesn't.
             if (com.sibim.session.Permisos.daDeAltaBienes()) g.add(darDeAltaUnBien());
             g.add(resguardoDePersona());
+            // 10-dic-2026: an área fills the forms Patrimonio uploaded, with its own bienes.
+            g.add(formulariosPdf());
             g.add(pedirBaja());
             g.add(recibirBienes());
         }
@@ -127,47 +130,41 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la factura de cada bien en PDF, guardada en el bien y a un clic, la clave SIACOR de cada bien en su ficha técnica, y que al volver el internet SIBIM se conecta solo y sube lo capturado. Después, lo de la versión anterior: las secretarías dan de alta sus bienes nuevos y te avisa la campana, la ventana que sale al hacer un PDF, con su hoja a la vista, y las gráficas de Reportes, de un vistazo",
+                "Primero, lo de esta versión: los formularios PDF de los trámites, que SIBIM llena con los datos de cada bien; borrar un bien registrado por error sin importar cuándo se registró; y el logo de Ixmiquilpan, que ya se ve en todos los PDF. Después, lo de la versión anterior: la factura de cada bien en PDF, la clave SIACOR en su ficha técnica y que al volver el internet SIBIM se conecta solo",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
-                "Lo de la 1.0.42 ya está en «Pantallas más claras» (F2); lo de la 1.0.41, en «Bienes y las listas, con dibujos»; lo de la 1.0.40, en «Préstamos, encargados y actas»; lo de la 1.0.38 y la 1.0.39, en «Fotos, facturas y datos de una vez» y «Pantallas más claras»; lo de antes, en las guías por tema"));
+                "Lo de la 1.0.43 a la 1.0.48 ya está en sus guías (F2): las secretarías que dan de alta, en «Las áreas: cuentas, avance y avisos»; la ventana del PDF y las gráficas, en «Formatos y reportes». Lo de la 1.0.42, en «Pantallas más claras»; lo de la 1.0.41, en «Bienes y las listas, con dibujos»; lo de antes, en las guías por tema"));
+            // 10-dic-2026: 1.0.51, «agrega PDF con campos AcroForms… el objetivo es llenar los PDF desde el sistema».
+            p.add(probar(formulariosPdfNuevos(true), "Abrir los formularios", abrir("reportes", "formularios")));
+            // «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden».
+            p.add(probar(borrarPorError(), "Abrir Bienes", ir("productos")));
+            // «los PDF, algunos se pierden: la parte de Ixmiquilpan».
+            p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));
+            int deEstaVersion = p.size();
             // 9-dic-2026: 1.0.50, «un apartado para agregar la factura en formato PDF en los bienes» and the clave SIACOR.
             p.add(probar(facturaEnPdfNueva(true), "Abrir Bienes", ir("productos")));
             p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
             p.add(cuandoVuelveElInternet());
-            int deEstaVersion = p.size();
-            // 8-dic-2026: 1.0.48, «que los secretarios puedan subir bienes, los directores no».
-            p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Las secretarías dan de alta sus bienes", "productos", null,
-                "Las cuentas de las secretarías (y Presidencia) ya tienen «Nuevo Bien»: dan de alta lo que les llega, en su secretaría o en sus direcciones; las direcciones no",
-                "Llenan todo, como tú; el número lo pone SIBIM con las letras del área, y la etiqueta la sigues pegando y marcando tú",
-                "Te llega el aviso en la campana y en «Por hacer»: «Ver el bien» y «Revisado»; si son varios, «Todos revisados». Lo que no cuadre lo corriges en Bienes, como siempre",
-                "Después del alta ellas solo cambian ubicación, estado físico, descripción y fotos"),
-                "Abrir Bienes", ir("productos")));
-            // 7-dic-2026: 1.0.43, the window after a PDF («haz la A y ponle la hoja del B»).
-            p.add(probar(ventanaDelPdf(
-                "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas, por ambos lados) y lo manda directo; si la hoja no cabe en el papel, se ajusta como en el visor",
-                "«Guardar como…» propone «Resguardo 07-12-2026.pdf» (ya no el nombre con números), abre en la última carpeta que usaste y dice ahí mismo dónde quedó, con «Ver en la carpeta»",
-                "En Excel, «Abrir en Excel» va primero; «Ver en la carpeta» y «Copiar ruta» están en «Más»"),
-                "Abrir Reportes", ir("reportes")));
-            // 7-dic-2026: the charts of Reportes («se ven viejas y anticuadas»; she liked the C).
-            p.add(probar(graficasDeUnVistazo(true), "Abrir Reportes", ir("reportes")));
-            // What is new (1.0.50) and what came in 1.0.43 to 1.0.49; 1.0.42 is in «Pantallas más claras» (F2).
+            // What is new (1.0.51) and what came in 1.0.50; 1.0.43 to 1.0.48 are in their guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la factura de tus bienes en PDF, a un clic, su clave SIACOR, y que al volver el internet SIBIM se conecta solo y sube lo capturado. Después, lo de las versiones anteriores: "
-                    + (com.sibim.session.Permisos.daDeAltaBienes() ? "ya das de alta los bienes nuevos de tu secretaría, la ventana" : "la ventana")
-                    + " que sale al hacer un PDF, con su hoja a la vista y «Imprimir» que imprime, las gráficas de Reportes, de un vistazo, las pantallas sin rayas de color a los lados, la serie de cada bien en el Inventario por Área y el instalador en español",
+                "Primero, lo de esta versión: los formularios PDF de los trámites, que SIBIM llena con los datos de tus bienes, y el logo de Ixmiquilpan, que ya se ve en la solicitud y el dictamen de baja. Después, lo de las versiones anteriores: la factura de tus bienes en PDF, su clave SIACOR, que al volver el internet SIBIM se conecta solo"
+                    + (com.sibim.session.Permisos.daDeAltaBienes() ? ", que ya das de alta los bienes nuevos de tu secretaría" : "")
+                    + ", la ventana que sale al hacer un PDF, con su hoja a la vista, las gráficas de Reportes, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 10-dic-2026: 1.0.51 (erasing a bien registered by mistake is only Patrimonio's).
+            p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
+            p.add(probar(logoEnLosPdf(false), "Abrir Reportes", ir("reportes")));
+            int deEstaVersionArea = p.size();
             // 9-dic-2026: 1.0.50.
             p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
             p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
             p.add(cuandoVuelveElInternet());
-            int deEstaVersionArea = p.size();
             // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
             if (com.sibim.session.Permisos.daDeAltaBienes())
                 p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Das de alta los bienes de tu secretaría", "productos", "#btnNuevoBien",
@@ -234,6 +231,80 @@ final class TutorialGuias {
             enGrupo(p, deEstaVersionArea, p.size(), ANTERIOR);
         }
         return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
+    }
+
+    /** 10-dic-2026, 1.0.51: «agrega PDF con campos AcroForms, son como para trámites de visa o formularios; el
+     *  objetivo es llenar los PDF desde el sistema». Patrimonio uploads them; every account fills them. */
+    private static Paso formulariosPdfNuevos(boolean patrimonio) {
+        List<String> b = new ArrayList<>();
+        if (patrimonio) {
+            b.add("Reportes › Formatos › «Formularios PDF (trámites)»: el PDF de un trámite que trae campos para escribir en el lector de PDF lo subes una sola vez, con «Agregar PDF…»");
+            b.add("SIBIM lee sus campos y propone con qué dato se llena cada uno (número, descripción, marca, serie, área, resguardante, factura, fecha…); en «Se llena con» eliges otro, un texto que siempre va o lo dejas en blanco");
+            b.add("Se llena con los bienes que elijas: una copia por bien en un solo PDF, para corregir a mano o fijo para imprimir. En Bienes, clic derecho › «Llenar un formulario PDF…» lo llena con los que marcaste");
+            b.add("Las áreas también lo llenan, con sus bienes; subir, cambiar y quitar formularios es tuyo");
+        } else {
+            b.add("Reportes › Formatos › «Formularios PDF (trámites)»: los PDF de trámites que subió Patrimonio, con campos para llenar");
+            b.add("Eliges el formulario y tus bienes: SIBIM escribe en sus campos los datos de cada bien (número, descripción, serie, área, resguardante…), una copia por bien en un solo PDF");
+            b.add("Lo que SIBIM no llena queda en blanco para escribirlo a mano; subir un formulario o cambiar con qué se llena es de Patrimonio");
+        }
+        b.add("Los pasos, uno por uno, en la guía «Llenar un formulario PDF» (F2)");
+        return paso("mdi2f-form-select", GUINDA, GUINDA_D, "Formularios PDF para trámites", "reportes", "#listaFormatos", b.toArray(new String[0]));
+    }
+
+    /** 10-dic-2026, 1.0.51: «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden». */
+    private static Paso borrarPorError() {
+        return paso("mdi2d-delete-outline", GUINDA, GUINDA_D, "Borrar un bien registrado por error", "productos", "#table",
+            "En Bienes, clic derecho en el bien › «Borrar (lo registré por error)…»: ya no hay plazo de 30 días, se borra sin importar cuándo se registró",
+            "Solo la cuenta de Recursos Materiales y Patrimonio puede hacerlo; las áreas no ven esa opción",
+            "Se va con su historial (movimientos, préstamos, comodatos y conteos); si estaba en un resguardo, sale de él con una nota",
+            "Auditoría guarda quién lo borró, cuándo se había registrado y cuánto historial se fue con él",
+            "Un bien que sí existió y ya no está no se borra: se da de baja, para que quede su registro");
+    }
+
+    /** 10-dic-2026, 1.0.51: «los PDF, algunos se pierden: la parte de Ixmiquilpan». */
+    private static Paso logoEnLosPdf(boolean patrimonio) {
+        List<String> b = new ArrayList<>(List.of(
+            "En la Solicitud de baja y el Dictamen técnico de baja, el logo de Ixmiquilpan iba sobre la franja guinda y no se veía: ahora va en un recuadro blanco dentro de la franja",
+            "El título de esos dos formatos cabe en un solo renglón, llenos o en blanco"));
+        if (patrimonio) b.add("La Auditoría consolidada y el Organigrama en PDF ya traen el logo; antes salían sin él");
+        b.add("Los demás formatos ya lo traían y se quedan igual");
+        return paso("mdi2b-bank-outline", GUINDA, GUINDA_D, "El logo de Ixmiquilpan en todos los PDF", "reportes", "#listaFormatos", b.toArray(new String[0]));
+    }
+
+    /** 10-dic-2026: the forms with fields of a trámite (AcroForm), filled from SIBIM (1.0.51). Patrimonio
+     *  uploads them and says what fills each field; every account fills them with its bienes. */
+    private static Guia formulariosPdf() {
+        boolean patrimonio = SessionManager.isAdmin();
+        List<Paso> p = new ArrayList<>();
+        p.add(probar(paso("mdi2f-form-select", GUINDA, GUINDA_D, "1. Abre los formularios", "reportes", "#listaFormatos",
+            "Reportes › Formatos › «Formularios PDF (trámites)» › «Abrir»"
+                + (patrimonio ? "; o en Bienes, marca los bienes y clic derecho › «Llenar un formulario PDF…»" : ""),
+            "A la izquierda, los formularios que " + (patrimonio ? "subiste" : "subió Patrimonio") + ": cada uno dice cuántos campos tiene y cuántos llena SIBIM",
+            "Elige uno: a la derecha salen sus campos, en el orden de la hoja, y con qué se llena cada uno"),
+            "Abrir los formularios", abrir("reportes", "formularios")));
+        if (patrimonio) {
+            p.add(paso("mdi2f-file-upload-outline", GUINDA, GUINDA_D, "2. Sube el PDF del trámite", "reportes", "#listaFormatos",
+                "«Agregar PDF…» y elige el PDF del trámite: el que trae campos para escribir en el lector de PDF (hasta 10 MB)",
+                "SIBIM lee sus campos y propone con qué dato se llena cada uno, por el nombre del campo; los que piden datos de una persona (CURP, teléfono, fecha de nacimiento…) los deja en blanco",
+                "Si el PDF no tiene campos, tiene contraseña o es de los que solo abre Adobe Reader, SIBIM te dice por qué no se puede",
+                "Arriba, a la derecha, le cambias el nombre; «Ver el PDF» abre el original"));
+            p.add(paso("mdi2f-format-list-checks", GUINDA, GUINDA_D, "3. Revisa con qué se llena cada campo", "reportes", "#listaFormatos",
+                "En cada campo, «Se llena con»: un dato del bien, de dónde está, del vehículo o del municipio (la fecha de hoy, el RFC, quién elabora…)",
+                "«Un texto que siempre va…» pone lo mismo en todas las copias; «Lo dejo en blanco», para escribirlo a mano. Una casilla: «Marcada siempre» o «Sin marcar»",
+                "«Buscar campo…» encuentra uno por su nombre, y «Solo los que llena SIBIM» enseña solo esos",
+                "«Guardar»: así se llena en todas las computadoras; las áreas lo usan, pero no lo cambian"));
+        }
+        p.add(paso("mdi2f-file-pdf-box", GUINDA, GUINDA_D, (patrimonio ? "4." : "2.") + " Elige los bienes y llénalo", "reportes", "#listaFormatos",
+            "«Elegir bienes y llenar…»: marca " + (patrimonio ? "los bienes" : "tus bienes") + " y SIBIM llena una copia del formulario por bien, todas en un solo PDF",
+            patrimonio
+                ? "Si lo abriste desde Bienes, el botón ya dice «Llenar con los 3»; desde Reportes, «Llenar sin bien» saca una copia solo con los datos del municipio y la fecha"
+                : "«Llenar sin bien» saca una copia solo con los datos del municipio y la fecha",
+            "Lo que SIBIM no llena queda en blanco, para escribirlo a mano"));
+        p.add(paso("mdi2p-printer", VERDE, VERDE_D, (patrimonio ? "5." : "3.") + " Corrígelo a mano o imprímelo", "reportes", "#listaFormatos",
+            "Abajo, «Dejar los campos para corregir a mano» viene marcada: el PDF sale con sus campos, y en el lector de PDF se corrige o se completa",
+            "Desmárcala y lo escrito queda fijo en la hoja, listo para imprimir",
+            "Al terminar sale la ventana del PDF, con su hoja a la vista: «Imprimir», «Guardar como…» o «Abrir»"));
+        return new Guia("formularios-pdf", "Llenar un formulario PDF", "Los trámites con campos, llenos con los datos de cada bien", "mdi2f-form-select", p);
     }
 
     /** 9-dic-2026, 1.0.50: «un apartado para agregar la factura en formato PDF en los bienes». An área
@@ -1257,6 +1328,13 @@ final class TutorialGuias {
     /** Was in Novedades until 1.0.28 (steps of 1.0.25 and before), now a guide of its own. */
     private static Guia areasYAvance() {
         List<Paso> p = new ArrayList<>();
+            // 8-dic-2026: 1.0.48, «que los secretarios puedan subir bienes, los directores no» (in Novedades until 1.0.50).
+            p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Las secretarías dan de alta sus bienes", "productos", null,
+                "Las cuentas de las secretarías (y Presidencia) tienen «Nuevo Bien»: dan de alta lo que les llega, en su secretaría o en sus direcciones; las direcciones no",
+                "Llenan todo, como tú; el número lo pone SIBIM con las letras del área, y la etiqueta la sigues pegando y marcando tú",
+                "Te llega el aviso en la campana y en «Por hacer»: «Ver el bien» y «Revisado»; si son varios, «Todos revisados». Lo que no cuadre lo corriges en Bienes, como siempre",
+                "Después del alta ellas solo cambian ubicación, estado físico, descripción y fotos"),
+                "Abrir Bienes", ir("productos")));
             p.add(paso("mdi2s-stairs-up", VERDE, VERDE_D, "Avance de las áreas", "organigrama", "#btnAvanceAreas",
                 "Cada área da tres pasos: 1 entrar a SIBIM, 2 revisar sus bienes y llenar lo que falte, 3 confirmar sus etiquetas",
                 "En el organigrama cada área lleva sus pasos 1·2·3; verde es hecho, dorado es a medias",
@@ -1381,6 +1459,13 @@ final class TutorialGuias {
     /** Was in Novedades until 1.0.28 (steps of 1.0.25 and before), now a guide of its own. */
     private static Guia formatosYReportes() {
         List<Paso> p = new ArrayList<>();
+            // 7-dic-2026: 1.0.43, the window after a PDF and the charts of Reportes (in Novedades until 1.0.50).
+            p.add(probar(ventanaDelPdf(
+                "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas, por ambos lados) y lo manda directo; si la hoja no cabe en el papel, se ajusta como en el visor",
+                "«Guardar como…» propone «Resguardo 07-12-2026.pdf», abre en la última carpeta que usaste y dice ahí mismo dónde quedó, con «Ver en la carpeta»",
+                "En Excel, «Abrir en Excel» va primero; «Ver en la carpeta» y «Copiar ruta» están en «Más»"),
+                "Abrir Reportes", ir("reportes")));
+            p.add(probar(graficasDeUnVistazo(true), "Abrir Reportes", ir("reportes")));
             p.add(paso("mdi2m-magnify", GUINDA, GUINDA_D, "Busca un reporte", "reportes", "#buscarReporte",
                 "Arriba en Reportes escribe lo que necesitas: vehículos, baja, resguardo, CONAC…",
                 "Encuentra también lo que está dentro de un menú, como el resguardo de cada vehículo",
