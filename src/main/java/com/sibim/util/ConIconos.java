@@ -141,7 +141,8 @@ public final class ConIconos {
             // setIconColor lost to the theme's own color for every icon.
             if (hex != null) {
                 setStyle("-fx-background-color: " + rgba(hex, 0.13) + "; -chip-color: "
-                    + AppColors.legibleSobreBlanco(hex.matches("#[0-9A-Fa-f]{6}") ? hex : SIN_COLOR) + ";");
+                    + AppColors.legibleSobreTinte(hex.matches("#[0-9A-Fa-f]{6}") ? hex : SIN_COLOR, 0.13,
+                        AppColors.CONTRASTE_ICONO) + ";");
                 dibujo.getStyleClass().setAll("ikonli-font-icon", "dl-chip-icono-color");
             } else {
                 setStyle(null);

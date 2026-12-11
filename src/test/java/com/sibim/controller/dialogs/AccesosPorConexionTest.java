@@ -39,4 +39,32 @@ class AccesosPorConexionTest {
     void sinEquipos_nadaQueDecir() {
         assertNull(AccesosEquipoDialog.porConexion(List.of(new Cuenta("x", "X", "A", true, List.of()))));
     }
+
+    /** 11-dic-2026 (sample «B»): the four numbers on top of the window. */
+    @Test
+    void elResumen_cuentaCadaPcUnaVez_ySoloLasCuentasActivas() {
+        List<Cuenta> cuentas = List.of(
+            new Cuenta("patrimonio", "Patrimonio", "Recursos Materiales", true, List.of(
+                new Equipo("PC-1", AHORA.minusHours(1), "1.0.56", Tipo.PATRIMONIO),
+                new Equipo("PC-2", AHORA.minusDays(2), "1.0.47", null)), "admin"),
+            new Cuenta("tesoreria", "Tesorería", "Tesorería Municipal", true, List.of(
+                new Equipo("pc-2", AHORA.minusDays(1), "1.0.47", null)), "secretario"),
+            new Cuenta("archivo", "Archivo", "Archivo Municipal", true, List.of(), "direccion"),
+            new Cuenta("vieja", "Vieja", "X", false, List.of(), "direccion"));
+        var r = AccesosEquipoDialog.resumen(cuentas, AHORA);
+        assertEquals(2, r.entraron());
+        assertEquals(3, r.activas());
+        assertEquals(2, r.computadoras(), "PC-2 y pc-2 son la misma");
+        assertEquals(1, r.sinIngreso(), "la cuenta desactivada no cuenta");
+        assertEquals(1, r.sinDato());
+    }
+
+    @Test
+    void hace_comoSeDice() {
+        LocalDateTime ahora = LocalDateTime.of(2026, 12, 11, 9, 0);
+        assertEquals("hoy", AccesosEquipoDialog.hace(ahora.minusHours(8), ahora));
+        assertEquals("ayer", AccesosEquipoDialog.hace(ahora.minusHours(10), ahora));
+        assertEquals("hace 5 días", AccesosEquipoDialog.hace(ahora.minusDays(5), ahora));
+        assertEquals("—", AccesosEquipoDialog.hace(null, ahora));
+    }
 }

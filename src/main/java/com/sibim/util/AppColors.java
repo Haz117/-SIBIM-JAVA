@@ -52,6 +52,47 @@ public final class AppColors {
             (int) Math.round(c.getGreen() * 255), (int) Math.round(c.getBlue() * 255));
     }
 
+    /** WCAG: what a text needs (4.5:1) and what an icon or a big bold text needs (3:1). */
+    public static final double CONTRASTE_TEXTO = 4.5, CONTRASTE_ICONO = 3.0;
+
+    /**
+     * A color drawn on a light tint of itself — a categoría's name in its pill, its icon in its
+     * circle — darkened, keeping its hue, until it reaches {@code minimo} against that tint.
+     * 11-dic-2026: measured against white only, «Cómputo» (#3B82F6) read 3.23:1 in Bienes and the
+     * icon of Activos Biológicos (#0EA070) 2.87:1 in Categorías: the tint behind takes contrast.
+     *
+     * @param alfa how much of the color the tint behind has (the pill 0.08, the circle 0.17)
+     */
+    public static String legibleSobreTinte(String hex, double alfa, double minimo) {
+        javafx.scene.paint.Color c;
+        try { c = javafx.scene.paint.Color.web(hex); }
+        catch (IllegalArgumentException | NullPointerException e) { return hex; }
+        javafx.scene.paint.Color fondo = javafx.scene.paint.Color.WHITE.interpolate(
+            javafx.scene.paint.Color.color(c.getRed(), c.getGreen(), c.getBlue()), alfa);
+        if (contraste(c, fondo) >= minimo) return hex;
+        for (int i = 0; i < 40 && contraste(c, fondo) < minimo; i++) c = c.deriveColor(0, 1, 0.93, 1);
+        return String.format("#%02X%02X%02X", (int) Math.round(c.getRed() * 255),
+            (int) Math.round(c.getGreen() * 255), (int) Math.round(c.getBlue() * 255));
+    }
+
+    /** The WCAG contrast between two colors (1 to 21). */
+    public static double contraste(javafx.scene.paint.Color a, javafx.scene.paint.Color b) {
+        double la = luminancia(a), lb = luminancia(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    private static double luminancia(javafx.scene.paint.Color c) {
+        double[] v = {c.getRed(), c.getGreen(), c.getBlue()};
+        for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.03928 ? v[i] / 12.92 : Math.pow((v[i] + 0.055) / 1.055, 2.4);
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+
+    /** A color with its transparency, for CSS: «#9F2241» plus «14» was only good for six-digit colors. */
+    public static String rgba(javafx.scene.paint.Color c, double alfa) {
+        return String.format(java.util.Locale.ROOT, "rgba(%d,%d,%d,%.3f)",
+            (int) Math.round(c.getRed() * 255), (int) Math.round(c.getGreen() * 255), (int) Math.round(c.getBlue() * 255), alfa);
+    }
+
     static double contrasteConBlanco(javafx.scene.paint.Color c) {
         double[] v = {c.getRed(), c.getGreen(), c.getBlue()};
         for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.03928 ? v[i] / 12.92 : Math.pow((v[i] + 0.055) / 1.055, 2.4);

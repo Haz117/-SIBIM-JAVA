@@ -406,4 +406,31 @@ class MovimientoServiceTest {
         service.confirmarRecepcion(t, true);
         verify(mockMovimientoRepo).confirmarRecepcion("m-7", "Contraloría");
     }
+
+    /** 11-dic-2026: 75 transfers of two separaciones de área waited for an acuse nobody signs —
+     *  the bienes didn't move. Patrimonio marks them «sin entrega física»; an área can't. */
+    @Test void unaSeparacionDeArea_seMarcaSinEntrega_soloPatrimonio() throws Exception {
+        Movimiento t = new Movimiento();
+        t.setId("m-8"); t.setProductoNombre("Báscula"); t.setAreaDestino("Rastro Municipal");
+        t.setMotivo("Separación de Rastro Municipal de Servicios Municipales");
+        assertTrue(MovimientoService.esSeparacion(t));
+        Movimiento aMano = new Movimiento();
+        aMano.setMotivo("Separación del Mercado Municipal de Reglamentos, Comercio y Espectáculos");
+        assertTrue(MovimientoService.esSeparacion(aMano), "las del 7 y 13-nov se escribieron «del»");
+        Movimiento otra = new Movimiento();
+        otra.setMotivo("REASIGNACIÓN");
+        assertFalse(MovimientoService.esSeparacion(otra));
+        when(mockMovimientoRepo.confirmarRecepcion(any(), any())).thenReturn(true);
+
+        SessionManager.setCurrentUser(admin);
+        service.marcarSinEntrega(t);
+        verify(mockMovimientoRepo).confirmarRecepcion("m-8", "Sin entrega física (separación de área) · Admin");
+        verify(mockAuditRepo).log(eq("movimiento"), eq("m-8"), eq("Báscula"), eq("transferencia_recibida"),
+            argThat(d -> d.contains("sin entrega física")));
+
+        Usuario area = new Usuario(); area.setId("u-ra"); area.setNombre("Rastro"); area.setRol(Rol.DIRECCION);
+        area.setArea("Rastro Municipal");
+        SessionManager.setCurrentUser(area);
+        assertThrows(SecurityException.class, () -> service.marcarSinEntrega(t));
+    }
 }

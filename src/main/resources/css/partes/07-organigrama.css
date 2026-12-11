@@ -132,6 +132,11 @@
     -fx-font-size: 12px;
     -fx-text-fill: sibim-slate-500;
 }
+.org-product-cat { -fx-icon-size: 15; -fx-icon-color: -cat-color; }
+.org-product-stock { -fx-graphic-text-gap: 5; }
+.org-product-stock .ikonli-font-icon { -fx-icon-size: 14; -fx-icon-color: #64748B; }
+.org-product-sin-quien { -fx-text-fill: #B45309; }
+.org-product-sin-quien .ikonli-font-icon { -fx-icon-color: #B45309; }
 
 /* ─── Organigrama child-area card hover ─── */
 .org-child-header {

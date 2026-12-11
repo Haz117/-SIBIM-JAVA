@@ -275,9 +275,10 @@ final class ProductosCeldas {
                 String hex = p != null && p.getCategoriaColor() != null && !p.getCategoriaColor().isBlank()
                     ? p.getCategoriaColor() : SIN_COLOR;
                 Color color = color(hex);
-                String legible = AppColors.legibleSobreBlanco(hex);
+                // Each against the tint behind it (11-dic-2026: «Cómputo» read 3.23:1 measured on white).
+                String legible = AppColors.legibleSobreTinte(hex, 0.08, AppColors.CONTRASTE_TEXTO);
                 icono.setIconLiteral(CategoriaIcons.literalFor(value));
-                icono.setIconColor(Color.web(legible));
+                icono.setIconColor(Color.web(AppColors.legibleSobreTinte(hex, 0.17, AppColors.CONTRASTE_ICONO)));
                 bola.setStyle("-fx-background-color: " + rgba(color, 0.17) + "; -fx-background-radius: 99;");
                 pildora.setStyle("-fx-background-color: " + rgba(color, 0.08) + ";");
                 nombre.setText(CategoriaCorta.de(value));
@@ -297,8 +298,7 @@ final class ProductosCeldas {
 
     /** A color with its transparency, for CSS: «#9F2241» plus «14» was only good for six-digit colors. */
     static String rgba(Color c, double alfa) {
-        return String.format(java.util.Locale.ROOT, "rgba(%d,%d,%d,%.3f)",
-            (int) Math.round(c.getRed() * 255), (int) Math.round(c.getGreen() * 255), (int) Math.round(c.getBlue() * 255), alfa);
+        return AppColors.rgba(c, alfa);
     }
 
     // ── Quién lo tiene: initials, name (opens the person), building + área ────────────────
@@ -479,14 +479,8 @@ final class ProductosCeldas {
                     return;
                 }
                 setText(null);
-                String clase = claseDeEstado(e);
-                pildora.getStyleClass().setAll("bien-estado", clase);
-                icono.setIconLiteral(switch (clase) {
-                    case "bien-estado-bueno" -> "mdi2c-check-circle-outline";
-                    case "bien-estado-regular" -> "mdi2a-alert-outline";
-                    case "bien-estado-malo" -> "mdi2c-close-circle-outline";
-                    default -> "mdi2h-help-circle-outline";
-                });
+                pildora.getStyleClass().setAll("bien-estado", claseDeEstado(e));
+                icono.setIconLiteral(com.sibim.util.EstadoFisico.icono(e));
                 texto.setText(e);
                 setAccessibleText("Estado físico: " + e);
                 setGraphic(pildora);
@@ -501,12 +495,6 @@ final class ProductosCeldas {
     }
 
     static String claseDeEstado(String estado) {
-        String u = estado == null ? "" : estado.strip().toUpperCase(java.util.Locale.ROOT);
-        return switch (u) {
-            case "BUENO", "EXCELENTE", "NUEVO" -> "bien-estado-bueno";
-            case "REGULAR" -> "bien-estado-regular";
-            case "MALO", "DEFICIENTE" -> "bien-estado-malo";
-            default -> "bien-estado-otro";
-        };
+        return com.sibim.util.EstadoFisico.clase(estado);
     }
 }

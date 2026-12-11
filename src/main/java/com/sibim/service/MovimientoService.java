@@ -296,6 +296,33 @@ public class MovimientoService {
                 + (enPapel ? " · con el acuse firmado en papel" : ""));
     }
 
+    /** What a transfer of a separación de área says it was received as. */
+    public static final String SIN_ENTREGA = "Sin entrega física (separación de área)";
+
+    /** A transfer made by «Separar área» ({@link SepararArea#motivo}: «Separación de …») or by hand
+     *  before it existed (7 and 13-nov-2026: «Separación del Rastro Municipal de …»). */
+    public static boolean esSeparacion(Movimiento m) {
+        return m != null && m.getMotivo() != null
+            && m.getMotivo().strip().matches("(?is)separaci[oó]n del? .*");
+    }
+
+    /**
+     * 11-dic-2026: the transfers of a separación de área moved nothing — the bienes stayed where
+     * they were, only their área changed (Rastro 40 on 7-nov, Mercado 35 on 13-nov) — so nobody
+     * was ever going to sign an acuse, and 75 of the 138 «Por recibir» waited for ever. Patrimonio
+     * marks them received «sin entrega física»; «Separar área» does it by itself from now on.
+     */
+    public void marcarSinEntrega(Movimiento m) throws SQLException, ValidationException {
+        if (com.sibim.db.DatabaseConfig.isOfflineMode()) throw new ValidationException(RECIBIR_REQUIERE_CONEXION);
+        if (!SessionManager.isAdmin()) throw new SecurityException(SOLO_ADMIN_MOVIMIENTOS);
+        var yo = SessionManager.getCurrentUser();
+        if (yo == null) throw new IllegalStateException("No hay sesión activa");
+        if (!movimientoRepo.confirmarRecepcion(m.getId(), SIN_ENTREGA + " · " + yo.getNombre()))
+            throw new ValidationException("Esta transferencia ya se había confirmado como recibida");
+        auditRepo.log("movimiento", m.getId(), m.getProductoNombre(), "transferencia_recibida",
+            "En " + m.getAreaDestino() + " sin entrega física: separación de área · lo anotó " + yo.getNombre());
+    }
+
     /** The área move and the new código are applied together inside the
      *  repository's transaction (MovimientoRepository#aprobarTransferencia). */
     public void aprobarTransferencia(String movimientoId) throws SQLException, ValidationException {

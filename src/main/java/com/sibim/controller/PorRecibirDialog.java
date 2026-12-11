@@ -105,19 +105,32 @@ class PorRecibirDialog {
             todas.setGraphic(new FontIcon("mdi2c-check-all"));
             todas.getStyleClass().add("btn-secondary");
             todas.setMinWidth(Region.USE_PREF_SIZE);
-            Runnable rotular = () -> todas.setText("Confirmar " + (suyos.size() == 1 ? "la" : "las " + suyos.size()));
+            // 11-dic-2026: a separación de área moved nothing, nobody signs an acuse for it.
+            boolean separacion = suyos.stream().allMatch(MovimientoService::esSeparacion);
+            Runnable rotular = () -> todas.setText((separacion ? "Marcar " : "Confirmar ")
+                + (suyos.size() == 1 ? "la" : "las " + suyos.size()) + (separacion ? " sin entrega" : ""));
             rotular.run();
+            if (separacion) todas.setTooltip(new Tooltip("Pasaron a " + area + " al separar el área: no se movieron"));
             todas.setOnAction(e -> {
                 List<Movimiento> lote = List.copyOf(suyos);
-                if (!ConfirmacionUtil.confirmar("Confirmar recepción",
-                        "¿" + area + " ya firmó de recibido " + (lote.size() == 1 ? "el bien" : "los " + lote.size() + " bienes")
+                String bienes = lote.size() == 1 ? "el bien" : "los " + lote.size() + " bienes";
+                if (separacion ? !ConfirmacionUtil.confirmar("Separación de área",
+                        "Pasaron a " + area + " al separar el área: " + bienes + " no se movieron, así que nadie firma "
+                        + "un acuse.\n\n¿Marcarlos como recibidos «sin entrega física»? Queda registrado con tu nombre "
+                        + "y la fecha de hoy.", "Marcar sin entrega")
+                    : !ConfirmacionUtil.confirmar("Confirmar recepción",
+                        "¿" + area + " ya firmó de recibido " + bienes
                         + "?\n\nÚsalo cuando tengas su acuse firmado en papel. Queda registrado con tu nombre, "
                         + "«acuse en papel» y la fecha de hoy.", "Confirmar recepción")) return;
                 todas.setDisable(true);
                 DialogUtil.runAsync(() -> {
                     List<Movimiento> hechos = new ArrayList<>();
                     for (Movimiento m : lote) {
-                        try { service.confirmarRecepcion(m, true); hechos.add(m); }
+                        try {
+                            if (MovimientoService.esSeparacion(m)) service.marcarSinEntrega(m);
+                            else service.confirmarRecepcion(m, true);
+                            hechos.add(m);
+                        }
                         catch (MovimientoService.ValidationException ya) { hechos.add(m); }   // already confirmed elsewhere
                     }
                     return hechos;
@@ -163,19 +176,24 @@ class PorRecibirDialog {
         info.getChildren().addAll(titulo, detalle);
         HBox.setHgrow(info, Priority.ALWAYS);
 
-        Button btnRecibir = new Button("Confirmar recepción");
+        boolean separacion = enPapel && MovimientoService.esSeparacion(m);
+        Button btnRecibir = new Button(separacion ? "Sin entrega física" : "Confirmar recepción");
         btnRecibir.setGraphic(new FontIcon("mdi2c-check-circle-outline"));
         btnRecibir.setContentDisplay(ContentDisplay.LEFT);
         btnRecibir.getStyleClass().add("btn-primary");
         btnRecibir.setMinWidth(Region.USE_PREF_SIZE);
+        if (separacion) btnRecibir.setTooltip(new Tooltip("Pasó a " + m.getAreaDestino() + " al separar el área: no se movió"));
         btnRecibir.setOnAction(e -> {
-            if (!ConfirmacionUtil.confirmar("Confirmar recepción",
+            if (separacion ? !ConfirmacionUtil.confirmar("Separación de área",
+                    "\"" + m.getProductoNombre() + "\" pasó a " + m.getAreaDestino() + " al separar el área: no se movió, "
+                    + "así que nadie firma un acuse.\n\n¿Marcarlo como recibido «sin entrega física»?", "Marcar sin entrega")
+                : !ConfirmacionUtil.confirmar("Confirmar recepción",
                     "¿Confirmas que " + m.getAreaDestino() + " ya tiene \"" + m.getProductoNombre() + "\"?\n\n"
                     + (enPapel ? "Úsalo cuando tengas su acuse firmado en papel. Queda registrado con tu nombre, «acuse en papel» y la fecha de hoy."
                                : "Quedará registrado con tu nombre y la fecha de hoy."), "Confirmar recepción")) return;
             btnRecibir.setDisable(true);
             DialogUtil.runAsync(
-                () -> service.confirmarRecepcion(m, enPapel),
+                () -> { if (separacion) service.marcarSinEntrega(m); else service.confirmarRecepcion(m, enPapel); },
                 () -> {
                     int pos = suyos.indexOf(m);
                     if (pos >= 0) suyos.remove(pos);

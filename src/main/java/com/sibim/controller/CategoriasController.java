@@ -268,7 +268,7 @@ public class CategoriasController {
             ico.setIconSize(17);
             String base = ico.getStyle() == null ? "" : ico.getStyle();   // keeps ikonli's own icon-font style
             ico.setStyle(base + (base.isBlank() || base.endsWith(";") ? "" : ";")
-                + "-fx-icon-color: " + AppColors.legibleSobreBlanco(color) + ";");
+                + "-fx-icon-color: " + AppColors.legibleSobreTinte(color, 0.12, AppColors.CONTRASTE_ICONO) + ";");
             chip.getChildren().setAll(ico);
             nombre.setText(c.getNombre());
             boolean propia = descripcionPropia(c.getDescripcion());

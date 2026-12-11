@@ -31,7 +31,12 @@ public class AccesosEquipoService {
     }
 
     /** One account and the PCs it has signed in on (empty = none yet). */
-    public record Cuenta(String username, String nombre, String area, boolean activa, List<Equipo> equipos) {}
+    /** @param rol admin, secretario or direccion (its icon in the window); null when not known */
+    public record Cuenta(String username, String nombre, String area, boolean activa, List<Equipo> equipos, String rol) {
+        public Cuenta(String username, String nombre, String area, boolean activa, List<Equipo> equipos) {
+            this(username, nombre, area, activa, equipos, null);
+        }
+    }
 
     /** This PC's name as its users know it (Windows: the computer name). */
     public static String esteEquipo() {
@@ -117,7 +122,7 @@ public class AccesosEquipoService {
         Map<String, Cuenta> cuentas = new LinkedHashMap<>();
         try (Connection c = DatabaseConfig.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                 "SELECT u.id, u.username, u.nombre, u.area, u.activo, a.equipo, "
+                 "SELECT u.id, u.username, u.nombre, u.area, u.activo, u.role, a.equipo, "
                  + com.sibim.db.HoraServidor.instante("a.ultimo_acceso") + " AS ultimo_acceso, a.version, "
                  // to_jsonb: the same query on a database still without V42
                  + "to_jsonb(a) ->> 'conexion' AS conexion "
@@ -128,7 +133,7 @@ public class AccesosEquipoService {
                 Cuenta cuenta = cuentas.get(rs.getString("id"));
                 if (cuenta == null) {
                     cuenta = new Cuenta(rs.getString("username"), rs.getString("nombre"), rs.getString("area"),
-                        rs.getBoolean("activo"), new ArrayList<>());
+                        rs.getBoolean("activo"), new ArrayList<>(), rs.getString("role"));
                     cuentas.put(rs.getString("id"), cuenta);
                 }
                 String equipo = rs.getString("equipo");

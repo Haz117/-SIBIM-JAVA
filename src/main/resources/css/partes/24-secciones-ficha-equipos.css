@@ -1,0 +1,138 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SECCIONES CON ÍCONO (11-dic-2026, muestras elegidas)
+   Ficha del bien por secciones («A»), Equipos por cuenta por cuenta con
+   resumen arriba («B») y Errores de los equipos agrupados por problema («A»).
+   Una caja blanca con borde fino, su título con el ícono en un cuadro rosa,
+   y lo de adentro como en el resto de SIBIM.
+   ═══════════════════════════════════════════════════════════════════ */
+.ficha-seccion {
+    -fx-background-color: white;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+}
+.ficha-seccion-cab {
+    -fx-background-color: sibim-surface;
+    -fx-background-radius: 12 12 0 0;
+    -fx-border-color: transparent transparent sibim-borde-fino transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 7 12 7 12;
+}
+.ficha-seccion-titulo { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.ficha-seccion-icono-caja {
+    -fx-background-color: sibim-indigo-50;
+    -fx-background-radius: 7;
+    -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24;
+}
+.ficha-seccion-icono { -fx-icon-size: 15; -fx-icon-color: sibim-indigo; }
+.ficha-seccion-cuerpo { -fx-padding: 9 12 10 12; }
+
+/* Cada dato: su nombre gris con un dibujo, su valor oscuro. */
+.ficha-dato-clave { -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-500; -fx-graphic-text-gap: 6; }
+.ficha-dato-clave .ikonli-font-icon { -fx-icon-size: 15; -fx-icon-color: #64748B; }   /* 4.8:1; #94A3B8 was 2.6:1 */
+.ficha-dato-valor { -fx-text-fill: sibim-slate-900; }
+.ficha-dato-fuerte { -fx-font-weight: bold; }
+.ficha-dato-sub { -fx-font-size: 11.5px; -fx-text-fill: sibim-slate-500; }
+.ficha-mono { -fx-font-family: "Consolas", "Courier New", monospace; }
+.ficha-texto { -fx-text-fill: sibim-slate-700; }
+.ficha-vacio { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+
+/* Pastillas pequeñas: número, estado, avisos. */
+.ficha-chip { -fx-background-radius: 99; -fx-padding: 2 9 2 7; }
+.ficha-chip .label { -fx-font-size: 11.5px; -fx-font-weight: bold; }
+.ficha-chip .ikonli-font-icon { -fx-icon-size: 13; }
+.ficha-chip-ok { -fx-background-color: #DCFCE7; }
+.ficha-chip-ok .label { -fx-text-fill: #166534; }
+.ficha-chip-ok .ikonli-font-icon { -fx-icon-color: #15803D; }
+.ficha-chip-gris { -fx-background-color: #F1F5F9; }
+.ficha-chip-gris .label { -fx-text-fill: #475569; }
+.ficha-chip-gris .ikonli-font-icon { -fx-icon-color: #64748B; }
+.ficha-chip-ambar { -fx-background-color: #FEF3C7; }
+.ficha-chip-ambar .label { -fx-text-fill: #92400E; }
+.ficha-chip-ambar .ikonli-font-icon { -fx-icon-color: #B45309; }
+.ficha-chip-rojo { -fx-background-color: #FEE2E2; }
+.ficha-chip-rojo .label { -fx-text-fill: #991B1B; }
+.ficha-chip-rojo .ikonli-font-icon { -fx-icon-color: #B91C1C; }
+.ficha-chip-guinda { -fx-background-color: sibim-indigo-50; }
+.ficha-chip-guinda .label { -fx-text-fill: sibim-indigo-darker; }
+.ficha-chip-guinda .ikonli-font-icon { -fx-icon-color: sibim-indigo; }
+
+/* Los papeles del vehículo: ✓ verde, ✗ rojo, sin dato gris. */
+.ficha-papel {
+    -fx-background-color: white;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 6 9 6 9;
+}
+.ficha-papel .ikonli-font-icon { -fx-icon-size: 18; }
+.ficha-papel-clave { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
+.ficha-papel-valor { -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.ficha-papel-si .ikonli-font-icon { -fx-icon-color: #15803D; }
+.ficha-papel-no .ikonli-font-icon { -fx-icon-color: #B91C1C; }
+.ficha-papel-otro .ikonli-font-icon { -fx-icon-color: #64748B; }
+
+/* La barra de la depreciación, delgada como en la muestra. */
+.ficha-dep-barra { -fx-pref-height: 9; -fx-max-height: 9; }
+
+/* ── Equipos por cuenta ─────────────────────────────────────────── */
+.equipos-tile {
+    -fx-background-color: sibim-surface;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 9 12 9 12;
+}
+.equipos-tile-clave { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-500; -fx-graphic-text-gap: 6; }
+.equipos-tile-clave .ikonli-font-icon { -fx-icon-size: 15; -fx-icon-color: sibim-indigo; }
+.equipos-tile-valor { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.equipos-tile-pie { -fx-font-size: 11.5px; -fx-text-fill: sibim-slate-500; }
+.equipos-tile-aviso .equipos-tile-valor { -fx-text-fill: #B45309; }
+.equipos-tile-aviso .equipos-tile-clave .ikonli-font-icon { -fx-icon-color: #B45309; }
+
+.equipos-avatar { -fx-background-radius: 99; -fx-min-width: 34; -fx-min-height: 34; -fx-max-width: 34; -fx-max-height: 34; }
+.equipos-avatar .ikonli-font-icon { -fx-icon-size: 18; -fx-icon-color: white; }
+.equipos-avatar-admin { -fx-background-color: linear-gradient(to bottom right, sibim-indigo, sibim-indigo-darker); }
+.equipos-avatar-area { -fx-background-color: linear-gradient(to bottom right, #0EA5E9, #0369A1); }
+.equipos-nombre { -fx-font-size: 13.5px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.equipos-sub { -fx-font-size: 11.5px; -fx-text-fill: sibim-slate-500; }
+
+.equipos-pc {
+    -fx-background-color: sibim-surface;
+    -fx-border-color: sibim-borde-fino;
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 6 10 6 8;
+}
+.equipos-pc-viejo { -fx-background-color: #FFFBEB; -fx-border-color: #FCD34D; }
+.equipos-pc .ikonli-font-icon { -fx-icon-size: 17; -fx-icon-color: sibim-slate-500; }
+.equipos-pc-nombre { -fx-font-size: 12.5px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.equipos-pc-dato { -fx-font-size: 11.5px; -fx-text-fill: sibim-slate-500; }
+.equipos-pc-aviso { -fx-font-size: 11.5px; -fx-font-weight: bold; -fx-text-fill: #B45309; }
+.equipos-pc-aviso .ikonli-font-icon { -fx-icon-size: 13; -fx-icon-color: #B45309; }
+.equipos-sin-ingreso .label { -fx-font-size: 12px; }
+
+/* ── Errores de los equipos ─────────────────────────────────────── */
+.errores-tipo { -fx-background-radius: 10; -fx-min-width: 34; -fx-min-height: 34; -fx-max-width: 34; -fx-max-height: 34; }
+.errores-tipo .ikonli-font-icon { -fx-icon-size: 18; }
+.errores-tipo-red { -fx-background-color: #E0F2FE; }
+.errores-tipo-red .ikonli-font-icon { -fx-icon-color: #0369A1; }
+.errores-tipo-seguridad { -fx-background-color: #FEE2E2; }
+.errores-tipo-seguridad .ikonli-font-icon { -fx-icon-color: #B91C1C; }
+.errores-tipo-copia { -fx-background-color: #EDE9FE; }
+.errores-tipo-copia .ikonli-font-icon { -fx-icon-color: #6D28D9; }
+.errores-tipo-foto { -fx-background-color: #FEF3C7; }
+.errores-tipo-foto .ikonli-font-icon { -fx-icon-color: #B45309; }
+.errores-tipo-programa { -fx-background-color: sibim-indigo-50; }
+.errores-tipo-programa .ikonli-font-icon { -fx-icon-color: sibim-indigo; }
+.errores-titulo { -fx-font-size: 13.5px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; }
+.errores-explica { -fx-font-size: 12px; -fx-text-fill: sibim-slate-700; }
+.errores-reporte { -fx-font-size: 11.5px; -fx-text-fill: sibim-slate-600; }
+.errores-detalle {
+    -fx-font-family: "Consolas", "Courier New", monospace;
+    -fx-font-size: 11px;
+}

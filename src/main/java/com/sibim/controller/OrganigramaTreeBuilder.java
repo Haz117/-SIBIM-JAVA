@@ -409,6 +409,16 @@ class OrganigramaTreeBuilder {
         row.getStyleClass().add("org-product-row");
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(4, 8, 4, 12));
+        // 11-dic-2026: with icons, as every other list — its categoría in its color, and the person.
+        FontIcon cat = com.sibim.util.CategoriaIcons.iconFor(p.getCategoriaNombre());
+        String hex = p.getCategoriaColor() != null && p.getCategoriaColor().matches("#[0-9A-Fa-f]{6}") ? p.getCategoriaColor() : "#64748B";
+        // Its color as a looked-up color of the box, which the icon's CSS reads: in this screen the
+        // theme's own icon color won over setIconColor (they came out #24292F).
+        cat.getStyleClass().add("org-product-cat");
+        StackPane catBox = new StackPane(cat);
+        catBox.setStyle("-cat-color: " + com.sibim.util.AppColors.legibleSobreBlanco(hex) + ";");
+        catBox.setMinWidth(18);
+        if (p.getCategoriaNombre() != null) Tooltip.install(catBox, new Tooltip(p.getCategoriaNombre()));
         Label code = new Label(p.getCodigo());
         code.getStyleClass().add("org-product-code");
         code.setMinWidth(80);
@@ -422,6 +432,9 @@ class OrganigramaTreeBuilder {
         Label stock = new Label(p.getStockActual() == 1 ? resguardante
             : resguardante + " · Cant. " + p.getStockActual());
         stock.getStyleClass().add("org-product-stock");
+        boolean sinQuien = p.getResguardante() == null || p.getResguardante().isBlank();
+        stock.setGraphic(new FontIcon(sinQuien ? "mdi2a-account-question-outline" : "mdi2a-account-outline"));
+        if (sinQuien) stock.getStyleClass().add("org-product-sin-quien");
         // The resguardante whole (a name read «SAN…» at 1366 px, 18-nov-2026); the long
         // name of the bien gives way instead, and says itself whole on hover.
         stock.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -429,7 +442,7 @@ class OrganigramaTreeBuilder {
         stock.getStyleClass().add(switch (p.getEstado()) {
             default         -> "stock-ok";
         });
-        row.getChildren().addAll(code, name, stock);
+        row.getChildren().addAll(catBox, code, name, stock);
         return row;
     }
 

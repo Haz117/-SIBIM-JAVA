@@ -346,8 +346,22 @@ public final class SepararAreaDialog {
         dialog.close();
         AreaService areas = new AreaService();
         DialogUtil.runAsyncWithProgress(donde, "Separando " + nueva.nombre() + "…",
-            () -> SepararArea.aplicar(nueva, grupos, SepararArea.motivo(nueva.nombre(), origen.nombre()),
-                areas::guardar, new TransferenciaRapidaService()),
+            () -> {
+                SepararArea.Resultado hecho = SepararArea.aplicar(nueva, grupos, SepararArea.motivo(nueva.nombre(), origen.nombre()),
+                    areas::guardar, new TransferenciaRapidaService());
+                // The bienes didn't move: received «sin entrega física», not waiting for an acuse
+                // nobody will sign (11-dic-2026: Rastro 40 and Mercado 35 were still «Por recibir»).
+                com.sibim.service.MovimientoService movs = new com.sibim.service.MovimientoService();
+                for (var lote : hecho.lotes())
+                    for (com.sibim.model.Movimiento m : lote.hechos()) {
+                        try { movs.marcarSinEntrega(m); }
+                        catch (Exception ex) {
+                            org.slf4j.LoggerFactory.getLogger(SepararAreaDialog.class)
+                                .warn("No se marcó sin entrega la transferencia {}: {}", m.getId(), ex.getMessage());
+                        }
+                    }
+                return hecho;
+            },
             r -> {
                 if (alSeparar != null) alSeparar.run();
                 List<Resguardo> nuevos = r.resguardos();

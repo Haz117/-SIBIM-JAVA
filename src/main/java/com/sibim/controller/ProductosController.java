@@ -1703,8 +1703,10 @@ public class ProductosController {
                 List<Categoria> cats = categoriaService.findAll();
                 List<String> existingFotos;
                 if (existing != null) {
-                    try { existingFotos = productoService.getFotosByProductoId(existing.getId()); }
-                    catch (Exception e) { existingFotos = new java.util.ArrayList<>(); }
+                    // Tried twice, and never opened empty: saving the form replaces the whole gallery
+                    // with what it held, so a hiccup here used to erase the bien's photos (11-dic-2026).
+                    existingFotos = com.sibim.db.LecturaConCopia.leer("las fotos del bien",
+                        () -> productoService.getFotosByProductoId(existing.getId()), null);
                 } else {
                     existingFotos = new java.util.ArrayList<>();
                 }
@@ -1713,8 +1715,12 @@ public class ProductosController {
             },
             r -> openProductDialog(existing, r.cats(), r.fotos(), r.extras(), areaInicial),
             e -> {
-                log.error("Error al abrir el formulario de bien", e);
-                NotificacionUtil.error(scene, "Error al abrir el formulario. Verifica la conexión a la base de datos.");
+                boolean red = com.sibim.db.DatabaseConfig.esFallaDeRed(e);
+                if (red) log.warn("No se pudo abrir el formulario de bien: la base no contesta", e);
+                else log.error("Error al abrir el formulario de bien", e);
+                NotificacionUtil.error(scene, red
+                    ? "No se pudo abrir el bien: la base no contesta (falla de internet). Inténtalo en un momento."
+                    : "Error al abrir el formulario. Verifica la conexión a la base de datos.");
             });
     }
 
