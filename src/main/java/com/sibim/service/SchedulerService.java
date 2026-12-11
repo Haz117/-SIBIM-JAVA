@@ -94,7 +94,12 @@ public class SchedulerService {
             TrayService.notify("Reportes generados",
                 g.archivos().size() + " reportes del " + hoy.format(FECHA) + " en " + g.carpeta());
         } catch (Exception e) {
-            log.error("Error en SchedulerService.tick()", e);
+            // 11-dic-2026: the tick runs every hour, and the next one does it; the internet
+            // dropping (8-dic, 29-oct) is not an error of the PC to report to Patrimonio.
+            if (DatabaseConfig.esFallaDeRed(e))
+                log.warn("Tarea programada: la base no contestó, se intenta en la próxima hora ({})", e.getMessage());
+            else
+                log.error("Error en SchedulerService.tick()", e);
         }
     }
 

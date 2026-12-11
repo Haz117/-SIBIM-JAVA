@@ -254,7 +254,9 @@ public class MainController {
                     if (SessionManager.isAdmin() && DatabaseConfig.esConexionDeAreas())
                         NotificacionUtil.importante("PC de área",
                             "Esta PC tiene la conexión de las áreas: aquí puedes consultar, pero las altas, "
-                            + "movimientos, bajas, resguardos y usuarios hazlos desde una PC de Patrimonio.");
+                            + "movimientos, bajas, resguardos y usuarios hazlos desde una PC de Patrimonio.\n\n"
+                            + "Si esta PC es de Patrimonio: Configuración › Conexión de esta PC, y elige el "
+                            + "archivo de Patrimonio (en la USB).");
 
                     // Delay badge 800 ms so dashboard queries finish first
                     javafx.animation.PauseTransition badgeDelay =

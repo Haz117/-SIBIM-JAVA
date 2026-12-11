@@ -24,6 +24,13 @@ public class CategoriaRepository {
     public List<Categoria> findAll() throws SQLException {
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         if (local != null) return local.findAllCategorias();
+        // 11-dic-2026: the form of a bien and the filter of Bienes failed on 2-dic and 9-dic only
+        // because this list didn't arrive in time; this PC's copy serves as well.
+        return com.sibim.db.LecturaConCopia.leer("las categorías", this::findAllEnServidor,
+            OfflineStore::findAllCategorias);
+    }
+
+    private List<Categoria> findAllEnServidor() throws SQLException {
         List<Categoria> list = new ArrayList<>();
         String sql = """
             SELECT c.*, COUNT(p.id) AS total_productos

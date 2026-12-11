@@ -56,6 +56,7 @@ public class ConfiguracionController {
     @FXML private Label lblSistemaVersion;
     @FXML private Button btnPublicarActualizacion;
     @FXML private Button btnErroresEquipos;
+    @FXML private Button btnConexionEquipo;
     @FXML private Label helpUsuarios;
     @FXML private Label helpAuditoria;
     @FXML private Label helpRespaldo;
@@ -146,6 +147,7 @@ public class ConfiguracionController {
             btnPublicarActualizacion.setVisible(puede);
             btnPublicarActualizacion.setManaged(puede);
             if (btnErroresEquipos != null) { btnErroresEquipos.setVisible(puede); btnErroresEquipos.setManaged(puede); }
+            if (btnConexionEquipo != null) { btnConexionEquipo.setVisible(puede); btnConexionEquipo.setManaged(puede); }
         }
         if (lblSistemaModo != null) {
             boolean demo    = DatabaseConfig.isDemoMode();
@@ -743,6 +745,12 @@ public class ConfiguracionController {
     @FXML
     private void onErroresEquipos() {
         com.sibim.controller.dialogs.ErroresEquipoDialog.show(usersTable.getScene());
+    }
+
+    /** 11-dic-2026: the áreas' connection or Patrimonio's, changed with the file on a USB. */
+    @FXML
+    private void onConexionEquipo() {
+        com.sibim.controller.dialogs.ConexionEquipoDialog.show(usersTable.getScene());
     }
 
     @FXML

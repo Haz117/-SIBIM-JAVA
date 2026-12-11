@@ -183,7 +183,12 @@ public final class DatabaseConfig {
                     || m.contains("remaining connection slots") || m.contains("too many connections"))
                 return "el servidor tiene ocupadas todas sus conexiones (las están usando otras computadoras)";
             if (m.contains("password authentication failed") || m.contains("tenant or user not found"))
-                return "el servidor no aceptó la clave de conexión de esta computadora (hay que reinstalar SIBIM)";
+                // 11-dic-2026: a Patrimonio PC after its password was changed gets the new file, not a reinstall.
+                return "el servidor no aceptó la clave de conexión de esta computadora"
+                    + (ConexionDelEquipo.tipo(setting("DB_USER", "")) == ConexionDelEquipo.Tipo.PATRIMONIO
+                        ? " (si cambiaron la de Patrimonio: entra como administrador, Configuración › "
+                          + "Conexión de esta PC, y elige el archivo nuevo)"
+                        : " (hay que reinstalar SIBIM)");
         }
         for (Throwable t : cadena) {
             if (t instanceof java.net.UnknownHostException)
@@ -203,6 +208,28 @@ public final class DatabaseConfig {
         for (Throwable t : cadena) if (t.getMessage() != null && !t.getMessage().isBlank()) ultimo = t.getMessage().trim();
         if (ultimo == null) return "error " + e.getClass().getSimpleName();
         return ultimo.length() > 160 ? ultimo.substring(0, 157) + "…" : ultimo;
+    }
+
+    /** The server didn't answer (or the network dropped it): not a mistake in the query or the
+     *  data, so the same read may work a moment later or from this PC's copy. Seen on the PCs:
+     *  «Connection is not available, request timed out» (2-dic, 8-dic) and «Read timed out» (9-dic). */
+    public static boolean esFallaDeRed(Throwable e) {
+        java.util.List<Throwable> cadena = new java.util.ArrayList<>();
+        for (Throwable t = e; t != null && !cadena.contains(t); t = t.getCause()) cadena.add(t);
+        for (Throwable t : cadena) {
+            if (t instanceof java.sql.SQLTransientConnectionException
+                    || t instanceof java.sql.SQLRecoverableException
+                    || t instanceof java.net.SocketTimeoutException
+                    || t instanceof java.net.ConnectException
+                    || t instanceof java.net.NoRouteToHostException
+                    || t instanceof java.net.UnknownHostException
+                    || t instanceof java.io.EOFException
+                    || t instanceof java.net.SocketException)
+                return true;
+            if (t instanceof SQLException s && s.getSQLState() != null && s.getSQLState().startsWith("08"))
+                return true;
+        }
+        return false;
     }
 
     /** Set on the sync thread while it probes the server and replays queued
@@ -386,21 +413,35 @@ public final class DatabaseConfig {
      *  fresh install connects without anyone configuring anything. */
     static final String CONFIG_INSTALADA = "sibim.env";
 
-    private static Dotenv loadDotenv() {
-        // 1. Production: %APPDATA%\SIBIM\.env  (Windows) or ~/.sibim/.env
+    /** This PC's own connection file, %APPDATA%\SIBIM\.env (Windows) or ~/.sibim/.env: when it
+     *  names a server it wins over the installer's (the admin PC's, a Patrimonio PC's). */
+    public static java.nio.file.Path archivoPropio() {
         String appData = System.getenv("APPDATA");
         String prodDir = (appData != null && !appData.isBlank())
             ? appData + File.separator + "SIBIM"
             : System.getProperty("user.home") + File.separator + ".sibim";
-        Dotenv candidate = Dotenv.configure().directory(prodDir).ignoreIfMissing().load();
+        return java.nio.file.Path.of(prodDir, ".env");
+    }
+
+    /** The connection the installer ships next to the app, or null when SIBIM wasn't installed
+     *  (development). */
+    public static java.nio.file.Path archivoDelInstalador() {
+        String instalada = System.getProperty("sibim.config.dir");
+        return (instalada == null || instalada.isBlank()) ? null : java.nio.file.Path.of(instalada, CONFIG_INSTALADA);
+    }
+
+    private static Dotenv loadDotenv() {
+        // 1. Production: %APPDATA%\SIBIM\.env  (Windows) or ~/.sibim/.env
+        Dotenv candidate = Dotenv.configure().directory(archivoPropio().getParent().toString())
+            .ignoreIfMissing().load();
         if (candidate.get("DB_URL") != null || candidate.get("DB_PASSWORD") != null)
             return candidate;
 
         // 2. The configuration bundled with the installed app. A PC's own
         //    %APPDATA% file (above) still wins, e.g. the admin PC's.
-        String instalada = System.getProperty("sibim.config.dir");
-        if (instalada != null && !instalada.isBlank()) {
-            Dotenv bundled = Dotenv.configure().directory(instalada).filename(CONFIG_INSTALADA)
+        java.nio.file.Path instalada = archivoDelInstalador();
+        if (instalada != null) {
+            Dotenv bundled = Dotenv.configure().directory(instalada.getParent().toString()).filename(CONFIG_INSTALADA)
                 .ignoreIfMissing().load();
             if (bundled.get("DB_URL") != null) return bundled;
         }

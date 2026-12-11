@@ -62,4 +62,46 @@ class AccesosEquipoServiceIntegrationTest extends IntegrationTestBase {
         assertEquals(AccesosEquipoService.esteEquipo(), despues.get(0).equipos().get(0).nombre());
         assertNotNull(despues.get(0).equipos().get(0).ultimoAcceso());
     }
+
+    /** 11-dic-2026: before changing Patrimonio's password, which connection each PC uses (V42). */
+    @Test
+    void anotaConQueConexionEntraElEquipo() throws Exception {
+        entrarComoAdmin();
+        var servicio = new AccesosEquipoService();
+        servicio.registrar("test-admin");
+        var equipo = servicio.porCuenta().stream().filter(c -> "admin-test".equals(c.username()))
+            .findFirst().orElseThrow().equipos().get(0);
+        assertEquals(com.sibim.db.ConexionDelEquipo.actual(), equipo.conexion());
+    }
+
+    /** A PC with 1.0.54 against a database that doesn't have V42 yet still notes its sign-in, and the
+     *  window of equipos opens: the PC is «sin dato», not an error. */
+    @Test
+    void sinLaColumnaNueva_seguianotandoYSeConsulta() throws Exception {
+        entrarComoAdmin();
+        try (java.sql.Connection c = dataSource.getConnection(); java.sql.Statement st = c.createStatement()) {
+            st.execute("DELETE FROM accesos_equipo");
+            st.execute("ALTER TABLE accesos_equipo DROP COLUMN conexion");
+        }
+        try {
+            var servicio = new AccesosEquipoService();
+            servicio.registrar("test-admin");
+            var equipos = servicio.porCuenta().stream().filter(c -> "admin-test".equals(c.username()))
+                .findFirst().orElseThrow().equipos();
+            assertEquals(1, equipos.size());
+            assertNull(equipos.get(0).conexion());
+        } finally {
+            try (java.sql.Connection c = dataSource.getConnection(); java.sql.Statement st = c.createStatement()) {
+                st.execute("ALTER TABLE accesos_equipo ADD COLUMN IF NOT EXISTS conexion TEXT");
+            }
+        }
+    }
+
+    private static void entrarComoAdmin() {
+        Usuario admin = new Usuario();
+        admin.setId("test-admin");
+        admin.setNombre("Admin Test");
+        admin.setRol(Rol.ADMIN);
+        SessionManager.setCurrentUser(admin);
+    }
 }

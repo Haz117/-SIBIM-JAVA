@@ -43,6 +43,15 @@ public class ProductoRepository {
             List<Producto> all = local.findAllProductos(SessionManager.getAccessibleAreas());
             return incluirBaja ? all : all.stream().filter(p -> !p.isDadoDeBaja()).toList();
         }
+        // 11-dic-2026: when the server doesn't answer, this PC's copy instead of an error
+        // («No se pudieron cargar las bajas», 5-nov) — see LecturaConCopia.
+        return com.sibim.db.LecturaConCopia.leer("los bienes", () -> findAllEnServidor(incluirBaja), () -> {
+            List<Producto> all = OfflineStore.findAllProductos(SessionManager.getAccessibleAreas());
+            return incluirBaja ? all : all.stream().filter(p -> !p.isDadoDeBaja()).toList();
+        });
+    }
+
+    private List<Producto> findAllEnServidor(boolean incluirBaja) throws SQLException {
         StringBuilder sb = new StringBuilder(BASE_SELECT);
         List<Object> params = new ArrayList<>();
         List<String> conditions = new ArrayList<>();

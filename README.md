@@ -2,7 +2,7 @@
 
 Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión del inventario patrimonial del **H. Ayuntamiento de Ixmiquilpan, Hidalgo** (Presidencia Municipal de Ixmiquilpan).
 
-**Versión actual: 1.0.53.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
+**Versión actual: 1.0.54.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
 
 ---
 
@@ -127,6 +127,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 - **El logo de Ixmiquilpan en todos los PDF (10-dic-2026, 1.0.51)** — «algunos PDF se pierden, la parte de Ixmiquilpan». En la Solicitud de baja y el Dictamen técnico de baja el logo (guinda) iba sobre la franja guinda y no se veía; ahora va sobre un recuadro blanco dentro de la franja, con el título en un renglón como antes. La Auditoría consolidada y el Organigrama no llevaban logo: ya lo llevan, igual.
 - **Tutorial de los formularios PDF (10-dic-2026, 1.0.52; la 1.0.51 no se repartió)** — guía nueva en F2 para todas las cuentas: «Llenar un formulario PDF». Patrimonio la ve en 5 pasos (abre los formularios, sube el PDF del trámite, revisa con qué se llena cada campo, elige los bienes y llénalo, corrígelo a mano o imprímelo); las áreas, en 3 (sin subir ni cambiar). Cada paso con su animación; «Abrir los formularios» abre la ventana directo (`NavigationContext` «formularios» en Reportes). Novedades (`VERSION_NOVEDADES` = 1.0.51) cuenta los formularios, el borrar sin plazo (solo Patrimonio) y el logo; lo de la 1.0.43 a la 1.0.48 pasó a sus guías: las secretarías que dan de alta, a «Las áreas: cuentas, avance y avisos», y la ventana del PDF y las gráficas, a «Formatos y reportes». La guía para imprimir trae «Llenar un formulario PDF» para todos y, en la parte de Patrimonio, «Subir un formulario PDF» y «Borrar un bien registrado por error».
 - **Correcciones de la revisión de los formularios y el borrado (10-dic-2026, 1.0.53)** — «revisa a fondo» y «corrige todas». «Publicar actualización» se niega si el instalador es más nuevo que la versión que corre en esta computadora («Primero instálala en esta computadora»): solo esta PC aplica los cambios de la base, y una PC que se actualizara antes quedaría sin conexión (`ActualizacionService.porQueNoSePublica`). Los formularios llenan también los datos del vehículo (placas, año modelo, submarca, NIV/VIN como serie, estatus, tenencia, verificación, póliza) y ya no confunden «Año modelo» con la fecha, «Entidad federativa», «Seguro social» o «Razón social» (esta última, el ayuntamiento). En la copia fija para imprimir, un campo cuya letra no está en el PDF se escribe con Helvetica en lugar de perderse, y lo que aún no se puede dibujar se avisa con la lista. Con muchas copias el resultado se guarda en partes de hasta 100 copias (y no más de 60 MB del formulario por parte) en una carpeta, «Nombre (1 de N).pdf», para no agotar la memoria. Agregar o quitar un formulario ya no descarta los cambios sin guardar de los demás; el archivo conserva acentos («Trámite de placas.pdf») y las etiquetas de fecha no traen una fecha fija. Antes de borrar un bien registrado por error se dice cuándo se registró y cuánto historial se va; con historial hay que escribir su número para confirmar (`ConfirmacionUtil.confirmarEscribiendo`). Quitarlo de su resguardo y borrarlo van en una sola transacción (`ResguardoRepository.quitarBienEn`): si algo falla, no queda a medias.
+- **La conexión de las áreas y la red que falla (11-dic-2026, 1.0.54)** — «busca más mejoras», «haz el 1 y el 3». (1) El archivo de conexión del instalador (`app\sibim.env`) se puede abrir en cualquier PC; con la contraseña de `sibim_app` alguien de un área podía hacerse administrador o borrar bienes fuera de SIBIM. Se activa `sibim_areas` (ver «Usuario de las áreas»): las PCs de Patrimonio ponen su conexión desde **Configuración › Conexión de esta PC** con el archivo de la USB (`ConexionDelEquipo`), cada PC anota con qué conexión entra (V42) y «Equipos por cuenta» dice cuáles usan la de Patrimonio y cuáles aún no lo dicen, para cambiar después la contraseña de `sibim_app` (`preparar-conexion.ps1 -RenovarPatrimonio`) sin dejar a nadie sin conexión. Una PC de Patrimonio con la contraseña vieja dice que elija el archivo nuevo, no que reinstale. Storage rechazaba la factura en PDF (1.0.50: `<id>_factura_<…>.pdf` no era .jpg ni `fichas/`): `storage_fotos.sql` la acepta (solo agregar, nunca reemplazar) y va en el mismo SQL de `-Areas`. (3) Todos los errores que mandaron las PCs en diciembre fueron de red («Error al abrir el formulario», las categorías del filtro, las bajas): si la base no contesta, las categorías y los bienes se leen de la copia de esta PC; sin copia, se intenta otra vez antes de avisar (`LecturaConCopia`, `DatabaseConfig.esFallaDeRed`); un error que no es de red sigue saliendo igual. La tarea programada que no alcanza la base lo intenta a la hora siguiente sin reportarlo como error del equipo.
 - **Menú lateral adaptable** — en ventanas angostas (menos de 1360 px) el menú lateral se compacta solo a iconos y se vuelve a expandir al agrandar la ventana; en ventanas bajas los iconos se juntan para que quepan todos sin barra de desplazamiento
 - **Ventanas que caben** — un diálogo nunca crece más que la pantalla, y el contenido de todas las confirmaciones, avisos y formularios lleva margen en lugar de quedar pegado al borde
 - **Columnas de tabla restaurables** — en las tablas con menú de columnas (Auditoría, Categorías, Movimientos, Resguardos, Depreciación, Alertas), un botón o el ⋮ de la tabla ("Restaurar columnas") regresa el orden, ancho y visibilidad de las columnas a como estaban originalmente, sin tener que recordar qué se cambió
@@ -149,7 +150,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 | Serialización backup | Jackson (JSON + módulo java.time) |
 | Build | Maven 3.9 (incluido en `/maven-dist`) |
 | Windows | JNA (DPAPI para sellar claves; colores de la barra de título vía DWM) |
-| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,879 tests en la última ejecución) |
+| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,896 tests en la última ejecución) |
 
 ---
 
@@ -330,7 +331,7 @@ SIBIM-Java/
 ├── packaging/
 │   ├── build-installer.ps1        # Genera el instalador .exe/.msi firmado con jpackage
 │   ├── instalador/                # Textos, imágenes y ventana propia del instalador (--resource-dir)
-│   ├── preparar-conexion.ps1      # Escribe sibim.env (sibim_app) para el instalador
+│   ├── preparar-conexion.ps1      # sibim.env del instalador (-Areas: sibim_areas; -RenovarPatrimonio)
 │   └── limpiar-env.ps1            # Quita secretos del .env de una PC sin mostrarlos
 ├── scripts/sql/
 │   ├── rol_app_minimo.sql         # Rol sibim_app: sin DDL, bitácora solo crece, RLS
@@ -428,9 +429,10 @@ Paso a paso, para que las PCs solo puedan leer y escribir datos:
 
 Como todas las PCs reciben el mismo instalador por actualización, el instalador lleva `sibim_areas` y las PCs de Patrimonio usan su propio `%APPDATA%\SIBIM\.env` con `sibim_app`:
 
-1. En la PC de administración: `packaging\preparar-conexion.ps1 -Areas` (sube antes la versión del `pom.xml` si la actual ya se repartió). Guarda la conexión de `sibim_app` en `packaging\conexion-patrimonio.env` (git lo ignora), pone `rol_areas.sql` con su contraseña en el portapapeles para pegarlo en Supabase, comprueba la conexión y genera el instalador.
-2. En cada PC de Patrimonio, **antes** de publicar: `packaging\configurar-sibim.ps1 -Archivo <USB>\conexion-patrimonio.env`.
-3. Publica la actualización. Si un administrador entra desde una PC de área, SIBIM le avisa que ahí solo puede consultar.
+1. En la PC de administración: `packaging\preparar-conexion.ps1 -Areas` (sube antes la versión del `pom.xml` si la actual ya se repartió). Guarda la conexión de `sibim_app` en `packaging\conexion-patrimonio.env` (git lo ignora), pone `rol_areas.sql` con su contraseña **y `storage_fotos.sql`** en el portapapeles para pegarlos en Supabase, comprueba que `sibim_areas` entra (si no entra, no genera el instalador) y genera el instalador.
+2. Instala la versión en la PC de administración (aplica las migraciones) y publícala.
+3. En cada PC de Patrimonio (desde 1.0.54, sin PowerShell): al entrar como administrador SIBIM avisa «PC de área»; en **Configuración › Conexión de esta PC › Elegir el archivo de Patrimonio…** se elige `conexion-patrimonio.env` de la USB. SIBIM comprueba que sea la de Patrimonio y que entre, la guarda en `%APPDATA%\SIBIM\.env` y pide cerrar y abrir. «Volver a la del instalador» la quita (una PC de área que la tenía por error). La PC de administración (`postgres`) no se cambia desde ahí. `configurar-sibim.ps1 -Archivo` sigue sirviendo.
+4. **Cerrar la puerta vieja:** la contraseña de `sibim_app` fue en todos los instaladores hasta la 1.0.53. Cuando **Configuración › Usuarios › Equipos por cuenta** no muestre ninguna PC «sin dato todavía» (cada PC anota con qué conexión entra, `accesos_equipo.conexion`, V42), `packaging\preparar-conexion.ps1 -RenovarPatrimonio` le pone una contraseña nueva (`ALTER ROLE` en el portapapeles), comprueba que entra y solo entonces reescribe `conexion-patrimonio.env`; se repite el paso 3 en las PCs que la lista marca «Con la conexión de Patrimonio». Una PC de Patrimonio con la contraseña vieja abre sin conexión y su aviso dice que elija el archivo nuevo.
 
 `RolAreasIntegrationTest` ejecuta los flujos de un área con `sibim_areas` y comprueba lo que no puede hacer.
 
@@ -475,7 +477,7 @@ El esquema se gestiona con **Flyway** (`src/main/resources/db/migration/`), apli
 ## Tests
 
 ```bash
-# Correr todos los tests (1,879; ~21 min) sin pantalla: las de ventanas corren con Monocle,
+# Correr todos los tests (1,896; ~20 min) sin pantalla: las de ventanas corren con Monocle,
 # sin abrir ventanas ni mover el mouse, así que se puede seguir usando la PC
 maven-dist/apache-maven-3.9.9/bin/mvn.cmd test -Psin-pantalla
 

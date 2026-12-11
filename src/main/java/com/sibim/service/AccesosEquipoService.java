@@ -22,7 +22,13 @@ import java.util.Map;
  */
 public class AccesosEquipoService {
 
-    public record Equipo(String nombre, LocalDateTime ultimoAcceso, String version) {}
+    /** @param conexion the database user that PC connects with (V42); null = a version before 1.0.54 */
+    public record Equipo(String nombre, LocalDateTime ultimoAcceso, String version,
+                         com.sibim.db.ConexionDelEquipo.Tipo conexion) {
+        public Equipo(String nombre, LocalDateTime ultimoAcceso, String version) {
+            this(nombre, ultimoAcceso, version, null);
+        }
+    }
 
     /** One account and the PCs it has signed in on (empty = none yet). */
     public record Cuenta(String username, String nombre, String area, boolean activa, List<Equipo> equipos) {}
@@ -41,14 +47,30 @@ public class AccesosEquipoService {
     /** Notes that {@code userId} signed in on this PC with a connection. */
     public void registrar(String userId) throws SQLException {
         if (userId == null || DatabaseConfig.isDemoMode() || DatabaseConfig.isOfflineMode()) return;
-        try (Connection c = DatabaseConfig.getConnection();
-             PreparedStatement ps = c.prepareStatement(
-                 "INSERT INTO accesos_equipo (user_id, equipo, version) VALUES (?, ?, ?) "
-                 + "ON CONFLICT (user_id, equipo) DO UPDATE SET ultimo_acceso = NOW(), version = EXCLUDED.version")) {
-            ps.setString(1, userId);
-            ps.setString(2, esteEquipo());
-            ps.setString(3, com.sibim.util.UpdateChecker.currentVersion());
-            ps.executeUpdate();
+        String conexion = com.sibim.db.ConexionDelEquipo.actual().clave();
+        try (Connection c = DatabaseConfig.getConnection()) {
+            try (PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO accesos_equipo (user_id, equipo, version, conexion) VALUES (?, ?, ?, ?) "
+                     + "ON CONFLICT (user_id, equipo) DO UPDATE SET ultimo_acceso = NOW(), "
+                     + "version = EXCLUDED.version, conexion = EXCLUDED.conexion")) {
+                ps.setString(1, userId);
+                ps.setString(2, esteEquipo());
+                ps.setString(3, com.sibim.util.UpdateChecker.currentVersion());
+                ps.setString(4, conexion);
+                ps.executeUpdate();
+                return;
+            } catch (SQLException e) {
+                if (!"42703".equals(e.getSQLState())) throw e;   // a database still without V42
+                if (!c.getAutoCommit()) c.rollback();
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO accesos_equipo (user_id, equipo, version) VALUES (?, ?, ?) "
+                     + "ON CONFLICT (user_id, equipo) DO UPDATE SET ultimo_acceso = NOW(), version = EXCLUDED.version")) {
+                ps.setString(1, userId);
+                ps.setString(2, esteEquipo());
+                ps.setString(3, com.sibim.util.UpdateChecker.currentVersion());
+                ps.executeUpdate();
+            }
         }
     }
 
@@ -96,7 +118,9 @@ public class AccesosEquipoService {
         try (Connection c = DatabaseConfig.getConnection();
              PreparedStatement ps = c.prepareStatement(
                  "SELECT u.id, u.username, u.nombre, u.area, u.activo, a.equipo, "
-                 + com.sibim.db.HoraServidor.instante("a.ultimo_acceso") + " AS ultimo_acceso, a.version "
+                 + com.sibim.db.HoraServidor.instante("a.ultimo_acceso") + " AS ultimo_acceso, a.version, "
+                 // to_jsonb: the same query on a database still without V42
+                 + "to_jsonb(a) ->> 'conexion' AS conexion "
                  + "FROM users u LEFT JOIN accesos_equipo a ON a.user_id = u.id "
                  + "ORDER BY (a.equipo IS NULL) DESC, u.nombre, a.ultimo_acceso DESC");
              ResultSet rs = ps.executeQuery()) {
@@ -110,7 +134,8 @@ public class AccesosEquipoService {
                 String equipo = rs.getString("equipo");
                 if (equipo != null) {
                     Timestamp t = rs.getTimestamp("ultimo_acceso");
-                    cuenta.equipos().add(new Equipo(equipo, t != null ? t.toLocalDateTime() : null, rs.getString("version")));
+                    cuenta.equipos().add(new Equipo(equipo, t != null ? t.toLocalDateTime() : null, rs.getString("version"),
+                        com.sibim.db.ConexionDelEquipo.Tipo.deClave(rs.getString("conexion"))));
                 }
             }
         }

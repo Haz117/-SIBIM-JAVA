@@ -62,6 +62,14 @@ public final class AccesosEquipoDialog {
         nota.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox list = new VBox(8, nota);
+        String porConexion = porConexion(cuentas);
+        if (porConexion != null) {
+            Label conexiones = new Label(porConexion);
+            conexiones.getStyleClass().add("muted-sm");
+            conexiones.setWrapText(true);
+            conexiones.setMinHeight(Region.USE_PREF_SIZE);
+            list.getChildren().add(conexiones);
+        }
         list.setPadding(new Insets(12, 22, 14, 22));
         LocalDateTime limite = LocalDateTime.now().minusDays(OfflineUserCache.OFFLINE_CACHE_TTL_DAYS);
         for (Cuenta c : cuentas) {
@@ -120,7 +128,8 @@ public final class AccesosEquipoDialog {
             Label version = new Label(e.version() != null ? "v" + e.version() : "—");
             boolean atrasada = e.version() != null && nueva != null && com.sibim.util.UpdateChecker.isNewer(nueva, e.version());
             Label cuando = new Label(e.ultimoAcceso() != null ? FormatUtils.formatDateTime(e.ultimoAcceso()) : "—");
-            for (Label l : List.of(nombre, version, cuando)) {
+            Label conexion = new Label(e.conexion() != null ? e.conexion().texto() : "Conexión: sin dato");
+            for (Label l : List.of(nombre, version, cuando, conexion)) {
                 l.getStyleClass().add("muted-sm");
                 l.setMinWidth(Region.USE_PREF_SIZE);
             }
@@ -129,8 +138,38 @@ public final class AccesosEquipoDialog {
                 version.setPadding(Insets.EMPTY);
                 version.setTooltip(new javafx.scene.control.Tooltip("Otra computadora ya tiene la v" + nueva));
             }
-            g.addRow(fila++, nombre, version, cuando);
+            g.addRow(fila++, nombre, version, cuando, conexion);
         }
         return g;
+    }
+
+    /** 11-dic-2026: before changing the password of Patrimonio's connection (the one every installer
+     *  carried until 1.0.54), the PCs that use it — they get the new file — and those that haven't
+     *  said yet (a version before 1.0.54, in the last 30 days). Each PC as of its latest sign-in. */
+    static String porConexion(List<Cuenta> cuentas) {
+        java.util.Map<String, Equipo> ultimo = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Cuenta c : cuentas)
+            for (Equipo e : c.equipos()) {
+                Equipo antes = ultimo.get(e.nombre());
+                if (antes == null || (e.ultimoAcceso() != null
+                        && (antes.ultimoAcceso() == null || e.ultimoAcceso().isAfter(antes.ultimoAcceso()))))
+                    ultimo.put(e.nombre(), e);
+            }
+        if (ultimo.isEmpty()) return null;
+        LocalDateTime reciente = LocalDateTime.now().minusDays(30);
+        List<String> patrimonio = new java.util.ArrayList<>(), sinDato = new java.util.ArrayList<>();
+        int areas = 0;
+        for (Equipo e : ultimo.values()) {
+            if (e.conexion() == com.sibim.db.ConexionDelEquipo.Tipo.PATRIMONIO) patrimonio.add(e.nombre());
+            else if (e.conexion() == com.sibim.db.ConexionDelEquipo.Tipo.AREAS) areas++;
+            else if (e.conexion() == null && e.ultimoAcceso() != null && e.ultimoAcceso().isAfter(reciente))
+                sinDato.add(e.nombre());
+        }
+        StringBuilder sb = new StringBuilder("Con la conexión de Patrimonio: ")
+            .append(patrimonio.isEmpty() ? "ninguna" : String.join(", ", patrimonio))
+            .append(" · con la de las áreas: ").append(FormatUtils.plural(areas, "computadora", "computadoras"));
+        if (!sinDato.isEmpty())
+            sb.append(" · sin dato todavía (abren una versión anterior a la 1.0.54): ").append(String.join(", ", sinDato));
+        return sb.append('.').toString();
     }
 }

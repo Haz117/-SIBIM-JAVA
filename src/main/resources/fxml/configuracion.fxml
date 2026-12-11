@@ -81,6 +81,11 @@
                 <graphic><FontIcon iconLiteral="mdi2a-alert-circle-outline" styleClass="btn-icon"/></graphic>
                 <tooltip><Tooltip text="Errores que SIBIM ha tenido en las computadoras de las áreas, con el equipo, la cuenta y la versión" wrapText="true" maxWidth="280"/></tooltip>
             </Button>
+            <Button fx:id="btnConexionEquipo" text="Conexión de esta PC" onAction="#onConexionEquipo"
+                    styleClass="btn-secondary" visible="false" managed="false" contentDisplay="LEFT" graphicTextGap="8">
+                <graphic><FontIcon iconLiteral="mdi2l-lan-connect" styleClass="btn-icon"/></graphic>
+                <tooltip><Tooltip text="Con qué conexión entra esta computadora (la de las áreas, la de Patrimonio o la de administración) y cambiarla con el archivo de Patrimonio" wrapText="true" maxWidth="280"/></tooltip>
+            </Button>
             <Button fx:id="btnPublicarActualizacion" text="Publicar actualización" onAction="#onPublicarActualizacion"
                     styleClass="btn-secondary" visible="false" managed="false" contentDisplay="LEFT" graphicTextGap="8">
                 <graphic><FontIcon iconLiteral="mdi2c-cloud-upload-outline" styleClass="btn-icon"/></graphic>
