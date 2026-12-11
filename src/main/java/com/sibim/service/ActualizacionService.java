@@ -108,6 +108,23 @@ public class ActualizacionService {
         return f;
     }
 
+    /**
+     * Why {@code version} can't be published from a PC running {@code estaVersion},
+     * or null when it can. Only TI's PC applies migrations (the áreas' PCs run
+     * with DB_MIGRATE=false and a role without DDL rights): a newer version
+     * published before it was opened here would leave every PC that updates
+     * offline as «Por actualizar» until the database gets its changes.
+     * A "dev" build (run from the IDE) is never stopped.
+     */
+    public static String porQueNoSePublica(String version, String estaVersion) {
+        if (version == null || !UpdateChecker.isNewer(version, estaVersion)) return null;
+        return "Esta computadora tiene la versión " + estaVersion + " y el instalador es la " + version + ".\n\n"
+            + "Primero instala la " + version + " aquí y ábrela una vez: así la base de datos recibe sus cambios. "
+            + "Después publícala desde la " + version + ".\n\n"
+            + "Si se publica antes, las computadoras que se actualicen se quedan sin conexión "
+            + "(«Por actualizar») hasta que esta computadora abra la versión nueva.";
+    }
+
     /** Uploads a signed installer (admin only); the version comes from its
      *  signature. Returns that version. */
     public String publicar(File instalador, String notas, DoubleConsumer avance) throws SQLException, IOException {

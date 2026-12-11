@@ -700,6 +700,28 @@ public class ConfiguracionController {
         File exe = fc.showOpenDialog(scene.getWindow());
         if (exe == null) return;
 
+        // 10-dic-2026: only this PC applies migrations, so a newer version is opened here first.
+        File firma = com.sibim.service.FirmaActualizaciones.archivoFirma(exe);
+        if (firma.isFile()) {
+            String noSePuede;
+            try {
+                noSePuede = com.sibim.service.ActualizacionService.porQueNoSePublica(
+                    com.sibim.service.FirmaActualizaciones.leer(firma).version(),
+                    com.sibim.util.UpdateChecker.currentVersion());
+            } catch (java.io.IOException e) {
+                noSePuede = null; // publicar() reads it again and says what is wrong
+            }
+            if (noSePuede != null) {
+                Dialog<ButtonType> aviso = DialogUtil.styledMessage("mdi2a-alert-circle-outline",
+                    "Primero instálala en esta computadora", "Así la base de datos recibe sus cambios",
+                    com.sibim.util.AppColors.WARNING, com.sibim.util.AppColors.WARNING_D, noSePuede);
+                aviso.getDialogPane().getButtonTypes().setAll(ButtonType.OK);
+                DialogUtil.styleButton(aviso.getDialogPane(), ButtonType.OK, com.sibim.util.AppColors.WARNING);
+                aviso.showAndWait();
+                return;
+            }
+        }
+
         TextInputDialog dlgNotas = new TextInputDialog();
         dlgNotas.setTitle("Publicar actualización");
         dlgNotas.setHeaderText(exe.getName() + " (" + (exe.length() / (1024 * 1024)) + " MB)\n"

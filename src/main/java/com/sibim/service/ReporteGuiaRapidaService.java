@@ -110,7 +110,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
                 + "para cada camioneta.",
             "Reportes › «Formularios PDF (trámites)» › «Abrir».",
             "A la izquierda elige el formulario: a la derecha salen sus campos y con qué dato se llena cada uno.",
-            "«Elegir bienes y llenar…», marca los bienes y confirma: sale una copia por bien en un solo PDF.",
+            "«Elegir bienes y llenar…», marca los bienes y confirma: una copia por bien en un PDF (más de 100, en varios).",
             "Con «Dejar los campos para corregir a mano» marcada se sigue escribiendo en el lector de PDF; desmárcala y lo "
                 + "escrito queda fijo, para imprimir."),
         tema("Pedir la baja de un bien", "Cuando ya no sirve, se perdió o se lo robaron",
@@ -256,9 +256,9 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "La silla TES/45 se registró dos veces. En Bienes, clic derecho en TES/45 › «Borrar (lo registré por error)…» "
                 + "y «Borrar»: se va con su historial y la Auditoría guarda lo que era.",
             "En Bienes, busca el bien y dale clic derecho.",
-            "«Borrar (lo registré por error)…»: dice qué pasa con su resguardo y su historial.",
-            "«Borrar». Si estaba en un resguardo, sale de él con una nota que dice que se registró por error: reimprime "
-                + "ese resguardo."),
+            "«Borrar (lo registré por error)…»: dice cuándo se registró y qué historial se va con él.",
+            "«Borrar» (si tiene historial, antes escribe su número). Si estaba en un resguardo, sale de él con una nota: "
+                + "reimprime ese resguardo."),
         tema("Conteo físico", "Revisar que los bienes estén donde dice el sistema",
             "Si cierras la ventana el avance se guarda solo. Lo que nadie marcó queda «sin revisar», no como encontrado.",
             "En la bodega de Servicios Públicos: elige el área a la izquierda, escanea cada etiqueta con la pistola y a "
@@ -279,7 +279,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
                 + "encargado)."),
         tema("Las cuentas de las áreas", "Crearlas, entregarlas y ver cómo van",
             "Configuración también tiene «Respaldo automático» (anota su contraseña) y «Publicar actualización» para "
-                + "subir el instalador de una versión nueva.",
+                + "subir el instalador de una versión nueva, ya instalada en esa computadora.",
             "Catastro perdió su contraseña. Configuración › Usuarios › «Cuentas por área», busca Catastro y «Contraseña "
                 + "nueva»: sale su hoja con el usuario y la contraseña para entregársela.",
             "Configuración › Usuarios › «Cuentas por área»: cada área con su usuario y si ya entró.",

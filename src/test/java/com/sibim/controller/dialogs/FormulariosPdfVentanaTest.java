@@ -120,6 +120,33 @@ class FormulariosPdfVentanaTest extends ApplicationTest {
         assertFalse(llenar.isDisabled());
     }
 
+    /** 10-dic-2026, the review: adding or removing a form read the list again and lost, without
+     *  asking, what had been changed and not saved in another. */
+    @Test
+    void agregarOtro_noPierdeLoQueNoSeHaGuardado() throws Exception {
+        FormularioPdf primero = agregado();
+        DialogPane panel = abrir();
+        ComboBox<FormulariosPdfDialog.Opcion> casilla = combos(panel).get(4);
+        interact(() -> casilla.getSelectionModel().select(1));   // «Funciona»: marcada siempre, sin guardar
+
+        File otro = File.createTempFile("Otro_tramite", ".pdf");
+        otro.deleteOnExit();
+        Files.write(otro.toPath(), FormularioDePrueba.crear());
+        FormularioPdf segundo = new FormularioPdfService().agregar(otro, "Otro trámite");
+        FormulariosPdfDialog ventana = (FormulariosPdfDialog) panel.getProperties().get(FormulariosPdfDialog.class);
+        interact(() -> ventana.cargar(segundo.getId()));   // what «Agregar PDF…» does after adding it
+        @SuppressWarnings("unchecked")
+        ListView<FormularioPdf> lista = (ListView<FormularioPdf>) panel.lookup(".list-view");
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> lista.getItems().size() == 2);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        FormularioPdf elPrimero = lista.getItems().stream().filter(f -> f.getId().equals(primero.getId())).findFirst().orElseThrow();
+        assertEquals("=Sí", elPrimero.getCampos().get("Funciona"), "sigue lo que cambió");
+        assertNotNull(boton(panel, "Guardar"), "y sigue por guardar");
+        assertNotEquals("=Sí", new FormularioPdfRepository().findAll().stream().filter(f -> f.getId().equals(primero.getId()))
+            .findFirst().orElseThrow().getCampos().get("Funciona"), "todavía no se guarda");
+    }
+
     @Test
     void unTextoQueSiempreVa_aparecesuCampo() throws Exception {
         agregado();

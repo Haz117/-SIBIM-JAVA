@@ -151,17 +151,27 @@ public class ResguardoService {
             throw new IllegalArgumentException("Escribe por qué se quita el bien del resguardo");
         if (item.getProductoId() == null)
             throw new IllegalArgumentException("Ese renglón ya no corresponde a un bien del inventario");
-        String nota = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        String nota = notaAlQuitar(item, motivo);
+        boolean cancelado = repo.quitarBien(r.getId(), item.getProductoId(), nota);
+        actualizarFichas(List.of(item));
+        anotarQuitado(r, nota, cancelado);
+        return cancelado;
+    }
+
+    /** «10/12/2026: se quitó TES/12 SILLA (motivo).»: what {@link #quitarBien} adds to the resguardo. */
+    static String notaAlQuitar(ResguardoItem item, String motivo) {
+        return LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
             + ": se quitó " + nombreDe(item)
             + (item.getProductoCodigo() != null && item.getProductoNombre() != null ? " " + item.getProductoNombre() : "")
             + " (" + motivo.trim() + ").";
-        boolean cancelado = repo.quitarBien(r.getId(), item.getProductoId(), nota);
+    }
+
+    /** After a bien left {@code r} with {@code nota}: the inventory read again and the Auditoría. */
+    void anotarQuitado(Resguardo r, String nota, boolean cancelado) {
         ProductosEnMemoria.invalidar();   // products.resguardante follows the resguardo
-        actualizarFichas(List.of(item));
         auditRepo.log("resguardo", r.getId(), r.getResguardanteNombre(), cancelado ? "cancelar" : "actualizar",
             "Resguardo " + r.getNumero() + ": " + nota.substring(nota.indexOf(':') + 2)
                 + (cancelado ? " Era su último bien: el resguardo quedó cancelado." : ""));
-        return cancelado;
     }
 
     /** Puts back a bien {@link #quitarBien} took out, when its transfer is undone.

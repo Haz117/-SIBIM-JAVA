@@ -8,12 +8,16 @@ import com.sibim.repository.FormularioPdfRepository;
 import com.sibim.session.Permisos;
 import com.sibim.session.SessionManager;
 import com.sibim.util.FormatUtils;
+import com.sibim.util.NombreDelArchivo;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
@@ -102,6 +106,15 @@ public class FormularioPdfService extends ReporteService {
         new Dato("cilindraje", "Cilindraje", DEL_VEHICULO, (s, p) -> p != null ? p.getCilindraje() : null),
         new Dato("tarjeta_circulacion", "Tarjeta de circulación", DEL_VEHICULO, (s, p) -> p != null ? p.getNoTarjetaCirculacion() : null),
         new Dato("poliza", "Póliza de seguro", DEL_VEHICULO, (s, p) -> p != null ? p.getNoPolizaSeguro() : null),
+        // 10-dic-2026: what a trámite of a vehicle asks and SIBIM has (the vehicle sheets read it the same way).
+        new Dato("placas", "Placas", DEL_VEHICULO, (s, p) -> vehiculo(p, ReporteResguardoVehicularService.Vehiculo::placas)),
+        new Dato("anio_modelo", "Año del vehículo (modelo)", DEL_VEHICULO, (s, p) -> vehiculo(p, ReporteResguardoVehicularService.Vehiculo::anio)),
+        new Dato("submarca", "Submarca (línea)", DEL_VEHICULO, (s, p) -> vehiculo(p, ReporteResguardoVehicularService.Vehiculo::submarca)),
+        new Dato("estatus", "Situación del vehículo", DEL_VEHICULO, (s, p) -> vehiculo(p, ReporteResguardoVehicularService.Vehiculo::estatus)),
+        new Dato("tenencia", "Tenencia", DEL_VEHICULO,
+            (s, p) -> p != null && ReporteParqueVehicularService.esVehiculo(p) ? SituacionVehiculos.datos(p.getDescripcion()).tenencia() : null),
+        new Dato("verificacion", "Verificación", DEL_VEHICULO,
+            (s, p) -> p != null && ReporteParqueVehicularService.esVehiculo(p) ? SituacionVehiculos.datos(p.getDescripcion()).verificacion() : null),
 
         new Dato("ayuntamiento", "Nombre del ayuntamiento", GENERALES, (s, p) -> s.config("nombre_ayuntamiento", "")),
         new Dato("municipio", "Municipio", GENERALES, (s, p) -> s.config("municipio", "")),
@@ -109,17 +122,23 @@ public class FormularioPdfService extends ReporteService {
         new Dato("domicilio", "Domicilio del municipio", GENERALES,
             (s, p) -> s.config(ReporteResguardoVehicularService.CLAVE_DOMICILIO, "")),
         new Dato("elabora", "Quien elabora (Patrimonio)", GENERALES, (s, p) -> s.firmaElabora()),
-        new Dato("fecha_hoy", "Fecha de hoy (" + FormatUtils.formatDate(LocalDate.now()) + ")", GENERALES,
+        // The labels say how it is written, not today's date: the window can stay open for days.
+        new Dato("fecha_hoy", "Fecha de hoy (dd/mm/aaaa)", GENERALES,
             (s, p) -> FormatUtils.formatDate(s.hoy)),
-        new Dato("fecha_hoy_larga", "Fecha de hoy, con letra (" + LocalDate.now().format(LARGA) + ")", GENERALES,
+        new Dato("fecha_hoy_larga", "Fecha de hoy, con letra (día de mes de año)", GENERALES,
             (s, p) -> s.hoy.format(LARGA)),
         // A date in three boxes (día, mes, año), as many forms of trámites have it.
-        new Dato("fecha_dia", "Día de hoy (" + LocalDate.now().format(DateTimeFormatter.ofPattern("dd")) + ")", GENERALES,
+        new Dato("fecha_dia", "Día de hoy (dd)", GENERALES,
             (s, p) -> s.hoy.format(DateTimeFormatter.ofPattern("dd"))),
-        new Dato("fecha_mes", "Mes de hoy (" + LocalDate.now().format(DateTimeFormatter.ofPattern("MM")) + ")", GENERALES,
+        new Dato("fecha_mes", "Mes de hoy (mm)", GENERALES,
             (s, p) -> s.hoy.format(DateTimeFormatter.ofPattern("MM"))),
-        new Dato("fecha_anio", "Año de hoy (" + LocalDate.now().getYear() + ")", GENERALES,
+        new Dato("fecha_anio", "Año de hoy (aaaa)", GENERALES,
             (s, p) -> String.valueOf(s.hoy.getYear())));
+
+    /** One dato of a vehicle; nothing for a bien that is not one. */
+    private static String vehiculo(Producto p, java.util.function.Function<ReporteResguardoVehicularService.Vehiculo, String> cual) {
+        return p != null && ReporteParqueVehicularService.esVehiculo(p) ? cual.apply(ReporteResguardoVehicularService.Vehiculo.de(p)) : null;
+    }
 
     private static final Map<String, Dato> POR_CLAVE = new LinkedHashMap<>();
     static { for (Dato d : DATOS) POR_CLAVE.put(d.clave(), d); }
@@ -198,7 +217,7 @@ public class FormularioPdfService extends ReporteService {
 
     /** The PDF as it was uploaded, to look at it. */
     public File original(FormularioPdf f) throws Exception {
-        File out = tempFile("formulario_" + limpio(f.getNombre()) + "_original", ".pdf");
+        File out = conSuNombre(f.getNombre() + " (sin llenar)");
         Files.write(out.toPath(), archivo(f));
         return out;
     }
@@ -300,12 +319,20 @@ public class FormularioPdfService extends ReporteService {
     private static final List<String[]> REGLAS = List.of(
         new String[]{"nacimiento|curp|codigo postal|\\bc ?p\\b|telefono|celular|correo|e ?mail|apellido|\\bsexo\\b|genero"
             + "|nacionalidad|colonia|\\bcalle\\b|numero (exterior|interior)|\\bpais\\b|porcentaje|participacion|seudonimo"
-            + "|tramite|\\bedad\\b|estado civil|ocupacion|pasaporte|\\bine\\b|clave de elector", ""},
+            + "|tramite|\\bedad\\b|estado civil|ocupacion|pasaporte|\\bine\\b|clave de elector"
+            + "|entidad federativa|seguro social|\\bnss\\b", ""},
+        // «Año modelo» is the vehicle's, not today's (10-dic-2026: it became 2026).
+        new String[]{"\\bani?o (del? )?modelo|\\bmodelo (y )?ani?o|\\bani?o (del? )?vehiculo|\\bani?o de fabricacion", "anio_modelo"},
         new String[]{"^dia\\b|\\bdia de (la )?(solicitud|elaboracion|emision|presentacion|hoy|llenado)", "fecha_dia"},
         new String[]{"^mes\\b|\\bmes de (la )?(solicitud|elaboracion|emision|presentacion|hoy|llenado)", "fecha_mes"},
         new String[]{"^anio\\b|^ano\\b|\\ban(i)?o de (la )?(solicitud|elaboracion|emision|presentacion|hoy|llenado)", "fecha_anio"},
         new String[]{"tarjeta circulacion", "tarjeta_circulacion"},
-        new String[]{"poliza|aseguradora", "poliza"},
+        new String[]{"\\bplacas?\\b|matricula", "placas"},
+        new String[]{"\\bniv\\b|\\bvin\\b|identificacion vehicular", "numero_serie"},
+        new String[]{"tenencia|refrendo", "tenencia"},
+        new String[]{"verificacion|holograma", "verificacion"},
+        new String[]{"estatus|situacion del vehiculo", "estatus"},
+        new String[]{"poliza|aseguradora|\\bseguro\\b", "poliza"},
         new String[]{"siacor", "clave_siacor"},
         new String[]{"armonizad|conac|cuenta contable|cog", "clave_armonizada"},
         new String[]{"folio fiscal|uuid", "folio_fiscal"},
@@ -317,6 +344,7 @@ public class FormularioPdfService extends ReporteService {
         new String[]{"serie|serial|no ser|num ser|n s\\b", "numero_serie"},
         new String[]{"motor", "no_motor"},
         new String[]{"cilindr", "cilindraje"},
+        new String[]{"submarca|sub marca|linea del vehiculo", "submarca"},
         new String[]{"marca", "marca"},
         new String[]{"modelo", "modelo"},
         new String[]{"color", "color"},
@@ -334,7 +362,7 @@ public class FormularioPdfService extends ReporteService {
         new String[]{"cantidad|piezas|unidades", "cantidad"},
         new String[]{"\\brfc\\b", "rfc"},
         new String[]{"domicilio", "domicilio"},
-        new String[]{"ayuntamiento|ente publico|entidad", "ayuntamiento"},
+        new String[]{"ayuntamiento|ente publico|razon social|entidad (publica|municipal)|nombre de la entidad", "ayuntamiento"},
         new String[]{"municipio", "municipio"},
         new String[]{"elabor", "elabora"},
         new String[]{"^fecha$|fecha (de )?(la )?(solicitud|elaboracion|emision|presentacion|hoy|llenado|captura)", "fecha_hoy"});
@@ -373,34 +401,89 @@ public class FormularioPdfService extends ReporteService {
 
     // ── Filling ────────────────────────────────────────────────────────────────
 
+    /** At most this many copies in one PDF, and about this much: 700 copies of a 470 KB form took
+     *  460 MB of the 512 SIBIM has, and made a PDF of 330 MB (10-dic-2026). */
+    static final int MAX_COPIAS_POR_PDF = 100;
+    static final long BYTES_POR_PDF = 60L * 1024 * 1024;
+
+    /** How many copies of a form of {@code bytes} go in one PDF. */
+    public static int copiasPorParte(long bytes) {
+        return (int) Math.max(1, Math.min(MAX_COPIAS_POR_PDF, BYTES_POR_PDF / Math.max(1, bytes)));
+    }
+
+    /** What came out: its PDF (or its PDFs, in parts), how many copies, and the fields whose
+     *  value could not be printed on a fixed copy (they are left to write by hand). */
+    public record Llenado(List<File> archivos, int copias, Set<String> sinEscribir) {
+        public File archivo() { return archivos.get(0); }
+    }
+
     /** {@code f} filled once per bien, all in one PDF; with no bienes, once with the datos of the
      *  municipio and the fecha. {@code editable}: its fields can still be corrected by hand;
      *  otherwise they are printed into the page. */
     public File llenar(FormularioPdf f, List<Producto> bienes, boolean editable) throws Exception {
+        return llenarTodo(f, bienes, editable, null).archivo();
+    }
+
+    /** As {@link #llenar}; with a {@code carpeta}, in parts of {@link #copiasPorParte} copies saved
+     *  there as «Solicitud de placas (1 de 4).pdf», «(2 de 4)»… */
+    public Llenado llenarTodo(FormularioPdf f, List<Producto> bienes, boolean editable, File carpeta) throws Exception {
         byte[] pdf = archivo(f);
         List<Producto> lista = bienes == null || bienes.isEmpty() ? Collections.singletonList(null) : bienes;
-        File out = tempFile("formulario_" + limpio(f.getNombre()), ".pdf");
+        int porParte = carpeta == null ? lista.size() : copiasPorParte(pdf.length);
+        int partes = (lista.size() + porParte - 1) / porParte;
+        Set<String> sinEscribir = new LinkedHashSet<>();
+        List<File> archivos = new ArrayList<>();
+        for (int k = 0; k < partes; k++) {
+            int desde = k * porParte;
+            List<Producto> estas = lista.subList(desde, Math.min(lista.size(), desde + porParte));
+            String nombre = nombreParaArchivo(f.getNombre()) + (partes > 1 ? " (" + (k + 1) + " de " + partes + ")" : "");
+            File out = carpeta == null ? conSuNombre(nombre) : NombreDelArchivo.libre(carpeta, nombre + ".pdf");
+            unaParte(pdf, f.getCampos(), estas, editable, lista.size() > 1, desde, out, editable ? null : sinEscribir);
+            archivos.add(out);
+        }
+        log.info("Formulario PDF «{}» llenado: {} copia(s) en {} PDF, editable={}", f.getNombre(), lista.size(), partes, editable);
+        return new Llenado(archivos, lista.size(), sinEscribir);
+    }
+
+    /** {@code bienes} into {@code out}, in memory: a part is at most {@link #BYTES_POR_PDF}, so
+     *  this takes about twice that while it is put together. */
+    private void unaParte(byte[] pdf, Map<String, String> reglas, List<Producto> bienes, boolean editable, boolean numerar,
+                          int desde, File out, Set<String> sinEscribir) throws IOException {
         List<PDDocument> abiertos = new ArrayList<>();
         try {
-            PDDocument destino = llenarUno(pdf, f.getCampos(), lista.get(0), editable, lista.size() > 1 ? 1 : 0);
+            PDDocument destino = llenarUno(pdf, reglas, bienes.get(0), editable, numerar ? desde + 1 : 0, sinEscribir);
             abiertos.add(destino);
+            boolean dibujaElLector = necesitaAlLector(destino);
             PDFMergerUtility unir = new PDFMergerUtility();
-            for (int i = 1; i < lista.size(); i++) {
-                PDDocument copia = llenarUno(pdf, f.getCampos(), lista.get(i), editable, i + 1);
-                abiertos.add(copia);
+            for (int i = 1; i < bienes.size(); i++) {
+                PDDocument copia = llenarUno(pdf, reglas, bienes.get(i), editable, desde + i + 1, sinEscribir);
+                abiertos.add(copia);   // open until the PDF is saved, as PDFBox asks
+                dibujaElLector |= necesitaAlLector(copia);
                 unir.appendDocument(destino, copia);
             }
+            PDAcroForm form = destino.getDocumentCatalog().getAcroForm();
+            if (dibujaElLector && form != null) form.setNeedAppearances(true);
             destino.save(out);
         } finally {
             for (PDDocument d : abiertos) try { d.close(); } catch (IOException ignorado) { }
         }
-        log.info("Formulario PDF «{}» llenado: {} copia(s), editable={}", f.getNombre(), lista.size(), editable);
-        return out;
+    }
+
+    /** A copy with a field only the reader can draw: the joined PDF has to say so too. */
+    private static boolean necesitaAlLector(PDDocument d) {
+        PDAcroForm form = d.getDocumentCatalog().getAcroForm();
+        return form != null && form.getNeedAppearances();
     }
 
     /** One copy. {@code copia} > 0 renames its fields («Serie» → «Serie_2») so the copies of one
      *  PDF don't share them: the same name is the same field, with the same value, in all. */
     PDDocument llenarUno(byte[] pdf, Map<String, String> reglas, Producto bien, boolean editable, int copia) throws IOException {
+        return llenarUno(pdf, reglas, bien, editable, copia, null);
+    }
+
+    /** @param sinEscribir where the fields go whose value could not be drawn (null: not asked) */
+    PDDocument llenarUno(byte[] pdf, Map<String, String> reglas, Producto bien, boolean editable, int copia,
+                         Set<String> sinEscribir) throws IOException {
         PDDocument doc = abrir(pdf);
         try {
             if (doc.isEncrypted()) doc.setAllSecurityToBeRemoved(true);
@@ -410,7 +493,7 @@ public class FormularioPdfService extends ReporteService {
             for (PDField campo : form.getFieldTree()) {
                 if (!(campo instanceof PDTerminalField)) continue;
                 String v = valor(reglas.get(campo.getFullyQualifiedName()), bien);
-                if (v != null) poner(form, campo, v);
+                if (v != null && !poner(form, campo, v) && sinEscribir != null) sinEscribir.add(titulo(campo));
             }
             if (!editable) {
                 form.flatten();
@@ -425,18 +508,25 @@ public class FormularioPdfService extends ReporteService {
         }
     }
 
-    /** Writes {@code v} in {@code campo} as its kind takes it. A letter its font lacks goes
-     *  without its accent; a field whose look can't be drawn gets the value and the reader draws it. */
-    static void poner(PDAcroForm form, PDField campo, String v) throws IOException {
+    /** Writes {@code v} in {@code campo} as its kind takes it. A field whose font lacks a letter
+     *  or can't be read is written in Helvetica (10-dic-2026: on a fixed copy its value was lost:
+     *  only the reader would have drawn it, and a fixed copy has no reader's field left).
+     *  @return false when its look could not be drawn: it keeps the value for the reader to draw */
+    static boolean poner(PDAcroForm form, PDField campo, String v) throws IOException {
         try {
             if (campo instanceof PDTextField t) {
                 String s = t.isMultiline() ? v : v.replaceAll("\\s*\\R\\s*", " ");
                 if (t.getMaxLen() > 0 && s.length() > t.getMaxLen()) s = s.substring(0, t.getMaxLen());
                 try {
                     t.setValue(s);
-                } catch (IllegalArgumentException sinLetra) {
-                    t.setValue(Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-                        .replaceAll("[^\\x20-\\x7E\\n]", "?"));
+                } catch (IllegalArgumentException | IOException suLetraNo) {
+                    conHelvetica(form, t);
+                    try {
+                        t.setValue(s);
+                    } catch (IllegalArgumentException niAsi) {
+                        t.setValue(Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                            .replaceAll("[^\\x20-\\x7E\\n]", "?"));
+                    }
                 }
             } else if (campo instanceof PDCheckBox c) {
                 if (verdadero(v)) c.check(); else c.unCheck();
@@ -452,11 +542,35 @@ public class FormularioPdfService extends ReporteService {
                 if (opcion != null) c.setValue(opcion);
                 else if (c instanceof PDComboBox combo && combo.isEdit()) combo.setValue(v);
             }
+            return true;
         } catch (IOException | RuntimeException e) {
             log.debug("Campo «{}» sin apariencia propia: {}", campo.getFullyQualifiedName(), e.getMessage());
             campo.getCOSObject().setString(COSName.V, v);
             form.setNeedAppearances(true);
+            return false;
         }
+    }
+
+    private static final COSName HELVETICA = COSName.getPDFName("SibimHelv");
+
+    /** {@code t} written in Helvetica (one of the 14 every reader has), at the size it had. */
+    private static void conHelvetica(PDAcroForm form, PDVariableText t) {
+        PDResources dr = form.getDefaultResources();
+        if (dr == null) {
+            dr = new PDResources();
+            form.setDefaultResources(dr);
+        }
+        dr.put(HELVETICA, new PDType1Font(Standard14Fonts.FontName.HELVETICA));
+        String da = "/" + HELVETICA.getName() + " " + tamanoDe(t.getDefaultAppearance()) + " Tf 0 g";
+        t.setDefaultAppearance(da);
+        for (PDAnnotationWidget w : t.getWidgets())
+            if (w.getCOSObject().containsKey(COSName.DA)) w.getCOSObject().setString(COSName.DA, da);
+    }
+
+    /** The size of «/Helv 9 Tf 0 g» (0: it fits the box), 10 when it says none. */
+    static String tamanoDe(String da) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)\\s+Tf").matcher(da == null ? "" : da);
+        return m.find() ? m.group(1) : "10";
     }
 
     /** A casilla is marked by any value but «no», «0», «falso», «—». */
@@ -487,9 +601,23 @@ public class FormularioPdfService extends ReporteService {
         return n.isEmpty() ? "Formulario" : n.replaceAll("\\s+", " ");
     }
 
-    private static String limpio(String s) {
-        String t = Normalizer.normalize(s == null ? "" : s, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-            .replaceAll("[^A-Za-z0-9]+", "_").replaceAll("^_+|_+$", "");
-        return t.isEmpty() ? "formulario" : t.length() > 40 ? t.substring(0, 40) : t;
+    /** The form's name as a file name, accents and all («Trámite de placas»): «Guardar como…»
+     *  proposes it as it is (10-dic-2026: it proposed «Formulario tramite de placas»). */
+    static String nombreParaArchivo(String nombre) {
+        String n = (nombre == null ? "" : nombre).replaceAll("[\\\\/:*?\"<>|_\\p{Cntrl}]", " ").replaceAll("\\s+", " ").trim();
+        n = n.replaceAll("[. ]+$", "");
+        if (n.isEmpty()) n = "Formulario";
+        // NombreDelArchivo reads a name that starts with «sibim» as one of SIBIM's own temp files.
+        if (n.toLowerCase(Locale.ROOT).startsWith("sibim")) n = "Formulario " + n;
+        return n.length() > 80 ? n.substring(0, 80).trim() : n;
+    }
+
+    /** «Trámite de placas.pdf», alone in a folder of the temp folder, gone when SIBIM closes. */
+    private static File conSuNombre(String nombre) throws IOException {
+        File carpeta = Files.createTempDirectory("sibim_formulario_").toFile();
+        carpeta.deleteOnExit();
+        File f = new File(carpeta, nombreParaArchivo(nombre) + ".pdf");
+        f.deleteOnExit();
+        return f;
     }
 }

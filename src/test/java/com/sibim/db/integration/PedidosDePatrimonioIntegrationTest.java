@@ -70,6 +70,35 @@ class PedidosDePatrimonioIntegrationTest extends IntegrationTestBase {
         assertTrue(queda.getObservaciones().contains("Se registró por error"), queda.getObservaciones());
     }
 
+    /** 10-dic-2026: it left its resguardo in one transaction and the inventory in another; a
+     *  connection lost between the two left it out of its resguardo and still in the inventory. */
+    @Test
+    void siNoSePuedeBorrar_siguePuestoEnSuResguardo() throws Exception {
+        Producto a = bien("g", "TES/996"), b = bien("h", "TES/997");
+        Resguardo r = new Resguardo();
+        r.setResguardanteNombre("PERSONA DE PRUEBA"); r.setResguardanteArea(AREA);
+        r.setItems(new java.util.ArrayList<>(List.of(ResguardoService.renglon(a), ResguardoService.renglon(b))));
+        Resguardo guardado = resguardos.saveOnline(r);
+        try (Connection c = getConnection(); var st = c.createStatement()) {
+            // Something the erase does not clear: the database refuses at the very end.
+            st.execute("CREATE TABLE prueba_lo_detiene (producto_id VARCHAR REFERENCES products(id))");
+            st.execute("INSERT INTO prueba_lo_detiene VALUES ('g')");
+        }
+        try {
+            assertThrows(Exception.class, () -> service.borrarPorError(a));
+            assertTrue(productos.findById("g").isPresent(), "sigue en el inventario");
+            Resguardo queda = resguardos.findById(guardado.getId());
+            assertEquals(List.of("TES/996", "TES/997"), queda.getItems().stream().map(i -> i.getProductoCodigo()).sorted().toList(),
+                "y sigue en su resguardo");
+            assertFalse(java.util.Objects.requireNonNullElse(queda.getObservaciones(), "").contains("Se registró por error"));
+            assertNotNull(productos.findById("g").orElseThrow().getResguardante(), "con su resguardante");
+        } finally {
+            try (Connection c = getConnection(); var st = c.createStatement()) {
+                st.execute("DROP TABLE prueba_lo_detiene");
+            }
+        }
+    }
+
     /** 10-dic-2026: «que se pueda borrar siempre»: a bien registered a year ago, already moved
      *  and lent, goes with its historial; one dado de baja stays. */
     @Test
@@ -95,6 +124,14 @@ class PedidosDePatrimonioIntegrationTest extends IntegrationTestBase {
         Producto viejo = productos.findById("c").orElseThrow();
         assertTrue(viejo.getCreadoEn().isBefore(LocalDateTime.now().minusDays(300)));
         assertNull(ProductoService.porQueNoSeBorra(viejo));
+        var antes = service.historialDe(viejo);
+        assertEquals(2, antes.movimientos());
+        assertEquals(1, antes.prestamos());
+        String aviso = ProductoService.avisoDeBorrar(viejo, antes);
+        assertTrue(aviso.contains("Se registró el " + com.sibim.util.FormatUtils.formatDate(viejo.getCreadoEn().toLocalDate())), aviso);
+        assertTrue(aviso.contains("Se borra con él su historial: 2 movimientos, 1 préstamo."), aviso);
+        Producto nuevo = bien("e", "TES/998");
+        assertTrue(ProductoService.avisoDeBorrar(nuevo, service.historialDe(nuevo)).contains("No tiene historial."));
 
         var fue = service.borrarPorError(viejo);
 

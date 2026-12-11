@@ -1046,8 +1046,28 @@ public class ProductoRepository {
     }
 
     /** What went with a bien erased as registered by mistake. */
-    public record HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos) {
+    public record HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos, boolean resguardoCancelado) {
+        public HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos) {
+            this(movimientos, conteos, prestamos, comodatos, false);
+        }
         public int total() { return movimientos + conteos + prestamos + comodatos; }
+    }
+
+    /** What would go with {@code id} if it were erased: shown before confirming (10-dic-2026). */
+    public HistorialBorrado historialDe(String id) throws SQLException {
+        if (DatabaseConfig.isOfflineMode() || DatabaseConfig.isDemoMode()) return new HistorialBorrado(0, 0, 0, 0);
+        String sql = "SELECT (SELECT COUNT(*) FROM movements WHERE producto_id = ?), "
+            + "(SELECT COUNT(*) FROM conteo_items WHERE producto_id = ?), "
+            + "(SELECT COUNT(*) FROM prestamos WHERE producto_id = ?), "
+            + "(SELECT COUNT(*) FROM comodatos WHERE producto_id = ?)";
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 1; i <= 4; i++) ps.setString(i, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return new HistorialBorrado(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4));
+            }
+        }
     }
 
     /** A bien registered by mistake and everything that hangs from it (10-dic-2026: «que se pueda
@@ -1056,6 +1076,13 @@ public class ProductoRepository {
      *  not let go. One transaction: all of it or nothing. Fotos, precios, mantenimiento and
      *  solicitudes leave with it (ON DELETE CASCADE); its renglón of an acta stays, unlinked. */
     public HistorialBorrado borrarConSuHistorial(String id) throws SQLException {
+        return borrarConSuHistorial(id, null, null);
+    }
+
+    /** The same, first taking it out of the resguardo {@code resguardoId} (with {@code nota} in
+     *  its observaciones), in the same transaction: a connection lost halfway leaves the bien in
+     *  its resguardo and in the inventory, as it was (10-dic-2026). */
+    public HistorialBorrado borrarConSuHistorial(String id, String resguardoId, String nota) throws SQLException {
         if (DatabaseConfig.isOfflineMode())
             throw new SQLException("Borrar un bien requiere conexión a internet");
         if (DatabaseConfig.isDemoMode()) {
@@ -1066,14 +1093,15 @@ public class ProductoRepository {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
             try {
+                boolean cancelado = resguardoId != null && ResguardoRepository.quitarBienEn(conn, resguardoId, id, nota);
                 int mov = borrarDe(conn, "DELETE FROM movements WHERE producto_id = ?", id);
                 int con = borrarDe(conn, "DELETE FROM conteo_items WHERE producto_id = ?", id);
                 int pre = borrarDe(conn, "DELETE FROM prestamos WHERE producto_id = ?", id);
                 int com = borrarDe(conn, "DELETE FROM comodatos WHERE producto_id = ?", id);
                 borrarDe(conn, "DELETE FROM products WHERE id = ?", id);
                 conn.commit();
-                return new HistorialBorrado(mov, con, pre, com);
-            } catch (SQLException e) {
+                return new HistorialBorrado(mov, con, pre, com, cancelado);
+            } catch (SQLException | RuntimeException e) {
                 conn.rollback();
                 throw e;
             } finally {

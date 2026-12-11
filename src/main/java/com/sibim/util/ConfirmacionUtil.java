@@ -31,6 +31,19 @@ public class ConfirmacionUtil {
      *  physical one, but the reason is what makes it auditable). */
     public static Optional<String> confirmarConMotivo(String icon, String title, String message,
             String confirmLabel, boolean danger, String promptText) {
+        return conCampo(icon, title, message, confirmLabel, danger, promptText, s -> !s.isBlank());
+    }
+
+    /** For what erases something that had a history (a bien registered by mistake, 10-dic-2026):
+     *  the button stays off until {@code clave} (its número) is written, so a click out of habit
+     *  can't do it. */
+    public static boolean confirmarEscribiendo(String titulo, String mensaje, String accion, String clave) {
+        return conCampo("mdi2a-alert-outline", titulo, mensaje + "\n\nPara confirmar, escribe " + clave + ":",
+            accion, true, clave, s -> s.trim().equalsIgnoreCase(clave.trim())).isPresent();
+    }
+
+    private static Optional<String> conCampo(String icon, String title, String message,
+            String confirmLabel, boolean danger, String promptText, java.util.function.Predicate<String> vale) {
         ButtonType btnConfirm = new ButtonType(confirmLabel, ButtonBar.ButtonData.OK_DONE);
         ButtonType btnCancel  = new ButtonType("Cancelar",   ButtonBar.ButtonData.CANCEL_CLOSE);
 
@@ -66,6 +79,7 @@ public class ConfirmacionUtil {
 
         TextField motivoField = new TextField();
         motivoField.setPromptText(promptText);
+        motivoField.setAccessibleText(promptText);
         motivoField.getStyleClass().add("form-input");
         VBox motivoBox = new VBox(4, motivoField);
         motivoBox.setPadding(new Insets(0, 22, 20, 22));
@@ -79,7 +93,7 @@ public class ConfirmacionUtil {
             confirmBtn.getStyleClass().add("confirm-ok-btn");
             if (danger) confirmBtn.getStyleClass().add("confirm-ok-btn-danger");
             confirmBtn.setDisable(true);
-            motivoField.textProperty().addListener((o, a, b) -> confirmBtn.setDisable(b.isBlank()));
+            motivoField.textProperty().addListener((o, a, b) -> confirmBtn.setDisable(!vale.test(b)));
         }
         Node cancelBtn = dialog.getDialogPane().lookupButton(btnCancel);
         if (cancelBtn != null) cancelBtn.getStyleClass().add("confirm-cancel-btn");
@@ -87,7 +101,7 @@ public class ConfirmacionUtil {
         javafx.application.Platform.runLater(motivoField::requestFocus);
 
         Optional<ButtonType> result = dialog.showAndWait();
-        if (result.isPresent() && result.get() == btnConfirm && !motivoField.getText().isBlank())
+        if (result.isPresent() && result.get() == btnConfirm && vale.test(motivoField.getText()))
             return Optional.of(motivoField.getText().trim());
         return Optional.empty();
     }

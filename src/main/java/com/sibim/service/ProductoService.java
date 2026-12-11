@@ -681,17 +681,23 @@ public class ProductoService {
             throw new ValidationException(actual.getCodigo() + " está prestado o en comodato: primero regrésalo");
         com.sibim.repository.ResguardoRepository resguardos = new com.sibim.repository.ResguardoRepository();
         Optional<com.sibim.model.Resguardo> enResguardo = resguardos.findActivoByProductoId(actual.getId());
+        com.sibim.model.Resguardo completo = null;
+        String nota = null;
         if (enResguardo.isPresent()) {
             // The search brings the resguardo without its renglones: read it whole.
-            com.sibim.model.Resguardo completo = resguardos.findById(enResguardo.get().getId());
+            completo = resguardos.findById(enResguardo.get().getId());
             com.sibim.model.ResguardoItem renglon = completo == null || completo.getItems() == null ? null
                 : completo.getItems().stream().filter(i -> actual.getId().equals(i.getProductoId())).findFirst().orElse(null);
             if (renglon == null)
                 throw new ValidationException("No se pudo sacar " + actual.getCodigo() + " de su resguardo " + enResguardo.get().getNumero()
                     + ": quítalo desde Resguardos y vuelve a intentarlo");
-            new ResguardoService().quitarBien(completo, renglon, "Se registró por error");
+            nota = ResguardoService.notaAlQuitar(renglon, "Se registró por error");
         }
-        ProductoRepository.HistorialBorrado fue = productoRepo.borrarConSuHistorial(actual.getId());
+        // It leaves its resguardo and the inventory in one transaction (10-dic-2026): before, a
+        // connection lost between the two left it out of its resguardo and still in the inventory.
+        ProductoRepository.HistorialBorrado fue = productoRepo.borrarConSuHistorial(actual.getId(),
+            completo != null ? completo.getId() : null, nota);
+        if (completo != null) new ResguardoService().anotarQuitado(completo, nota, fue.resguardoCancelado());
         ProductosEnMemoria.invalidar();
         auditRepo.log("producto", actual.getId(), actual.getNombre(), "eliminar",
             "Bien borrado: se registró por error · número " + actual.getCodigo() + " · " + actual.getArea()
@@ -700,6 +706,27 @@ public class ProductoService {
                 + historialBorrado(fue)
                 + " · su número no se vuelve a usar");
         return fue;
+    }
+
+    /** What would go with {@code p} if it were erased (read before confirming). */
+    public ProductoRepository.HistorialBorrado historialDe(Producto p) throws SQLException {
+        return productoRepo.historialDe(p.getId());
+    }
+
+    /** The warning before erasing {@code p} as registered by mistake: when it was registered and
+     *  what goes with it (10-dic-2026: with no time limit it can be a bien of years ago). */
+    public static String avisoDeBorrar(Producto p, ProductoRepository.HistorialBorrado h) {
+        boolean enResguardo = p.getResguardante() != null && !p.getResguardante().isBlank();
+        StringBuilder sb = new StringBuilder("«").append(p.getNombre()).append("» desaparece del inventario, como si no se hubiera registrado");
+        if (enResguardo) sb.append("; sale de su resguardo con la nota «Se registró por error» (reimprímelo)");
+        sb.append('.');
+        sb.append("\n\n").append(p.getCreadoEn() != null
+            ? "Se registró el " + FormatUtils.formatDate(p.getCreadoEn().toLocalDate()) + ". " : "");
+        sb.append(h == null || h.total() == 0 ? "No tiene historial."
+            : "Se borra con él su historial: " + historialBorrado(h).replace(" · con su historial: ", "") + ".");
+        sb.append("\n\nEs solo para un bien que se registró mal. Su número ").append(p.getCodigo())
+            .append(" no se vuelve a usar y la Auditoría guarda lo que era. No se puede deshacer.");
+        return sb.toString();
     }
 
     /** « · con su historial: 3 movimientos, 1 conteo» — nothing when it had none. */

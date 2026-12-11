@@ -239,12 +239,12 @@ final class TutorialGuias {
         List<String> b = new ArrayList<>();
         if (patrimonio) {
             b.add("Reportes › Formatos › «Formularios PDF (trámites)»: el PDF de un trámite que trae campos para escribir en el lector de PDF lo subes una sola vez, con «Agregar PDF…»");
-            b.add("SIBIM lee sus campos y propone con qué dato se llena cada uno (número, descripción, marca, serie, área, resguardante, factura, fecha…); en «Se llena con» eliges otro, un texto que siempre va o lo dejas en blanco");
-            b.add("Se llena con los bienes que elijas: una copia por bien en un solo PDF, para corregir a mano o fijo para imprimir. En Bienes, clic derecho › «Llenar un formulario PDF…» lo llena con los que marcaste");
+            b.add("SIBIM lee sus campos y propone con qué dato se llena cada uno (número, descripción, marca, serie, placas, área, resguardante, factura, fecha…); en «Se llena con» eliges otro, un texto que siempre va o lo dejas en blanco");
+            b.add("Se llena con los bienes que elijas: una copia por bien en un PDF (más de 100 copias salen en varios, en la carpeta que elijas), para corregir a mano o fijo para imprimir. En Bienes, clic derecho › «Llenar un formulario PDF…» lo llena con los que marcaste");
             b.add("Las áreas también lo llenan, con sus bienes; subir, cambiar y quitar formularios es tuyo");
         } else {
             b.add("Reportes › Formatos › «Formularios PDF (trámites)»: los PDF de trámites que subió Patrimonio, con campos para llenar");
-            b.add("Eliges el formulario y tus bienes: SIBIM escribe en sus campos los datos de cada bien (número, descripción, serie, área, resguardante…), una copia por bien en un solo PDF");
+            b.add("Eliges el formulario y tus bienes: SIBIM escribe en sus campos los datos de cada bien (número, descripción, serie, área, resguardante…), una copia por bien en un PDF");
             b.add("Lo que SIBIM no llena queda en blanco para escribirlo a mano; subir un formulario o cambiar con qué se llena es de Patrimonio");
         }
         b.add("Los pasos, uno por uno, en la guía «Llenar un formulario PDF» (F2)");
@@ -256,7 +256,8 @@ final class TutorialGuias {
         return paso("mdi2d-delete-outline", GUINDA, GUINDA_D, "Borrar un bien registrado por error", "productos", "#table",
             "En Bienes, clic derecho en el bien › «Borrar (lo registré por error)…»: ya no hay plazo de 30 días, se borra sin importar cuándo se registró",
             "Solo la cuenta de Recursos Materiales y Patrimonio puede hacerlo; las áreas no ven esa opción",
-            "Se va con su historial (movimientos, préstamos, comodatos y conteos); si estaba en un resguardo, sale de él con una nota",
+            "Antes de borrarlo te dice cuándo se registró y qué historial se va con él (movimientos, préstamos, comodatos y conteos); si tiene historial, escribes su número para confirmar",
+            "Si estaba en un resguardo, sale de él con una nota, en el mismo paso: si se corta el internet, no se queda a medias",
             "Auditoría guarda quién lo borró, cuándo se había registrado y cuánto historial se fue con él",
             "Un bien que sí existió y ya no está no se borra: se da de baja, para que quede su registro");
     }
@@ -289,20 +290,20 @@ final class TutorialGuias {
                 "Si el PDF no tiene campos, tiene contraseña o es de los que solo abre Adobe Reader, SIBIM te dice por qué no se puede",
                 "Arriba, a la derecha, le cambias el nombre; «Ver el PDF» abre el original"));
             p.add(paso("mdi2f-format-list-checks", GUINDA, GUINDA_D, "3. Revisa con qué se llena cada campo", "reportes", "#listaFormatos",
-                "En cada campo, «Se llena con»: un dato del bien, de dónde está, del vehículo o del municipio (la fecha de hoy, el RFC, quién elabora…)",
+                "En cada campo, «Se llena con»: un dato del bien, de dónde está, del vehículo (placas, año, tenencia…) o del municipio (la fecha de hoy, el RFC, quién elabora…)",
                 "«Un texto que siempre va…» pone lo mismo en todas las copias; «Lo dejo en blanco», para escribirlo a mano. Una casilla: «Marcada siempre» o «Sin marcar»",
                 "«Buscar campo…» encuentra uno por su nombre, y «Solo los que llena SIBIM» enseña solo esos",
                 "«Guardar»: así se llena en todas las computadoras; las áreas lo usan, pero no lo cambian"));
         }
         p.add(paso("mdi2f-file-pdf-box", GUINDA, GUINDA_D, (patrimonio ? "4." : "2.") + " Elige los bienes y llénalo", "reportes", "#listaFormatos",
-            "«Elegir bienes y llenar…»: marca " + (patrimonio ? "los bienes" : "tus bienes") + " y SIBIM llena una copia del formulario por bien, todas en un solo PDF",
+            "«Elegir bienes y llenar…»: marca " + (patrimonio ? "los bienes" : "tus bienes") + " y SIBIM llena una copia del formulario por bien, todas en un PDF; si son más de 100, salen en varios PDF y eliges la carpeta donde guardarlos",
             patrimonio
                 ? "Si lo abriste desde Bienes, el botón ya dice «Llenar con los 3»; desde Reportes, «Llenar sin bien» saca una copia solo con los datos del municipio y la fecha"
                 : "«Llenar sin bien» saca una copia solo con los datos del municipio y la fecha",
             "Lo que SIBIM no llena queda en blanco, para escribirlo a mano"));
         p.add(paso("mdi2p-printer", VERDE, VERDE_D, (patrimonio ? "5." : "3.") + " Corrígelo a mano o imprímelo", "reportes", "#listaFormatos",
             "Abajo, «Dejar los campos para corregir a mano» viene marcada: el PDF sale con sus campos, y en el lector de PDF se corrige o se completa",
-            "Desmárcala y lo escrito queda fijo en la hoja, listo para imprimir",
+            "Desmárcala y lo escrito queda fijo en la hoja, listo para imprimir; si un campo no se pudo escribir así, SIBIM te dice cuál, para escribirlo a mano",
             "Al terminar sale la ventana del PDF, con su hoja a la vista: «Imprimir», «Guardar como…» o «Abrir»"));
         return new Guia("formularios-pdf", "Llenar un formulario PDF", "Los trámites con campos, llenos con los datos de cada bien", "mdi2f-form-select", p);
     }

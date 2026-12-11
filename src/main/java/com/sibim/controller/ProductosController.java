@@ -1503,14 +1503,19 @@ public class ProductosController {
             NotificacionUtil.advertencia(scene, p.getCodigo() + " no se puede borrar: " + no);
             return;
         }
-        boolean enResguardo = p.getResguardante() != null && !p.getResguardante().isBlank();
-        if (!com.sibim.util.ConfirmacionUtil.confirmarPeligro("Borrar " + p.getCodigo(),
-                "«" + p.getNombre() + "» desaparece del inventario, como si no se hubiera registrado"
-                    + (enResguardo ? "; si está en un resguardo, sale de él con la nota «Se registró por error» (reimprímelo)" : "")
-                    + ". Su historial (movimientos, conteos, préstamos ya cerrados) se borra con él."
-                    + "\n\nEs solo para un bien que se registró mal. Su número " + p.getCodigo()
-                    + " no se vuelve a usar y la Auditoría guarda lo que era. No se puede deshacer.",
-                "Borrar")) return;
+        // 10-dic-2026: it can be a bien of years ago, so first what goes with it.
+        DialogUtil.runAsync(() -> productoService.historialDe(p),
+            historial -> confirmarYBorrar(p, historial),
+            ex -> NotificacionUtil.error(scene, "No se pudo revisar su historial: " + com.sibim.util.MensajeError.de(ex)));
+    }
+
+    private void confirmarYBorrar(Producto p, com.sibim.repository.ProductoRepository.HistorialBorrado historial) {
+        javafx.scene.Scene scene = table.getScene();
+        String mensaje = ProductoService.avisoDeBorrar(p, historial);
+        boolean si = historial.total() > 0
+            ? com.sibim.util.ConfirmacionUtil.confirmarEscribiendo("Borrar " + p.getCodigo(), mensaje, "Borrar", p.getCodigo())
+            : com.sibim.util.ConfirmacionUtil.confirmarPeligro("Borrar " + p.getCodigo(), mensaje, "Borrar");
+        if (!si) return;
         DialogUtil.runAsync(() -> productoService.borrarPorError(p),
             fue -> {
                 NotificacionUtil.exito(scene, p.getCodigo() + " se borró del inventario"

@@ -349,48 +349,7 @@ public class ResguardoRepository {
         try (Connection conn = DatabaseConfig.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                String resguardante;
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT estado, resguardante_nombre FROM resguardos WHERE id = ? FOR UPDATE")) {
-                    ps.setString(1, resguardoId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) throw new SQLException("El resguardo ya no existe");
-                        if (!Resguardo.ESTADO_ACTIVO.equals(rs.getString("estado")))
-                            throw new IllegalStateException("El resguardo ya está cancelado");
-                        resguardante = rs.getString("resguardante_nombre");
-                    }
-                }
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "DELETE FROM resguardo_items WHERE resguardo_id = ? AND producto_id = ?")) {
-                    ps.setString(1, resguardoId);
-                    ps.setString(2, productoId);
-                    if (ps.executeUpdate() == 0)
-                        throw new IllegalStateException("Ese bien ya no está en el resguardo");
-                }
-                // Same rule as cancelarOnline: only if this resguardo is what named its resguardante.
-                try (PreparedStatement ps = conn.prepareStatement("""
-                        UPDATE products p SET resguardante = NULL, updated_at = NOW()
-                        WHERE p.id = ? AND p.resguardante = ?
-                          AND NOT EXISTS (SELECT 1 FROM resguardo_items i JOIN resguardos r ON r.id = i.resguardo_id
-                                          WHERE i.producto_id = p.id AND r.estado = 'ACTIVO')
-                        """)) {
-                    ps.setString(1, productoId);
-                    ps.setString(2, resguardante);
-                    ps.executeUpdate();
-                }
-                boolean vacio;
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT NOT EXISTS (SELECT 1 FROM resguardo_items WHERE resguardo_id = ?)")) {
-                    ps.setString(1, resguardoId);
-                    try (ResultSet rs = ps.executeQuery()) { rs.next(); vacio = rs.getBoolean(1); }
-                }
-                try (PreparedStatement ps = conn.prepareStatement(
-                        "UPDATE resguardos SET observaciones = CONCAT_WS(' ', NULLIF(observaciones, ''), ?)"
-                        + (vacio ? ", estado = 'CANCELADO'" : "") + " WHERE id = ?")) {
-                    ps.setString(1, nota);
-                    ps.setString(2, resguardoId);
-                    ps.executeUpdate();
-                }
+                boolean vacio = quitarBienEn(conn, resguardoId, productoId, nota);
                 conn.commit();
                 return vacio;
             } catch (SQLException | RuntimeException e) {
@@ -400,6 +359,56 @@ public class ResguardoRepository {
                 conn.setAutoCommit(true);
             }
         }
+    }
+
+    /** {@link #quitarBien} inside a transaction someone else opened and commits: a bien erased
+     *  as registered by mistake leaves its resguardo in the same transaction that erases it
+     *  (10-dic-2026), so a connection lost halfway leaves both as they were.
+     *  @return true if the resguardo was cancelled because nothing was left */
+    public static boolean quitarBienEn(Connection conn, String resguardoId, String productoId, String nota) throws SQLException {
+        String resguardante;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT estado, resguardante_nombre FROM resguardos WHERE id = ? FOR UPDATE")) {
+            ps.setString(1, resguardoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new SQLException("El resguardo ya no existe");
+                if (!Resguardo.ESTADO_ACTIVO.equals(rs.getString("estado")))
+                    throw new IllegalStateException("El resguardo ya está cancelado");
+                resguardante = rs.getString("resguardante_nombre");
+            }
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+                "DELETE FROM resguardo_items WHERE resguardo_id = ? AND producto_id = ?")) {
+            ps.setString(1, resguardoId);
+            ps.setString(2, productoId);
+            if (ps.executeUpdate() == 0)
+                throw new IllegalStateException("Ese bien ya no está en el resguardo");
+        }
+        // Same rule as cancelarOnline: only if this resguardo is what named its resguardante.
+        try (PreparedStatement ps = conn.prepareStatement("""
+                UPDATE products p SET resguardante = NULL, updated_at = NOW()
+                WHERE p.id = ? AND p.resguardante = ?
+                  AND NOT EXISTS (SELECT 1 FROM resguardo_items i JOIN resguardos r ON r.id = i.resguardo_id
+                                  WHERE i.producto_id = p.id AND r.estado = 'ACTIVO')
+                """)) {
+            ps.setString(1, productoId);
+            ps.setString(2, resguardante);
+            ps.executeUpdate();
+        }
+        boolean vacio;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT NOT EXISTS (SELECT 1 FROM resguardo_items WHERE resguardo_id = ?)")) {
+            ps.setString(1, resguardoId);
+            try (ResultSet rs = ps.executeQuery()) { rs.next(); vacio = rs.getBoolean(1); }
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE resguardos SET observaciones = CONCAT_WS(' ', NULLIF(observaciones, ''), ?)"
+                + (vacio ? ", estado = 'CANCELADO'" : "") + " WHERE id = ?")) {
+            ps.setString(1, nota);
+            ps.setString(2, resguardoId);
+            ps.executeUpdate();
+        }
+        return vacio;
     }
 
     /** Undoes {@link #quitarBien} (Transferir arrastrando › Deshacer): the renglón

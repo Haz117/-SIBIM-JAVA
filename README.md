@@ -2,7 +2,7 @@
 
 Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión del inventario patrimonial del **H. Ayuntamiento de Ixmiquilpan, Hidalgo** (Presidencia Municipal de Ixmiquilpan).
 
-**Versión actual: 1.0.52.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
+**Versión actual: 1.0.53.** Lo nuevo de cada versión se enseña dentro de SIBIM: «Novedades de esta versión» se abre sola una vez por cuenta, y lo de versiones anteriores queda en las guías por tema (F2).
 
 ---
 
@@ -126,6 +126,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 - **Borrar un bien registrado mal, sin plazo (10-dic-2026, 1.0.51)** — «que se pueda siempre, pero solo Recursos Materiales». «Borrar (lo registré por error)…» ya no tiene el límite de 30 días y sigue siendo solo de la cuenta administradora (Recursos Materiales y Patrimonio). Su historial (movimientos, renglones de conteo, préstamos y comodatos ya cerrados) se borra con él en una sola transacción (`ProductoRepository.borrarConSuHistorial`): antes la base lo impedía en cuanto el bien tenía un movimiento. La Auditoría guarda el bien, cuándo se registró y cuánto historial se fue; su número no se vuelve a usar. Uno dado de baja no se borra (su baja es parte de la auditoría).
 - **El logo de Ixmiquilpan en todos los PDF (10-dic-2026, 1.0.51)** — «algunos PDF se pierden, la parte de Ixmiquilpan». En la Solicitud de baja y el Dictamen técnico de baja el logo (guinda) iba sobre la franja guinda y no se veía; ahora va sobre un recuadro blanco dentro de la franja, con el título en un renglón como antes. La Auditoría consolidada y el Organigrama no llevaban logo: ya lo llevan, igual.
 - **Tutorial de los formularios PDF (10-dic-2026, 1.0.52; la 1.0.51 no se repartió)** — guía nueva en F2 para todas las cuentas: «Llenar un formulario PDF». Patrimonio la ve en 5 pasos (abre los formularios, sube el PDF del trámite, revisa con qué se llena cada campo, elige los bienes y llénalo, corrígelo a mano o imprímelo); las áreas, en 3 (sin subir ni cambiar). Cada paso con su animación; «Abrir los formularios» abre la ventana directo (`NavigationContext` «formularios» en Reportes). Novedades (`VERSION_NOVEDADES` = 1.0.51) cuenta los formularios, el borrar sin plazo (solo Patrimonio) y el logo; lo de la 1.0.43 a la 1.0.48 pasó a sus guías: las secretarías que dan de alta, a «Las áreas: cuentas, avance y avisos», y la ventana del PDF y las gráficas, a «Formatos y reportes». La guía para imprimir trae «Llenar un formulario PDF» para todos y, en la parte de Patrimonio, «Subir un formulario PDF» y «Borrar un bien registrado por error».
+- **Correcciones de la revisión de los formularios y el borrado (10-dic-2026, 1.0.53)** — «revisa a fondo» y «corrige todas». «Publicar actualización» se niega si el instalador es más nuevo que la versión que corre en esta computadora («Primero instálala en esta computadora»): solo esta PC aplica los cambios de la base, y una PC que se actualizara antes quedaría sin conexión (`ActualizacionService.porQueNoSePublica`). Los formularios llenan también los datos del vehículo (placas, año modelo, submarca, NIV/VIN como serie, estatus, tenencia, verificación, póliza) y ya no confunden «Año modelo» con la fecha, «Entidad federativa», «Seguro social» o «Razón social» (esta última, el ayuntamiento). En la copia fija para imprimir, un campo cuya letra no está en el PDF se escribe con Helvetica en lugar de perderse, y lo que aún no se puede dibujar se avisa con la lista. Con muchas copias el resultado se guarda en partes de hasta 100 copias (y no más de 60 MB del formulario por parte) en una carpeta, «Nombre (1 de N).pdf», para no agotar la memoria. Agregar o quitar un formulario ya no descarta los cambios sin guardar de los demás; el archivo conserva acentos («Trámite de placas.pdf») y las etiquetas de fecha no traen una fecha fija. Antes de borrar un bien registrado por error se dice cuándo se registró y cuánto historial se va; con historial hay que escribir su número para confirmar (`ConfirmacionUtil.confirmarEscribiendo`). Quitarlo de su resguardo y borrarlo van en una sola transacción (`ResguardoRepository.quitarBienEn`): si algo falla, no queda a medias.
 - **Menú lateral adaptable** — en ventanas angostas (menos de 1360 px) el menú lateral se compacta solo a iconos y se vuelve a expandir al agrandar la ventana; en ventanas bajas los iconos se juntan para que quepan todos sin barra de desplazamiento
 - **Ventanas que caben** — un diálogo nunca crece más que la pantalla, y el contenido de todas las confirmaciones, avisos y formularios lleva margen en lugar de quedar pegado al borde
 - **Columnas de tabla restaurables** — en las tablas con menú de columnas (Auditoría, Categorías, Movimientos, Resguardos, Depreciación, Alertas), un botón o el ⋮ de la tabla ("Restaurar columnas") regresa el orden, ancho y visibilidad de las columnas a como estaban originalmente, sin tener que recordar qué se cambió
@@ -148,7 +149,7 @@ Aplicación de escritorio desarrollada en **Java 21 + JavaFX** para la gestión 
 | Serialización backup | Jackson (JSON + módulo java.time) |
 | Build | Maven 3.9 (incluido en `/maven-dist`) |
 | Windows | JNA (DPAPI para sellar claves; colores de la barra de título vía DWM) |
-| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,872 tests en la última ejecución) |
+| Tests | JUnit 5 + Mockito + EmbeddedPostgres + TestFX (1,879 tests en la última ejecución) |
 
 ---
 
@@ -474,7 +475,7 @@ El esquema se gestiona con **Flyway** (`src/main/resources/db/migration/`), apli
 ## Tests
 
 ```bash
-# Correr todos los tests (1,872; ~16 min) sin pantalla: las de ventanas corren con Monocle,
+# Correr todos los tests (1,879; ~21 min) sin pantalla: las de ventanas corren con Monocle,
 # sin abrir ventanas ni mover el mouse, así que se puede seguir usando la PC
 maven-dist/apache-maven-3.9.9/bin/mvn.cmd test -Psin-pantalla
 

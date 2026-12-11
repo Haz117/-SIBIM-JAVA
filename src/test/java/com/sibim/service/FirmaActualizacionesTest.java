@@ -39,6 +39,18 @@ class FirmaActualizacionesTest {
     }
 
     @Test
+    void unaVersionMasNuevaSeAbrePrimeroEnEstaPc_paraQueLaBaseRecibaSusCambios() {
+        String porQue = ActualizacionService.porQueNoSePublica("1.0.53", "1.0.52");
+        assertNotNull(porQue, "la 1.0.53 todavía no se abre aquí: nadie le ha puesto sus cambios a la base");
+        assertTrue(porQue.contains("instala la 1.0.53 aquí"), porQue);
+        assertTrue(porQue.contains("Por actualizar"), porQue);
+        assertNull(ActualizacionService.porQueNoSePublica("1.0.52", "1.0.52"), "la misma que ya corre aquí");
+        assertNull(ActualizacionService.porQueNoSePublica("1.0.51", "1.0.52"), "una anterior no trae cambios nuevos");
+        assertNull(ActualizacionService.porQueNoSePublica("1.0.53", "dev"), "desde el IDE no se detiene");
+        assertNull(ActualizacionService.porQueNoSePublica(null, "1.0.52"), "sin versión lo dice publicar()");
+    }
+
+    @Test
     void datosMalFormados_noValenNiRompen() throws Exception {
         KeyPair ti = par();
         var firmas = FirmaActualizaciones.conClave(ti.getPublic());

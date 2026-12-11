@@ -126,6 +126,7 @@ public final class FormulariosPdfDialog {
         editable.setTooltip(new Tooltip("Marcado: el PDF sale con sus campos, para corregir o completar en el lector de PDF.\n"
             + "Sin marcar: lo escrito queda fijo en la hoja, para imprimir."));
 
+        dlg.getDialogPane().getProperties().put(FormulariosPdfDialog.class, this);   // the tests reach it here
         pintarVacio();
         cargar(null);
         actualizar();
@@ -186,14 +187,28 @@ public final class FormulariosPdfDialog {
         return panel;
     }
 
-    private void cargar(String elegirId) {
+    /** Reads the list again (after adding or removing one), {@code elegirId} chosen. */
+    void cargar(String elegirId) {
         DialogUtil.runAsync(service::todos,
-            todos -> {
-                formularios.setAll(todos);
-                for (FormularioPdf f : todos) {
+            leidos -> {
+                // 10-dic-2026: adding or removing one read the list again and lost, without asking,
+                // what another had changed and not saved. The ones already here stay as they are.
+                Map<String, FormularioPdf> yaEstan = new HashMap<>();
+                for (FormularioPdf f : formularios) yaEstan.put(f.getId(), f);
+                List<FormularioPdf> todos = new ArrayList<>();
+                for (FormularioPdf f : leidos) {
+                    FormularioPdf ya = yaEstan.get(f.getId());
+                    if (ya != null) { todos.add(ya); continue; }
+                    todos.add(f);
                     guardados.put(f.getId(), new LinkedHashMap<>(f.getCampos()));
                     nombresGuardados.put(f.getId(), f.getNombre());
                 }
+                Set<String> ids = new HashSet<>();
+                for (FormularioPdf f : todos) ids.add(f.getId());
+                guardados.keySet().retainAll(ids);
+                nombresGuardados.keySet().retainAll(ids);
+                camposDe.keySet().retainAll(ids);
+                formularios.setAll(todos);
                 FormularioPdf elegido = todos.stream().filter(f -> f.getId().equals(elegirId)).findFirst()
                     .orElse(todos.isEmpty() ? null : todos.get(0));
                 if (elegido != null) lista.getSelectionModel().select(elegido);
@@ -591,9 +606,39 @@ public final class FormulariosPdfDialog {
     private void generar(FormularioPdf f, List<Producto> con) {
         Scene scene = dlg.getDialogPane().getScene();
         boolean conCampos = editable.isSelected();
+        // 10-dic-2026: hundreds of copies in one PDF could take all of SIBIM's memory. Past a
+        // PDF's worth they go in parts, to a folder she picks.
+        int porParte = FormularioPdfService.copiasPorParte(f.getArchivo() != null ? f.getArchivo().length : 0);
+        File carpeta = null;
+        if (con.size() > porParte) {
+            int partes = (con.size() + porParte - 1) / porParte;
+            if (!ConfirmacionUtil.confirmar("Llenar " + con.size() + " copias",
+                    "Son " + con.size() + " copias: salen en " + partes + " PDF de hasta " + porParte + " copias cada uno, "
+                        + "para que SIBIM no se trabe y cada PDF se pueda abrir e imprimir.\n\nElige la carpeta donde guardarlos.",
+                    "Elegir la carpeta…")) return;
+            javafx.stage.DirectoryChooser dc = new javafx.stage.DirectoryChooser();
+            dc.setTitle("Carpeta para los " + partes + " PDF de «" + f.getNombre() + "»");
+            File documentos = new File(System.getProperty("user.home"), "Documents");
+            if (documentos.isDirectory()) dc.setInitialDirectory(documentos);
+            carpeta = dc.showDialog(scene.getWindow());
+            if (carpeta == null) return;
+        }
+        File destino = carpeta;
         DialogUtil.runAsyncWithProgress(scene, con.size() > 1 ? "Llenando " + con.size() + " copias…" : "Llenando el formulario…",
-            () -> service.llenar(f, con, conCampos),
-            archivo -> DialogUtil.showExportResultDialog(scene, archivo),
+            () -> service.llenarTodo(f, con, conCampos, destino),
+            llenado -> {
+                if (!llenado.sinEscribir().isEmpty())
+                    ConfirmacionUtil.avisarConLista("Unos campos quedaron en blanco",
+                        "En la hoja fija no se pudo escribir lo que llevan: escríbelos a mano, o llénalo otra vez con "
+                            + "«Dejar los campos para corregir a mano» marcado.", new ArrayList<>(llenado.sinEscribir()));
+                if (destino == null) {
+                    DialogUtil.showExportResultDialog(scene, llenado.archivo());
+                } else {
+                    NotificacionUtil.exito(scene, llenado.copias() + " copias en " + llenado.archivos().size()
+                        + " PDF, guardados en " + destino.getName());
+                    com.sibim.util.ArchivoUtil.mostrarEnCarpeta(llenado.archivo(), scene);
+                }
+            },
             e -> NotificacionUtil.error(scene, "No se pudo llenar el formulario: " + MensajeError.de(e)));
     }
 }
