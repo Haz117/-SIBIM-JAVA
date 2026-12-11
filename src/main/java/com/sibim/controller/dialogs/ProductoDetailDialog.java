@@ -301,6 +301,10 @@ public final class ProductoDetailDialog {
             rowList.add(new Row("Próxima revisión", FormatUtils.formatDate(p.getProximaRevision()), null));
         if (p.getNotasMantenimiento() != null && !p.getNotasMantenimiento().isBlank())
             rowList.add(new Row("Notas mantenimiento", p.getNotasMantenimiento(), null));
+        // 11-dic-2026: the ficha never showed it, and 2,944 of 2,986 bienes have one: the inventario
+        // anterior, what the bien is like and, of a vehicle, its placas, estatus and papers.
+        if (p.getDescripcion() != null && !p.getDescripcion().isBlank())
+            rowList.add(new Row("Descripción", p.getDescripcion().trim(), null));
         for (int i = 0; i < rowList.size(); i++) {
             Row row = rowList.get(i);
             Label key = DialogUtil.fieldLabel(row.key());

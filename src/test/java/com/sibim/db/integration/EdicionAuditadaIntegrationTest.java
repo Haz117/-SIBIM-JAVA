@@ -53,4 +53,40 @@ class EdicionAuditadaIntegrationTest extends IntegrationTestBase {
         }
         assertTrue(detalle.contains("Cambió:") && detalle.contains("foto agregada") && detalle.contains("estado físico"), detalle);
     }
+
+    /** 11-dic-2026: 490 entries of the Auditoría read «Se guardó sin cambios». A save that
+     *  changes nothing isn't noted; one that changes only the costo keeps its own entry. */
+    @Test
+    void guardarSinCambiarNada_noLlenaLaAuditoria_yElCostoSigueAnotado() throws Exception {
+        try (Connection c = getConnection();
+             PreparedStatement ps = c.prepareStatement("INSERT INTO categories (id, nombre, color) VALUES ('cat-aud2', 'Muebles', '#3B82F6')")) {
+            ps.executeUpdate();
+        }
+        Producto p = new Producto();
+        p.setNombre("Silla de prueba");
+        p.setCategoriaId("cat-aud2");
+        p.setArea("Secretaría General Municipal");
+        p.setUnidad(UnidadMedida.fromCodigo("pieza"));
+        p.setPrecioCompra(new BigDecimal("100.00"));
+        p.setStockActual(1);
+        Producto alta = service.save(p);
+
+        service.save(repo.findById(alta.getId()).orElseThrow());
+        assertEquals(0, cuantas(alta.getId(), "actualizar"), "guardar sin cambiar nada no es una novedad");
+
+        Producto conOtroCosto = repo.findById(alta.getId()).orElseThrow();
+        conOtroCosto.setPrecioCompra(new BigDecimal("250.00"));
+        service.save(conOtroCosto);
+        assertEquals(1, cuantas(alta.getId(), "cambio_precio"), "el cambio de costo tiene su propia entrada");
+        assertEquals(1, cuantas(alta.getId(), "crear"));
+    }
+
+    private int cuantas(String id, String accion) throws Exception {
+        try (Connection c = getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT count(*) FROM audit_log WHERE entidad_id = ? AND accion = ?")) {
+            ps.setString(1, id);
+            ps.setString(2, accion);
+            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+        }
+    }
 }

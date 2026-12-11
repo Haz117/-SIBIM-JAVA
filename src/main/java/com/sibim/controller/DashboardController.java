@@ -347,7 +347,7 @@ public class DashboardController implements Refreshable {
         if (showAlert && lblAlertBannerText != null) {
             java.util.List<String> parts = new java.util.ArrayList<>();
             if (garantias > 0)
-                parts.add(garantias + (garantias != 1 ? " garantías" : " garantía") + " por vencer");
+                parts.add(textoGarantias(data.garantias(), java.time.LocalDate.now()));
             if (proximasRevisiones > 0)
                 parts.add(proximasRevisiones + " con revisión próxima");
             String requieren = garantias + proximasRevisiones == 1 ? "requiere" : "requieren";
@@ -357,6 +357,17 @@ public class DashboardController implements Refreshable {
         alertBanner.setVisible(showAlert);
         alertBanner.setManaged(showAlert);
         if (showAlert) AnimationUtils.springIn(alertBanner);
+    }
+
+    /** «1 garantía vencida», «2 garantías por vencer», «1 garantía vencida · 2 por vencer» (11-dic-2026:
+     *  it said «1 garantía por vencer» of one that had expired 93 days before; Alertas said «vencida»). */
+    static String textoGarantias(java.util.List<Producto> garantias, java.time.LocalDate hoy) {
+        long vencidas = garantias.stream()
+            .filter(p -> p.getFechaVencimiento() != null && p.getFechaVencimiento().isBefore(hoy)).count();
+        long porVencer = garantias.size() - vencidas;
+        if (vencidas == 0) return porVencer + (porVencer != 1 ? " garantías por vencer" : " garantía por vencer");
+        String v = vencidas + (vencidas != 1 ? " garantías vencidas" : " garantía vencida");
+        return porVencer == 0 ? v : v + " · " + porVencer + " por vencer";
     }
 
     private void updateTrendIndicator(DashboardService.Resumen data) {

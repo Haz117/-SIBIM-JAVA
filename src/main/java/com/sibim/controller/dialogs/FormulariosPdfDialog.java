@@ -253,13 +253,27 @@ public final class FormulariosPdfDialog {
             ? "Agrega el PDF de un trámite o formulario: uno de los que se pueden escribir en el lector de PDF, con cuadros "
                 + "para escribir y casillas. SIBIM reconoce sus campos y propone con qué dato llenar cada uno."
             : "Recursos Materiales y Patrimonio agrega los formularios; aquí los llenas con tus bienes.";
-        derecha.getChildren().setAll(aviso("mdi2f-form-select", "Aún no hay formularios", detalle));
+        Node vacio = aviso("mdi2f-form-select", "Aún no hay formularios", detalle);
+        // The first step right where the eye is, not only in the corner of the list (11-dic-2026).
+        if (puedeCambiar && vacio instanceof VBox v) {
+            Button agregar = new Button("Agregar PDF…", new FontIcon("mdi2p-plus"));
+            agregar.getStyleClass().add("btn-primary");
+            agregar.setOnAction(e -> onAgregar());
+            agregar.setDisable(DatabaseConfig.isOfflineMode());
+            v.getChildren().add(agregar);
+            VBox.setMargin(agregar, new Insets(6, 0, 0, 0));
+        }
+        derecha.getChildren().setAll(vacio);
     }
 
     private Node aviso(String icono, String titulo, String texto) {
+        // The icon in a circle, like the empty states of the tables (11-dic-2026: setIconSize lost
+        // to the stylesheet and it came out 16 px and grey).
         FontIcon i = new FontIcon(icono);
-        i.setIconSize(40);
-        i.setIconColor(javafx.scene.paint.Color.web(AppColors.PRIMARY));
+        i.getStyleClass().add("empty-state-icon");
+        StackPane circulo = new StackPane(i);
+        circulo.getStyleClass().add("empty-state-icon-circle");
+        circulo.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
         Label t = new Label(titulo);
         t.getStyleClass().add("empty-state-title");
         Label d = new Label(texto);
@@ -268,7 +282,7 @@ public final class FormulariosPdfDialog {
         d.setMaxWidth(460);
         d.setAlignment(Pos.CENTER);
         d.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-        VBox v = new VBox(10, i, t, d);
+        VBox v = new VBox(10, circulo, t, d);
         v.setAlignment(Pos.CENTER);
         v.setPadding(new Insets(30));
         v.getStyleClass().add("avance-marco");

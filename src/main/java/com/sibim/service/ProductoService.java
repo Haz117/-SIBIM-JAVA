@@ -452,7 +452,11 @@ public class ProductoService {
         ProductosEnMemoria.invalidar();
         if (saved.getId() != null) ALTAS_SIN_CONFIRMAR.remove(saved.getId());
         log.info("Bien {} [{}] '{}'", isNew ? "registrado" : "actualizado", saved.getId(), saved.getNombre());
-        auditRepo.log("producto", saved.getId(), saved.getNombre(),
+        // A save that changed nothing isn't news for the Auditoría (11-dic-2026: 490 entries read
+        // «Se guardó sin cambios», 38 of them in two weeks, between the ones that say something).
+        // A change of costo has its own entry below. Offline the gallery can't be compared, so the save is still noted.
+        boolean nadaCambio = !isNew && antes != null && queCambio.isEmpty() && !com.sibim.db.DatabaseConfig.isOfflineMode();
+        if (!nadaCambio) auditRepo.log("producto", saved.getId(), saved.getNombre(),
             isNew ? "crear" : "actualizar",
             (isNew ? "Bien registrado" : "Datos del bien actualizados")
                 + (saved.getCodigo() != null ? " · número " + saved.getCodigo() : "")

@@ -226,9 +226,31 @@ public final class DialogUtil {
         Scene scene = pane.getScene();
         Window w = scene != null ? scene.getWindow() : null;
         if (w == null) return;
+        crecerConSuContenido(pane, w);
         if (w.isShowing()) { w.sizeToScene(); caberEnPantalla(pane, w); }
         else if (w.getProperties().putIfAbsent("sibim.ajusteAlMostrar", Boolean.TRUE) == null)
             w.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, e -> { w.sizeToScene(); caberEnPantalla(pane, w); });
+    }
+
+    /** Content that grows after the dialog is open (a photo added, a section that appears) grows
+     *  its window too, up to the screen and then with scroll. 11-dic-2026: in «Actualizar datos»
+     *  the first photo made the form 88 px taller than its window, which kept its size, and
+     *  «Guardar» was left under the bottom edge: the área could not save. */
+    static void crecerConSuContenido(DialogPane pane, Window w) {
+        if (w.getProperties().putIfAbsent("sibim.creceConSuContenido", Boolean.TRUE) != null) return;
+        boolean[] pendiente = { false };
+        Runnable revisar = () -> {
+            Scene s = pane.getScene();
+            if (pendiente[0] || s == null || !w.isShowing() || pane.getHeight() <= s.getHeight() + 1) return;
+            pendiente[0] = true;
+            Platform.runLater(() -> {
+                pendiente[0] = false;
+                if (!w.isShowing()) return;
+                w.sizeToScene();
+                caberEnPantalla(pane, w);
+            });
+        };
+        pane.heightProperty().addListener((o, a, b) -> revisar.run());
     }
 
     /** A dialog taller than the screen gets its height capped and its content

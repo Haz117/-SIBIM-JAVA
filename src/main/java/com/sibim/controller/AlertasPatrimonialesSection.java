@@ -30,6 +30,12 @@ class AlertasPatrimonialesSection {
     /** One row per área: how many of its bienes are missing what. */
     record PorArea(String area, long bienes, long sinResguardo, long sinResguardante, long sinEtiquetar) {}
 
+    /** Whether the view «Por área» says something: with the bienes of a single área (an área's
+     *  own account) it's one row that only repeats the total (11-dic-2026). */
+    static boolean deVariasAreas(List<Pendiente> pendientes) {
+        return porArea(pendientes).size() > 1;
+    }
+
     static List<PorArea> porArea(List<Pendiente> pendientes) {
         java.util.Map<String, long[]> m = new java.util.TreeMap<>();
         for (Pendiente x : pendientes) {
@@ -155,8 +161,12 @@ class AlertasPatrimonialesSection {
         tabla.setPlaceholder(q.isBlank() || todos.isEmpty() ? okPlaceholder.get() : EmptyStateUtil.buildSearch(q));
         tabla.getItems().setAll(visibles);
         tablaAreas.getItems().setAll(porArea(visibles));
+        // A single área has nothing to group: one row per bien and no chips to switch.
+        boolean variasAreas = deVariasAreas(todos);
+        for (ToggleButton b : List.of(porAreaBtn, porBienBtn)) { b.setVisible(variasAreas); b.setManaged(variasAreas); }
+        if (!variasAreas) vistas.selectToggle(porBienBtn);
         // Until the user picks a view, a long list opens grouped by área.
-        if (!vistaElegida) vistas.selectToggle(todos.size() > UMBRAL_POR_AREA ? porAreaBtn : porBienBtn);
+        else if (!vistaElegida) vistas.selectToggle(todos.size() > UMBRAL_POR_AREA ? porAreaBtn : porBienBtn);
         return visibles.size();
     }
 
@@ -181,6 +191,12 @@ class AlertasPatrimonialesSection {
         TableColumn<PorArea, Number> cEtiq = new TableColumn<>("Sin etiquetar");
         cEtiq.setCellValueFactory(c -> new javafx.beans.property.SimpleLongProperty(c.getValue().sinEtiquetar()));
         t.getColumns().addAll(java.util.List.of(cArea, cBienes, cSinRes, cResg, cEtiq));
+        // The icons the other tables give the same columns (11-dic-2026: these had none).
+        com.sibim.util.ConIconos.titulo(cArea, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.titulo(cBienes, "mdi2p-package-variant");
+        com.sibim.util.ConIconos.titulo(cSinRes, "mdi2c-clipboard-alert-outline");
+        com.sibim.util.ConIconos.titulo(cResg, "mdi2a-account-question-outline");
+        com.sibim.util.ConIconos.titulo(cEtiq, "mdi2t-tag-off-outline");
         t.setOnMouseClicked(e -> {
             PorArea sel = t.getSelectionModel().getSelectedItem();
             if (e.getClickCount() == 2 && sel != null) abrirArea.accept(sel.area());
@@ -211,6 +227,10 @@ class AlertasPatrimonialesSection {
         colFalta.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().falta()));
         colFalta.setPrefWidth(200);
         table.getColumns().addAll(java.util.List.of(colNombre, colCodigo, colArea, colFalta));
+        com.sibim.util.ConIconos.titulo(colNombre, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(colCodigo, "mdi2b-barcode");
+        com.sibim.util.ConIconos.titulo(colArea, "mdi2o-office-building-outline");
+        com.sibim.util.ConIconos.titulo(colFalta, "mdi2a-alert-circle-outline");
 
         table.setOnMouseClicked(e -> {
             Pendiente sel = table.getSelectionModel().getSelectedItem();

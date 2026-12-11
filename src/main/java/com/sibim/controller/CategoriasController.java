@@ -203,6 +203,9 @@ public class CategoriasController {
         colCategoria.setCellFactory(col -> new CeldaCategoria());
         colProductos.setCellValueFactory(new javafx.scene.control.cell.PropertyValueFactory<>("totalProductos"));
         colProductos.setCellFactory(col -> new CeldaBienes());
+        // Like the headers of every other table (11-dic-2026: these two had none).
+        com.sibim.util.ConIconos.titulo(colCategoria, "mdi2t-tag-outline");
+        com.sibim.util.ConIconos.titulo(colProductos, "mdi2p-package-variant");
         Runnable restaurarColumnas = DialogUtil.captureColumnReset(table, STICKY_TABLA);
         DialogUtil.persistTableSort(table, STICKY_TABLA, "sort");
         DialogUtil.persistColumnWidths(table, STICKY_TABLA, "colW");

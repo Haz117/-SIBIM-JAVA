@@ -67,6 +67,34 @@ class DialogoCabeEnPantallaTest extends ApplicationTest {
         assertSame(contenido, dialog.getDialogPane().getContent(), "no se envuelve otra vez");
     }
 
+    /** 11-dic-2026, «Actualizar datos»: a photo added once the window was open made the form
+     *  taller than the window, which kept its size, and «Guardar» was left under its bottom edge. */
+    @Test
+    void contenidoQueCreceConLaVentanaAbierta_losBotonesSiguenALaVista() {
+        VBox fotos = new VBox();
+        abrir(new VBox(new Label("Fotos"), fotos));
+        assertDentroDeLaPantalla();
+
+        Region fila = new Region();
+        fila.setMinHeight(Region.USE_PREF_SIZE);
+        fila.setPrefHeight(120);
+        crecer(fotos, fila);
+        assertDentroDeLaPantalla();
+
+        Region muchas = new Region();
+        muchas.setMinHeight(Region.USE_PREF_SIZE);
+        muchas.setPrefHeight(pantalla().getHeight() * 1.5);
+        crecer(fotos, muchas);
+        assertDentroDeLaPantalla();
+    }
+
+    private void crecer(VBox donde, Node que) {
+        interact(() -> donde.getChildren().add(que));
+        WaitForAsyncUtils.waitForFxEvents();
+        sleep(400);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
     @Test
     void dialogoNormal_noCambia() {
         abrir(new VBox(new Label("Corto")));

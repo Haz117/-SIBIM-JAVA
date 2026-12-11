@@ -43,6 +43,18 @@ class AlertasPendientesTest {
     }
 
     @Test
+    void conLosBienesDeUnaSolaArea_noHayNadaQueAgruparPorArea() {
+        var deUna = AlertasPatrimonialesSection.pendientes(List.of(
+            bien("1", "Área A", null, false), bien("2", "Área A", null, false)), Set.of());
+        assertFalse(AlertasPatrimonialesSection.deVariasAreas(deUna), "una cuenta de área ve una fila que repite el total");
+
+        var deDos = AlertasPatrimonialesSection.pendientes(List.of(
+            bien("1", "Área A", null, false), bien("2", "Área B", null, false)), Set.of());
+        assertTrue(AlertasPatrimonialesSection.deVariasAreas(deDos));
+        assertFalse(AlertasPatrimonialesSection.deVariasAreas(List.of()));
+    }
+
+    @Test
     void sinPoderLeerLosResguardos_nadieQuedaSinResguardo() {
         var p = AlertasPatrimonialesSection.pendientes(List.of(bien("1", "Área A", "PERSONA FICTICIA", true)), null);
         assertTrue(p.isEmpty());

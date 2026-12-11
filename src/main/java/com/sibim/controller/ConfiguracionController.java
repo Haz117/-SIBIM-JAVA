@@ -186,9 +186,13 @@ public class ConfiguracionController {
             backupSection.setManaged(isAdmin);
         }
 
-        // Config card — visible to all, editable only by admin
+        // Config card — only the admin sees it: an área saw a whole page of fields it couldn't
+        // change and a grey «Guardar configuración» (11-dic-2026). The data still loads for the
+        // badge of the profile card.
         loadConfigCard(isAdmin);
         if (configCard != null) {
+            configCard.setVisible(isAdmin);
+            configCard.setManaged(isAdmin);
             AnimationUtils.fadeInUp(configCard, 320, 105);
             configCard.sceneProperty().addListener((obs, old, scene) -> {
                 if (scene == null) return;

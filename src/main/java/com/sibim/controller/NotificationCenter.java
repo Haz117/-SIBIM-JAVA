@@ -89,9 +89,10 @@ class NotificationCenter {
         DialogUtil.runAsync(() -> {
             List<Item> items = new ArrayList<>();
             try {
-                int n = productoService.getVencidosProximos(30).size();
+                List<com.sibim.model.Producto> garantias = productoService.getVencidosProximos(30);
+                int n = garantias.size();
                 if (n > 0) items.add(new Item("mdi2c-calendar-alert", "warning",
-                    n == 1 ? "1 garantía por vencer en 30 días" : n + " garantías por vencer en 30 días",
+                    DashboardController.textoGarantias(garantias, java.time.LocalDate.now()),
                     "alertas", n));
             } catch (Exception e) {
                 log.warn("No se pudo calcular la alerta de garantías por vencer", e);
