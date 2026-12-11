@@ -81,7 +81,7 @@ public class ReporteFichaTecnicaService extends ReporteService {
         File file = tempFile("ficha_qr_" + safeName, ".pdf");
         PdfFont bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
         PdfFont reg  = PdfFontFactory.createFont(StandardFonts.HELVETICA);
-        List<ImageData> fotos = FotosPdf.de(p, 4, 1000);
+        List<ImageData> fotos = FotosPdf.deSinAvisar(p, 4, 1000);
 
         try (PdfWriter writer = new PdfWriter(file.getAbsolutePath());
              PdfDocument pdfDoc = new PdfDocument(writer);

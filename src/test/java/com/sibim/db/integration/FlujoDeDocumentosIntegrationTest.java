@@ -133,6 +133,24 @@ class FlujoDeDocumentosIntegrationTest extends IntegrationTestBase {
         assertTrue(comodatos.getVigentes().isEmpty());
     }
 
+    /** Alertas on an área's PC doesn't mark them (it can't write a comodato): one whose
+     *  end passed is vencido for it anyway, and one returned or still running isn't. */
+    @Test
+    void comodatoConElPlazoCumplido_esVencidoAunqueNadieLoHayaMarcado() throws Exception {
+        ComodatoService comodatos = new ComodatoService();
+        Comodato c = new ComodatoService().crear(BIEN, "DIF Estatal", "María Ruiz", "Directora",
+            "Av. Juárez 1, Pachuca", "Apoyo a jornada de salud", "Devolver en buen estado",
+            LocalDate.now().minusMonths(2), LocalDate.now().minusDays(1));
+        assertEquals(Comodato.ESTADO_VIGENTE, new ComodatoRepository().findById(c.getId()).getEstado());
+
+        assertEquals(List.of(c.getId()), comodatos.getVencidos().stream().map(Comodato::getId).toList());
+
+        comodatos.concluir(c.getId(), LocalDate.now());
+        assertTrue(comodatos.getVencidos().isEmpty(), "uno ya devuelto no es vencido");
+        comodato();
+        assertTrue(comodatos.getVencidos().isEmpty(), "uno con plazo por delante no es vencido");
+    }
+
     @Test
     void acta_tomaElInventarioDelMomento_ySeImprime() throws Exception {
         ActaService actas = new ActaService();

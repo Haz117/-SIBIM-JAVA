@@ -15,6 +15,8 @@
 --     las direcciones, pero en la base es la misma conexión para las dos) y
 --     avisarle a Patrimonio (solicitud de tipo 'alta', V39),
 --   * confirmar que recibió un bien transferido (acuse),
+--   * programar, completar y quitar los mantenimientos de sus bienes (11-dic-2026:
+--     la ficha del bien les da esos botones y la base los rechazaba),
 --   * cambiar la contraseña de una cuenta que no sea de administrador,
 --   * guardar los resguardos por área (PDF) y los folios de sus reportes,
 --   * dejar su rastro: bitácora, intentos de inicio de sesión, equipos y errores.
@@ -80,6 +82,7 @@ GRANT INSERT, UPDATE, DELETE ON login_attempts TO sibim_areas;
 GRANT INSERT, UPDATE ON accesos_equipo TO sibim_areas;
 GRANT INSERT ON errores_equipo TO sibim_areas;
 GRANT INSERT ON solicitudes TO sibim_areas;
+GRANT INSERT, UPDATE, DELETE ON producto_mantenimiento TO sibim_areas;
 
 -- Seguridad por filas (la activó rol_app_minimo.sql en cada tabla): sin una
 -- política, sibim_areas no vería ni una fila. Lee todas; escribe en las tablas
@@ -97,18 +100,19 @@ BEGIN
         EXECUTE format('CREATE POLICY sibim_areas_leer ON public.%I FOR SELECT TO sibim_areas USING (true)', t);
     END LOOP;
     FOREACH t IN ARRAY ARRAY['products', 'product_fotos', 'area_resguardos', 'folios', 'audit_log',
-                             'login_attempts', 'accesos_equipo', 'errores_equipo', 'solicitudes'] LOOP
+                             'login_attempts', 'accesos_equipo', 'errores_equipo', 'solicitudes',
+                             'producto_mantenimiento'] LOOP
         IF to_regclass('public.' || t) IS NOT NULL THEN
             EXECUTE format('CREATE POLICY sibim_areas_agregar ON public.%I FOR INSERT TO sibim_areas WITH CHECK (true)', t);
         END IF;
     END LOOP;
     FOREACH t IN ARRAY ARRAY['products', 'product_fotos', 'movements', 'folios',
-                             'login_attempts', 'accesos_equipo'] LOOP
+                             'login_attempts', 'accesos_equipo', 'producto_mantenimiento'] LOOP
         IF to_regclass('public.' || t) IS NOT NULL THEN
             EXECUTE format('CREATE POLICY sibim_areas_cambiar ON public.%I FOR UPDATE TO sibim_areas USING (true) WITH CHECK (true)', t);
         END IF;
     END LOOP;
-    FOREACH t IN ARRAY ARRAY['product_fotos', 'area_resguardos', 'login_attempts'] LOOP
+    FOREACH t IN ARRAY ARRAY['product_fotos', 'area_resguardos', 'login_attempts', 'producto_mantenimiento'] LOOP
         IF to_regclass('public.' || t) IS NOT NULL THEN
             EXECUTE format('CREATE POLICY sibim_areas_quitar ON public.%I FOR DELETE TO sibim_areas USING (true)', t);
         END IF;

@@ -106,6 +106,10 @@ public final class ArchivoListo {
             () -> { dialog.setResult(ButtonType.CLOSE); dialog.close(); },
             () -> pane.getScene() == null ? null : pane.getScene().getWindow());
         dialog.setTitle("Listo: " + v.titulo);
+        // A photo the internet didn't let through (FotosPdf already tried twice): said here,
+        // before it's printed or saved, in the line that says what happened.
+        com.sibim.service.FotosQueFaltaron.Faltantes faltan = com.sibim.service.FotosQueFaltaron.tomar();
+        if (faltan != null && v.esPdf) v.avisar(faltan.texto(), null, null, true);
         pane.setContent(v.raiz);
         dialog.setOnShowing(e -> DialogUtil.sinBarraDeBotones(pane));
         dialog.setOnShown(e -> v.empezar());

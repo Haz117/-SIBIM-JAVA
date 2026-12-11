@@ -382,16 +382,7 @@ public class ProductoRepository {
         Set<String> accessible = SessionManager.getAccessibleAreas();
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
         try {
-            if (local != null) {
-                return local.findAllProductos(accessible).stream()
-                    .filter(p -> !p.isDadoDeBaja())
-                    .map(campo).filter(v -> v != null && !v.isBlank())
-                    .collect(Collectors.groupingBy(v -> v, Collectors.counting()))
-                    .entrySet().stream()
-                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
-                        .thenComparing(Map.Entry.comparingByKey()))
-                    .limit(MAX_SUGERENCIAS).map(Map.Entry::getKey).toList();
-            }
+            if (local != null) return masUsados(local.findAllProductos(accessible), campo);
             List<Object> params = new ArrayList<>();
             String sql = "SELECT " + column + " FROM products WHERE fecha_baja IS NULL AND "
                 + column + " IS NOT NULL AND " + column + " <> ''";
@@ -405,8 +396,26 @@ public class ProductoRepository {
             }
             return result;
         } catch (Exception e) {
-            return List.of();   // best-effort — autocomplete isn't critical
+            // Best-effort — autocomplete isn't critical. With the internet gone, this PC's
+            // copy of the inventory has them (11-dic-2026: the áreas' form came up without
+            // its ubicaciones while the base didn't answer).
+            if (local == null && DatabaseConfig.esFallaDeRed(e)) {
+                try { return masUsados(OfflineStore.findAllProductos(accessible), campo); }
+                catch (Exception sinCopia) { /* no copy either: no suggestions this time */ }
+            }
+            return List.of();
         }
+    }
+
+    private static List<String> masUsados(List<Producto> bienes, java.util.function.Function<Producto, String> campo) {
+        return bienes.stream()
+            .filter(p -> !p.isDadoDeBaja())
+            .map(campo).filter(v -> v != null && !v.isBlank())
+            .collect(Collectors.groupingBy(v -> v, Collectors.counting()))
+            .entrySet().stream()
+            .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+                .thenComparing(Map.Entry.comparingByKey()))
+            .limit(MAX_SUGERENCIAS).map(Map.Entry::getKey).toList();
     }
 
     /** Aggregate stats for the Bienes stat cards — one round-trip, full inventory. */

@@ -57,6 +57,89 @@ class FotosPdfTest {
         assertEquals(500, fotos.get(1).getHeight(), 0.5);   // then the gallery one, 500 high
     }
 
+    // ── Photos in Storage, through a server of this test ──────────────────
+
+    /** Answers each request with the next status of {@code respuestas} (200 = a JPEG): a few
+     *  lines of HTTP/1.1, one request per connection (jdk.httpserver isn't in SIBIM's module). */
+    private record Servidor(java.net.ServerSocket socket, java.util.concurrent.atomic.AtomicInteger pedidos) implements AutoCloseable {
+        static Servidor con(Path dir, int... respuestas) throws Exception {
+            byte[] jpg = java.nio.file.Files.readAllBytes(imagen(dir, "remota.jpg", 120, 80));
+            var pedidos = new java.util.concurrent.atomic.AtomicInteger();
+            var socket = new java.net.ServerSocket(0, 10, java.net.InetAddress.getLoopbackAddress());
+            Thread.ofVirtual().start(() -> {
+                while (!socket.isClosed()) {
+                    try (java.net.Socket c = socket.accept()) {
+                        var entrada = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), java.nio.charset.StandardCharsets.ISO_8859_1));
+                        String linea;
+                        while ((linea = entrada.readLine()) != null && !linea.isEmpty()) { /* the request's headers */ }
+                        int n = pedidos.getAndIncrement();
+                        int status = respuestas[Math.min(n, respuestas.length - 1)];
+                        byte[] cuerpo = status == 200 ? jpg : new byte[0];
+                        var salida = c.getOutputStream();
+                        salida.write(("HTTP/1.1 " + status + " X\r\nContent-Type: image/jpeg\r\nContent-Length: " + cuerpo.length
+                            + "\r\nConnection: close\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                        salida.write(cuerpo);
+                        salida.flush();
+                    } catch (java.io.IOException cerrado) {
+                        return;
+                    }
+                }
+            });
+            return new Servidor(socket, pedidos);
+        }
+        String url() { return "http://127.0.0.1:" + socket.getLocalPort() + "/sibim-fotos/foto.jpg"; }
+        @Override public void close() throws java.io.IOException { socket.close(); }
+    }
+
+    private static Producto remoto(String codigo, String url) {
+        Producto p = new Producto();
+        p.setCodigo(codigo);
+        p.setFotoUrl(url);
+        return p;
+    }
+
+    @Test void unaFotoQueNoBajaALaPrimera_seIntentaOtraVez_yNoSeAvisaNada() throws Exception {
+        FotosQueFaltaron.olvidar();
+        try (Servidor s = Servidor.con(dir, 503, 200)) {
+            assertEquals(1, FotosPdf.de(remoto("DIF/03", s.url()), 1, 500).size());
+            assertEquals(2, s.pedidos().get());
+        }
+        assertNull(FotosQueFaltaron.tomar());
+    }
+
+    @Test void unaFotoQueNoBajaDosVeces_seAnotaParaAvisar() throws Exception {
+        FotosQueFaltaron.olvidar();
+        try (Servidor s = Servidor.con(dir, 503)) {
+            assertTrue(FotosPdf.de(remoto("DIF/03", s.url()), 1, 500).isEmpty());
+            assertEquals(2, s.pedidos().get());
+        }
+        FotosQueFaltaron.Faltantes f = FotosQueFaltaron.tomar();
+        assertNotNull(f);
+        assertEquals(1, f.fotos());
+        assertEquals(List.of("DIF/03"), f.bienes());
+        assertNull(FotosQueFaltaron.tomar(), "se avisa una vez");
+    }
+
+    @Test void sinInternet_seAnota_yLaFichaDelQrNoAvisa() throws Exception {
+        FotosQueFaltaron.olvidar();
+        int puerto;
+        try (var libre = new java.net.ServerSocket(0)) { puerto = libre.getLocalPort(); }
+        String nadie = "http://127.0.0.1:" + puerto + "/sibim-fotos/foto.jpg";
+        assertTrue(FotosPdf.deSinAvisar(remoto("DIF/04", nadie), 1, 500).isEmpty());
+        assertNull(FotosQueFaltaron.tomar(), "la ficha del QR se publica sola: nadie ve su ventana");
+        assertTrue(FotosPdf.de(remoto("DIF/04", nadie), 1, 500).isEmpty());
+        assertEquals(List.of("DIF/04"), FotosQueFaltaron.tomar().bienes());
+    }
+
+    @Test void unaFotoQueYaNoExiste_noSeReintentaNiSeAvisa() throws Exception {
+        FotosQueFaltaron.olvidar();
+        try (Servidor s = Servidor.con(dir, 404)) {
+            assertTrue(FotosPdf.de(remoto("DIF/03", s.url()), 1, 500).isEmpty());
+            assertEquals(1, s.pedidos().get(), "otro intento no la traería");
+        }
+        assertNull(FotosQueFaltaron.tomar());
+    }
+
     @Test void principales_soloLosQueTienenFoto() throws Exception {
         Producto con = new Producto(); con.setId("a"); con.setFotoUrl(imagen(dir, "a.jpg", 100, 100).toString());
         Producto sin = new Producto(); sin.setId("b");

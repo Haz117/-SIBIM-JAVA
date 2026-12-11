@@ -51,14 +51,25 @@ final class FotosPdf {
 
     private FotosPdf() {}
 
-    /** Up to {@code max} photos of {@code p}, each at most {@code maxLado} px on its longest side. */
+    /** Up to {@code max} photos of {@code p}, each at most {@code maxLado} px on its longest side.
+     *  One the internet didn't let through is noted in {@link FotosQueFaltaron}. */
     static List<ImageData> de(Producto p, int max, int maxLado) {
+        return de(p, max, maxLado, true);
+    }
+
+    /** The same, without noting what's missing: for a PDF nobody sees made (the ficha of the QR,
+     *  published in the background), whose missing photo would be told in an unrelated window. */
+    static List<ImageData> deSinAvisar(Producto p, int max, int maxLado) {
+        return de(p, max, maxLado, false);
+    }
+
+    private static List<ImageData> de(Producto p, int max, int maxLado, boolean anotar) {
         List<ImageData> out = new ArrayList<>();
         List<String> rutas = rutas(p);
         if (max > 1) rutas = conGaleria(p, rutas);
         for (String ruta : rutas) {
             if (out.size() >= max) break;
-            ImageData img = cargar(ruta, maxLado, p.getCodigo());
+            ImageData img = cargar(ruta, maxLado, p.getCodigo(), anotar);
             if (img != null) out.add(img);
         }
         return out;
@@ -108,18 +119,18 @@ final class FotosPdf {
         }
     }
 
-    private static ImageData cargar(String ruta, int maxLado, String codigo) {
+    private static ImageData cargar(String ruta, int maxLado, String codigo, boolean anotar) {
         try {
             byte[] bytes;
             if (SupabaseStorage.isRemoteUrl(ruta)) {
-                HttpResponse<byte[]> r = HTTP.send(
-                    HttpRequest.newBuilder(URI.create(ruta)).timeout(Duration.ofSeconds(15)).GET().build(),
-                    HttpResponse.BodyHandlers.ofByteArray());
-                if (r.statusCode() != 200) {
-                    log.warn("La foto {} del bien {} respondió HTTP {}", ruta, codigo, r.statusCode());
+                try {
+                    bytes = descargar(ruta, codigo);
+                } catch (java.io.IOException e) {
+                    log.warn("No se pudo descargar la foto '{}' del bien {} (dos intentos): {}", ruta, codigo, e.getMessage());
+                    if (anotar) FotosQueFaltaron.anotar(codigo);
                     return null;
                 }
-                bytes = r.body();
+                if (bytes == null) return null;
             } else if (new File(ruta).isFile()) {
                 bytes = Files.readAllBytes(new File(ruta).toPath());
             } else {
@@ -133,6 +144,34 @@ final class FotosPdf {
             log.warn("No se pudo cargar la foto '{}' del bien {}: {}", ruta, codigo, e.getMessage());
             return null;
         }
+    }
+
+    static final long ESPERA_ANTES_DE_REINTENTAR_MS = 1500;
+
+    /** The photo's bytes, or null when Storage says it isn't there (404, 403…): trying again
+     *  wouldn't bring it. A failure of the internet, or of Storage itself (5xx, 429), is tried
+     *  once more (11-dic-2026: a two-minute outage left a PDF without 5 photos); the second
+     *  one goes up. */
+    static byte[] descargar(String ruta, String codigo) throws java.io.IOException, InterruptedException {
+        java.io.IOException falla = null;
+        for (int intento = 1; intento <= 2; intento++) {
+            if (intento == 2) Thread.sleep(ESPERA_ANTES_DE_REINTENTAR_MS);
+            try {
+                HttpResponse<byte[]> r = HTTP.send(
+                    HttpRequest.newBuilder(URI.create(ruta)).timeout(Duration.ofSeconds(15)).GET().build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+                if (r.statusCode() == 200) return r.body();
+                if (r.statusCode() < 500 && r.statusCode() != 429) {
+                    log.warn("La foto {} del bien {} respondió HTTP {}", ruta, codigo, r.statusCode());
+                    return null;
+                }
+                falla = new java.io.IOException("Storage respondió HTTP " + r.statusCode());
+            } catch (java.io.IOException e) {
+                falla = e;
+            }
+            if (intento == 1) log.info("La foto del bien {} no bajó ({}); se intenta otra vez", codigo, falla.getMessage());
+        }
+        throw falla;
     }
 
     /** Re-encodes as JPEG no larger than {@code maxLado}; returns the input if it can't be decoded. */

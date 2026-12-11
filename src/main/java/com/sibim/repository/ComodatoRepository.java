@@ -122,7 +122,10 @@ public class ComodatoRepository {
         List<Comodato> list = new ArrayList<>();
         List<Object> params = new ArrayList<>();
         String scope = scopeCondicion(params);
-        String sql = "SELECT c.* FROM comodatos c WHERE c.estado = 'VENCIDO'"
+        // Also the VIGENTE ones whose end already passed, like vencidoLocal: marking them
+        // (updateVencidos) is Patrimonio's, and an área's PC sees them without waiting for it.
+        String sql = "SELECT c.* FROM comodatos c WHERE (c.estado = 'VENCIDO' OR (c.estado = 'VIGENTE' "
+            + "AND c.fecha_fin IS NOT NULL AND c.fecha_fin < CURRENT_DATE AND c.fecha_devolucion_real IS NULL))"
             + (scope != null ? " AND " + scope : "")
             + " ORDER BY c.fecha_fin ASC";
         try (Connection conn = DatabaseConfig.getConnection();

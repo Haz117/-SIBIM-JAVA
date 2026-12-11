@@ -54,10 +54,14 @@ class AlertasDataLoader {
     void load(Consumer<AlertasResult> onSuccess, Consumer<Exception> onError) {
         DialogUtil.runAsync(
             () -> {
-                // Marking comodatos as vencidos is a write; the alerts are reads.
-                // If only that write fails, the screen still has what to show.
-                try { comodatoService.actualizarVencidos(); }
-                catch (Exception e) { log.warn("No se pudo actualizar el estado de los comodatos vencidos: {}", e.getMessage()); }
+                // Marking comodatos as vencidos is a write, and Patrimonio's: an área's PC
+                // connects as sibim_areas, which can't change a comodato (it left a warning in
+                // the log on every visit, 11-dic-2026). getVencidos already counts the ones
+                // whose end passed. If only that write fails, the screen still has what to show.
+                if (com.sibim.session.Permisos.prestaBienes()) {
+                    try { comodatoService.actualizarVencidos(); }
+                    catch (Exception e) { log.warn("No se pudo actualizar el estado de los comodatos vencidos: {}", e.getMessage()); }
+                }
                 List<Producto> todos = productoService.getAll();
                 return new AlertasResult(
                     productoService.getVencidosProximos(30),

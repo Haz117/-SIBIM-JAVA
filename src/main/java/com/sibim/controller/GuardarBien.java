@@ -31,8 +31,13 @@ public final class GuardarBien {
     public static void actualizarDatos(Scene scene, ProductoService servicio, Producto bien, Logger log,
                                 java.util.function.Consumer<Producto> alGuardar) {
         record Datos(java.util.List<String> fotos, java.util.List<String> ubicaciones) {}
+        // Its photos come from the base, tried twice if the internet hiccups (11-dic-2026: «No se
+        // pudo abrir el bien» twice in a minute). Not from this PC's copy: it only has the main
+        // one, and saving the form replaces the whole gallery with what the form held.
         com.sibim.util.DialogUtil.runAsyncWithProgress(scene, "Abriendo el bien…",
-            () -> new Datos(servicio.getFotosByProductoId(bien.getId()), servicio.getUbicaciones()),
+            () -> new Datos(com.sibim.db.LecturaConCopia.leer("las fotos del bien",
+                    () -> servicio.getFotosByProductoId(bien.getId()), null),
+                servicio.getUbicaciones()),
             d -> com.sibim.controller.dialogs.ActualizarBienDialog.show(bien, d.fotos(), d.ubicaciones())
                 .ifPresent(p -> com.sibim.util.DialogUtil.runAsync(
                     () -> enFondo(servicio, p, bien.getFacturaUrl(), log),
@@ -47,7 +52,9 @@ public final class GuardarBien {
                             ? e.getMessage()
                             : "No se pudieron guardar los datos. Verifica la conexión e inténtalo de nuevo.");
                     })),
-            e -> NotificacionUtil.error(scene, "No se pudo abrir el bien. Verifica la conexión."));
+            e -> NotificacionUtil.error(scene, com.sibim.db.DatabaseConfig.esFallaDeRed(e)
+                ? "No se pudo abrir el bien: la base no contesta (falla de internet). Inténtalo en un momento."
+                : "No se pudo abrir el bien. Verifica la conexión."));
     }
 
     /** Connected, yet a photo stayed as a file on this PC: Storage isn't

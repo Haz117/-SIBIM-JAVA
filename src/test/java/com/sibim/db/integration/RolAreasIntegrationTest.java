@@ -251,6 +251,20 @@ class RolAreasIntegrationTest extends IntegrationTestBase {
         }
     }
 
+    /** The ficha of a bien gives an área «+ Agregar mantenimiento», «completar» and
+     *  «quitar» (11-dic-2026: the base refused all three from an área's PC). */
+    @Test
+    void programarUnMantenimiento_completarloYQuitarlo() throws Exception {
+        comoDireccion();
+        com.sibim.service.MantenimientoService mant = new com.sibim.service.MantenimientoService();
+        mant.agregarAlerta(BIEN, "Cambio de aceite", java.time.LocalDate.now().plusDays(10));
+        var alerta = mant.getAlertas(BIEN).stream().filter(a -> a.descripcion().equals("Cambio de aceite")).findFirst().orElseThrow();
+        mant.marcarCompletada(alerta.id());
+        assertTrue(mant.getAlertas(BIEN).stream().filter(a -> a.id().equals(alerta.id())).findFirst().orElseThrow().completada());
+        mant.eliminarAlerta(alerta.id());
+        assertTrue(mant.getAlertas(BIEN).stream().noneMatch(a -> a.id().equals(alerta.id())));
+    }
+
     /** Solicitud de baja (V35), from an área's PC: it reaches Patrimonio, and the
      *  área can neither answer it itself nor touch the other requests. */
     @Test
