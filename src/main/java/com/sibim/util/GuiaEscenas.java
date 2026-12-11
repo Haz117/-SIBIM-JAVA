@@ -173,6 +173,13 @@ final class GuiaEscenas {
         para(GuiaEscenas::corregirOImprimir, "5. Corrígelo a mano o imprímelo", "3. Corrígelo a mano o imprímelo");
         para(GuiaEscenas::borrarPorError, "Borrar un bien registrado por error");
         para(GuiaEscenas::logoVisible, "El logo de Ixmiquilpan en todos los PDF");
+        // 1.0.53 to 1.0.57 (11-dic-2026)
+        para(GuiaEscenas::conexionDeLaPc, "La conexión de cada computadora");
+        para(GuiaEscenas::equiposYErrores, "Equipos y errores, más claros");
+        para(GuiaEscenas::fichaPorSecciones, "La ficha del bien, por secciones");
+        para(GuiaEscenas::sinEntregaFisica, "Separar un área: sin entrega física");
+        para(GuiaEscenas::pdfSinFotos, "Si un PDF sale sin fotos, te lo dice");
+        para(GuiaEscenas::mantenimientoDeTusBienes, "El mantenimiento de tus bienes");
     }
 
     // ── Temporales (2-dic-2026) ───────────────────────────────────────────────
@@ -1901,6 +1908,152 @@ final class GuiaEscenas {
         for (int i = 0; i < 4; i++) e.caja(24, 76 + i * 12, i == 3 ? 180 : 364, 4, "#DDE4EC", null, 2);
         e.espera(400).late(perdido).espera(250)
             .junto(() -> e.aparece(blanco), () -> e.aparece(logo)).late(logo);
+        return e;
+    }
+
+    // ── 1.0.53 a 1.0.57 (11-dic-2026) ─────────────────────────────────────────
+
+    private static final String ROJO = "#B91C1C", ROJO_F = "#FEE2E2";
+
+    /** «Conexión de esta PC» › «Elegir el archivo de Patrimonio…» › the file on the USB: it enters as Patrimonio. */
+    private static GuiaEscena conexionDeLaPc() {
+        GuiaEscena e = new GuiaEscena("en una computadora de Patrimonio, «Conexión de esta PC» › «Elegir el archivo de Patrimonio…» y el archivo de la USB: desde ahí entra como Patrimonio");
+        e.caja(12, 4, 388, 126, "white", LINEA, 8);
+        e.icono(22, 10, "mdi2l-lan-connect", 16, GUINDA);
+        e.texto(46, 10, 150, "Conexión de esta PC", 11, true, TINTA);
+        e.texto(22, 42, 70, "Entra con", 9.5, true, GRIS);
+        Pieza areas = e.chip(96, 40, 140, "La de las áreas", AMBAR_F, AMBAR);
+        Pieza patrimonio = e.oculto(e.chip(96, 40, 140, "La de Patrimonio", VERDE_F, VERDE));
+        Pieza elegir = e.boton(22, 96, 236, "Elegir el archivo de Patrimonio…", "mdi2f-folder-open-outline", true);
+        Pieza usb = e.oculto(e.caja(266, 30, 128, 62, FONDO, LINEA, 8));
+        Pieza unidad = e.oculto(e.icono(272, 34, "mdi2u-usb-flash-drive-outline", 13, GRIS));
+        Pieza nombreUsb = e.oculto(e.texto(292, 34, 90, "USB (E:)", 9.5, true, GRIS));
+        Pieza archivo = e.oculto(e.caja(272, 58, 116, 26, "white", LINEA, 7));
+        Pieza nombre = e.oculto(e.texto(277, 61, 110, "conexion-patrimonio", 9, true, TINTA));
+        Pieza aviso = e.aviso("Vuelve a abrir SIBIM", false);
+        e.espera(300).late(areas).clic(elegir)
+            .junto(() -> e.aparece(usb), () -> e.aparece(unidad), () -> e.aparece(nombreUsb), () -> e.aparece(archivo), () -> e.aparece(nombre))
+            .espera(200).clic(archivo)
+            .junto(() -> e.desaparece(usb), () -> e.desaparece(unidad), () -> e.desaparece(nombreUsb), () -> e.desaparece(archivo), () -> e.desaparece(nombre))
+            .junto(() -> e.desaparece(areas), () -> e.aparece(patrimonio)).late(patrimonio).aparece(aviso);
+        return e;
+    }
+
+    /** Three of the numbers of «Equipos por cuenta», and a problem of «Errores de equipos» that is already fixed. */
+    private static GuiaEscena equiposYErrores() {
+        GuiaEscena e = new GuiaEscena("«Equipos por cuenta» empieza con sus números y «Errores de equipos» junta los reportes por problema, con si ya se arregló");
+        String[] numero = {"4", "8", "55"}, que = {"YA ENTRARON", "COMPUTADORAS", "SIN INGRESO"};
+        Pieza[] n = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double x = 12 + i * 132;
+            e.caja(x, 4, 124, 54, "white", LINEA, 8);
+            n[i] = e.oculto(e.texto(x + 10, 8, 100, numero[i], 16, true, TINTA));
+            e.texto(x + 10, 34, 106, que[i], 9, true, GRIS);
+        }
+        Pieza tarjeta = e.oculto(e.caja(12, 66, 388, 64, "white", LINEA, 8));
+        Pieza icono = e.oculto(e.icono(22, 78, "mdi2w-wifi-off", 18, AMBAR));
+        Pieza titulo = e.oculto(e.texto(50, 72, 200, "Se cortó el internet", 11, true, TINTA));
+        Pieza explica = e.oculto(e.texto(50, 94, 214, "Falló la red mientras se usaba SIBIM", 9.5, false, GRIS));
+        Pieza veces = e.oculto(e.chip(286, 72, 106, "5 veces", FONDO, TINTA));
+        Pieza arreglado = e.oculto(e.chip(286, 100, 106, "Ya se arregló", VERDE_F, VERDE));
+        e.espera(300).cascada(180, () -> e.aparece(n[0]), () -> e.aparece(n[1]), () -> e.aparece(n[2]))
+            .espera(300).sube(tarjeta)
+            .junto(() -> e.aparece(icono), () -> e.aparece(titulo), () -> e.aparece(explica), () -> e.aparece(veces))
+            .espera(200).aparece(arreglado).late(arreglado);
+        return e;
+    }
+
+    /** The detail of a vehicle: its sections come one by one, and its papers with ✓ and ✗. */
+    private static GuiaEscena fichaPorSecciones() {
+        GuiaEscena e = new GuiaEscena("el detalle del bien, por secciones con su dibujo; en un vehículo, sus papeles con ✓ o ✗");
+        e.foto(12, 4, 40, 40, CARRO, GUINDA);
+        e.texto(60, 4, 220, "CAMIONETA NISSAN", 11, true, TINTA);
+        e.chip(60, 24, 70, "DIF/04", FONDO, TINTA);
+        e.chip(136, 24, 70, "Activo", VERDE_F, VERDE);
+        String[] icono = {"mdi2m-map-marker-radius-outline", "mdi2c-cube-outline", "mdi2c-car-outline"};
+        String[] titulo = {"Dónde y quién", "El bien", "Vehículo"};
+        String[][] dato = {{"Sistema DIF", ANA}, {"Estado: Bueno", "Serie (NIV)"}, {"✓ Placas", "✗ Tenencia"}};
+        String[][] color = {{TINTA, TINTA}, {VERDE, TINTA}, {VERDE, ROJO}};
+        Pieza[][] seccion = new Pieza[3][];
+        for (int i = 0; i < 3; i++) {
+            double x = 12 + i * 132;
+            seccion[i] = new Pieza[]{
+                e.oculto(e.caja(x, 52, 124, 78, "white", LINEA, 8)),
+                e.oculto(e.icono(x + 8, 58, icono[i], 14, GUINDA)),
+                e.oculto(e.texto(x + 30, 58, 90, titulo[i], 10, true, TINTA)),
+                e.oculto(e.texto(x + 10, 84, 108, dato[i][0], 9.5, true, color[i][0])),
+                e.oculto(e.texto(x + 10, 104, 108, dato[i][1], 9.5, true, color[i][1]))};
+        }
+        e.espera(300);
+        e.cascada(320,
+            () -> e.junto(() -> e.sube(seccion[0][0]), () -> e.aparece(seccion[0][1]), () -> e.aparece(seccion[0][2]), () -> e.aparece(seccion[0][3]), () -> e.aparece(seccion[0][4])),
+            () -> e.junto(() -> e.sube(seccion[1][0]), () -> e.aparece(seccion[1][1]), () -> e.aparece(seccion[1][2]), () -> e.aparece(seccion[1][3]), () -> e.aparece(seccion[1][4])),
+            () -> e.junto(() -> e.sube(seccion[2][0]), () -> e.aparece(seccion[2][1]), () -> e.aparece(seccion[2][2]), () -> e.aparece(seccion[2][3]), () -> e.aparece(seccion[2][4])));
+        e.espera(200).late(seccion[2][4]);
+        return e;
+    }
+
+    /** Por recibir of a separated área: «Marcar las 40 sin entrega» and each one says «Sin entrega física». */
+    private static GuiaEscena sinEntregaFisica() {
+        GuiaEscena e = new GuiaEscena("en «Por recibir», los bienes de un área separada se cierran con «Marcar las 40 sin entrega»: nadie firma un acuse por ellos");
+        e.texto(12, 4, 190, "Rastro Municipal · 40 bienes", 11, true, TINTA);
+        Pieza marcar = e.boton(208, 0, 192, "Marcar las 40 sin entrega", "mdi2c-check-all", false);
+        String[][] r = {{"RAST/01", "ESCRITORIO"}, {"RAST/02", "PIZARRÓN"}, {"RAST/03", "ARCHIVERO"}};
+        Pieza[] espera = new Pieza[3], listo = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double y = 34 + i * 32;
+            e.fila(12, y, W - 24, r[i][0], r[i][1], null);
+            espera[i] = e.chip(W - 146, y + 3, 128, "Por recibir", AMBAR_F, AMBAR);
+            listo[i] = e.oculto(e.chip(W - 146, y + 3, 128, "Sin entrega física", VERDE_F, VERDE));
+        }
+        e.espera(300).clic(marcar)
+            .cascada(160,
+                () -> e.junto(() -> e.desaparece(espera[0]), () -> e.aparece(listo[0])),
+                () -> e.junto(() -> e.desaparece(espera[1]), () -> e.aparece(listo[1])),
+                () -> e.junto(() -> e.desaparece(espera[2]), () -> e.aparece(listo[2])))
+            .late(listo[0]);
+        return e;
+    }
+
+    /** A photo that didn't come down is tried again; if it still is missing, the window of the PDF says it in red. */
+    private static GuiaEscena pdfSinFotos() {
+        GuiaEscena e = new GuiaEscena("si una foto no baja, SIBIM la intenta otra vez; si aun así falta, la ventana del PDF lo dice en rojo");
+        e.hoja(14, 4, 150, 126, "FOTOS · DIF/03", false);
+        e.foto(24, 34, 62, 44, CARRO, GUINDA);
+        Pieza hueco = e.caja(94, 34, 62, 44, FONDO, LINEA, 6);
+        Pieza intento = e.oculto(e.chip(24, 90, 132, "Otra vez…", FONDO, GRIS));
+        Pieza rota = e.oculto(e.icono(112, 42, "mdi2i-image-broken-variant", 22, GRIS));
+        e.caja(178, 4, 222, 126, "white", LINEA, 8);
+        e.icono(186, 10, "mdi2c-check-circle-outline", 15, VERDE);
+        e.texto(208, 10, 180, "Listo: el PDF quedó", 11, true, TINTA);
+        Pieza falta = e.oculto(e.caja(186, 38, 206, 46, ROJO_F, null, 6));
+        Pieza dice = e.oculto(e.texto(194, 42, 192, "Salió sin 1 foto de DIF/03", 10, true, ROJO));
+        Pieza haz = e.oculto(e.texto(194, 60, 192, "Vuélvelo a generar", 9.5, false, ROJO));
+        Pieza otra = e.boton(186, 98, 150, "Generar otra vez", "mdi2r-refresh", true);
+        e.espera(300).late(hueco).aparece(intento).espera(500).desaparece(intento)
+            .aparece(rota)
+            .junto(() -> e.aparece(falta), () -> e.aparece(dice), () -> e.aparece(haz)).late(dice)
+            .espera(200).mueve(otra);
+        return e;
+    }
+
+    /** «Agregar mantenimiento»: what was done and the next revisión; «Completar» when it was done. */
+    private static GuiaEscena mantenimientoDeTusBienes() {
+        GuiaEscena e = new GuiaEscena("en el detalle del bien, «Agregar mantenimiento»: qué se le hizo y la próxima revisión; «Completar» cuando quedó hecho");
+        e.caja(12, 4, 388, 126, "white", LINEA, 8);
+        e.icono(22, 10, "mdi2w-wrench-outline", 16, GUINDA);
+        e.texto(46, 10, 150, "Mantenimiento", 11, true, TINTA);
+        Pieza agregar = e.boton(222, 7, 170, "Agregar mantenimiento", "mdi2p-plus", false);
+        Campo que = e.oculto(e.campo(22, 40, 200, "Qué se le hizo", "—"));
+        Campo cuando = e.oculto(e.campo(232, 40, 160, "Próxima revisión", "—"));
+        Pieza pendiente = e.oculto(e.chip(22, 100, 100, "Pendiente", AMBAR_F, AMBAR));
+        Pieza hecho = e.oculto(e.chip(22, 100, 100, "Hecho", VERDE_F, VERDE));
+        Pieza completar = e.oculto(e.boton(132, 97, 110, "Completar", "mdi2c-check", false));
+        e.espera(300).clic(agregar).junto(() -> e.aparece(que), () -> e.aparece(cuando))
+            .escribe(que, "Cambio de aceite").escribe(cuando, "15/03/2027")
+            .junto(() -> e.aparece(pendiente), () -> e.aparece(completar))
+            .espera(200).clic(completar)
+            .junto(() -> e.desaparece(pendiente), () -> e.aparece(hecho)).late(hecho);
         return e;
     }
 }

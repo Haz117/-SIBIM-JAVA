@@ -222,6 +222,9 @@ public class ConfiguracionController {
             if ("formatos".equals(abrir)) javafx.application.Platform.runLater(() -> abrirDatosFormatos(null));
             // Inicio › Por hacer › computers with an older SIBIM.
             if ("equipos".equals(abrir)) javafx.application.Platform.runLater(this::onEquiposPorCuenta);
+            // The Novedades of 1.0.58 («Probarlo ahora»).
+            if ("conexion".equals(abrir)) javafx.application.Platform.runLater(this::onConexionEquipo);
+            if ("errores".equals(abrir)) javafx.application.Platform.runLater(this::onErroresEquipos);
         }
 
         if (isAdmin) {

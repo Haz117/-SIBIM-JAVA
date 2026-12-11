@@ -44,6 +44,20 @@ class PorHacerGruposTest {
         assertEquals(List.of("porfactura", "grupos", "completar:FOLIO_REVISAR", "completar:PRECIO"), captura);
     }
 
+    /** 11-dic-2026: the bienes of a separated área still «Por recibir» are followed up first: two clicks close them. */
+    @Test
+    void lasSeparacionesPorCerrar_sonSeguimiento_antesDeLosEquipos() {
+        List<PorHacer> lista = PorHacerPanel.conEquipos(2, PorHacerPanel.conSeparaciones(75, List.of(p("etiquetas"))));
+        PorHacer sep = lista.stream().filter(x -> "por-recibir".equals(x.abrir())).findFirst().orElseThrow();
+        assertEquals(75, sep.cantidad());
+        assertEquals("movimientos", sep.vista());
+        assertTrue(sep.titulo().contains("sin entrega física"), sep.titulo());
+        assertEquals(PorHacerPanel.Grupo.SEGUIMIENTO, PorHacerPanel.grupo(sep));
+        assertEquals(List.of("por-recibir", "etiquetas", "equipos"), lista.stream()
+            .sorted(Comparator.comparingInt(PorHacerPanel::orden)).map(PorHacer::abrir).toList());
+        assertSame(List.of(), PorHacerPanel.conSeparaciones(0, List.of()));
+    }
+
     /** 19-nov-2026: «Se arreglan en un momento» had 9 tasks; 4 show and «Ver 5 más», but one more
      *  than 4 shows whole (a link for one task is no saving), and a kind left open shows all. */
     @Test

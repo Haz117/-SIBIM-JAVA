@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.51";
+    public static final String VERSION_NOVEDADES = "1.0.58";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -71,6 +71,15 @@ final class TutorialGuias {
             NavigationContext.setPendingAbrir(accion);
             MainController mc = MainController.getInstance();
             if (mc != null) mc.navigateToView(vista);
+        };
+    }
+
+    /** Movimientos with «Por recibir» open. */
+    private static Runnable porRecibir() {
+        return () -> {
+            NavigationContext.setPendingAccionMovimientos("por-recibir");
+            MainController mc = MainController.getInstance();
+            if (mc != null) mc.navigateToView("movimientos");
         };
     }
 
@@ -130,37 +139,47 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: los formularios PDF de los trámites, que SIBIM llena con los datos de cada bien; borrar un bien registrado por error sin importar cuándo se registró; y el logo de Ixmiquilpan, que ya se ve en todos los PDF. Después, lo de la versión anterior: la factura de cada bien en PDF, la clave SIACOR en su ficha técnica y que al volver el internet SIBIM se conecta solo",
+                "Primero, lo de esta versión: la conexión de cada computadora (las de Patrimonio eligen su archivo una sola vez), Equipos y Errores más claros, la ficha del bien por secciones, cerrar las separaciones de área «sin entrega física» y el aviso cuando un PDF sale sin fotos. Después, lo de las versiones anteriores: los formularios PDF de los trámites, borrar un bien registrado por error, el logo en todos los PDF, la factura de cada bien en PDF, la clave SIACOR y que al volver el internet SIBIM se conecta solo",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de la 1.0.43 a la 1.0.48 ya está en sus guías (F2): las secretarías que dan de alta, en «Las áreas: cuentas, avance y avisos»; la ventana del PDF y las gráficas, en «Formatos y reportes». Lo de la 1.0.42, en «Pantallas más claras»; lo de la 1.0.41, en «Bienes y las listas, con dibujos»; lo de antes, en las guías por tema"));
+            // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own).
+            p.add(probar(conexionDeLaPc(), "Abrir «Conexión de esta PC»", abrir("configuracion", "conexion")));
+            p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
+            p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
+            p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
+            p.add(pdfSinFotos());
+            int deEstaVersion = p.size();
             // 10-dic-2026: 1.0.51, «agrega PDF con campos AcroForms… el objetivo es llenar los PDF desde el sistema».
             p.add(probar(formulariosPdfNuevos(true), "Abrir los formularios", abrir("reportes", "formularios")));
             // «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden».
             p.add(probar(borrarPorError(), "Abrir Bienes", ir("productos")));
             // «los PDF, algunos se pierden: la parte de Ixmiquilpan».
             p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));
-            int deEstaVersion = p.size();
             // 9-dic-2026: 1.0.50, «un apartado para agregar la factura en formato PDF en los bienes» and the clave SIACOR.
             p.add(probar(facturaEnPdfNueva(true), "Abrir Bienes", ir("productos")));
             p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
             p.add(cuandoVuelveElInternet());
-            // What is new (1.0.51) and what came in 1.0.50; 1.0.43 to 1.0.48 are in their guides (F2).
+            // What is new (1.0.53 to 1.0.57) and what came in 1.0.50 and 1.0.51; 1.0.43 to 1.0.48 are in their guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: los formularios PDF de los trámites, que SIBIM llena con los datos de tus bienes, y el logo de Ixmiquilpan, que ya se ve en la solicitud y el dictamen de baja. Después, lo de las versiones anteriores: la factura de tus bienes en PDF, su clave SIACOR, que al volver el internet SIBIM se conecta solo"
+                "Primero, lo de esta versión: el mantenimiento de tus bienes, la ficha del bien por secciones y el aviso cuando un PDF sale sin fotos. Después, lo de las versiones anteriores: los formularios PDF de los trámites, el logo de Ixmiquilpan en la solicitud y el dictamen de baja, la factura de tus bienes en PDF, su clave SIACOR, que al volver el internet SIBIM se conecta solo"
                     + (com.sibim.session.Permisos.daDeAltaBienes() ? ", que ya das de alta los bienes nuevos de tu secretaría" : "")
                     + ", la ventana que sale al hacer un PDF, con su hoja a la vista, las gráficas de Reportes, la serie de cada bien en el Inventario por Área y el instalador en español",
                 "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 11-dic-2026: 1.0.55 to 1.0.57.
+            p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
+            p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
+            p.add(pdfSinFotos());
+            int deEstaVersionArea = p.size();
             // 10-dic-2026: 1.0.51 (erasing a bien registered by mistake is only Patrimonio's).
             p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
             p.add(probar(logoEnLosPdf(false), "Abrir Reportes", ir("reportes")));
-            int deEstaVersionArea = p.size();
             // 9-dic-2026: 1.0.50.
             p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
             p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
@@ -231,6 +250,62 @@ final class TutorialGuias {
             enGrupo(p, deEstaVersionArea, p.size(), ANTERIOR);
         }
         return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
+    }
+
+    // ── 1.0.53 a 1.0.57 (11-dic-2026) ────────────────────────────────────────
+
+    /** 1.0.54: the áreas' PCs connect with their own database user; Patrimonio's choose their file once. */
+    private static Paso conexionDeLaPc() {
+        return paso("mdi2l-lan-connect", GUINDA, GUINDA_D, "La conexión de cada computadora", "configuracion", "#btnConexionEquipo",
+            "Las computadoras de las áreas entran con su propia conexión: solo pueden hacer lo que un área hace en SIBIM, aunque alguien abra sus archivos",
+            "En cada computadora de Patrimonio, una sola vez: Configuración › «Conexión de esta PC» › «Elegir el archivo de Patrimonio…», eliges el archivo de la USB y vuelves a abrir SIBIM",
+            "Mientras no lo eliges, esa computadora solo consulta, como un área; la ventana dice con qué conexión entra",
+            "El archivo de Patrimonio no se comparte ni se deja en la computadora de un área");
+    }
+
+    /** 1.0.57: «Equipos por cuenta» with four numbers first, «Errores de equipos» by problem. */
+    private static Paso equiposYErrores() {
+        return paso("mdi2m-monitor-dashboard", GUINDA, GUINDA_D, "Equipos y errores, más claros", "configuracion", "#btnErroresEquipos",
+            "«Equipos por cuenta» abre con cuatro números: cuántas cuentas ya entraron, en cuántas computadoras, cuántas no han entrado y cuántas computadoras aún no dicen su conexión",
+            "Después, cada cuenta que ya entró con sus computadoras: su versión (en ámbar si es anterior), su conexión y si pasaron más de 30 días, cuando ya no puede entrar sin internet",
+            "Las cuentas que aún no entran van juntas al final, por Secretarías y Direcciones",
+            "«Errores de equipos» junta los reportes por problema y lo dice en palabras sencillas: cuántas veces, en cuántas computadoras y si ya se arregló; el detalle técnico, al abrir cada uno");
+    }
+
+    /** 1.0.57: the detail of a bien by sections (and 1.0.55 to 1.0.57: no opening it without its photos). */
+    private static Paso fichaPorSecciones(boolean patrimonio) {
+        List<String> b = new ArrayList<>(List.of(
+            "Doble clic en un bien: su detalle va por secciones, cada una con su dibujo: dónde está y quién lo tiene, el bien, la compra, la depreciación, las fotos y el mantenimiento",
+            "Arriba, su número y si está activo, con la garantía vencida, dado de baja o sin etiqueta",
+            "En un vehículo, sus papeles con ✓ o ✗: placas, tarjeta de circulación, tenencia, seguro y verificación",
+            "Si al abrir un bien para cambiarlo la base no contesta, SIBIM lo intenta otra vez y te lo dice, en lugar de abrirlo sin sus fotos"));
+        if (patrimonio) b.add("Las áreas ya anotan el mantenimiento de sus bienes en ese detalle; tú lo ves igual");
+        else b.add("En «Actualizar datos», al agregar una foto la ventana crece y «Guardar» sigue a la vista");
+        return paso("mdi2c-card-account-details-outline", GUINDA, GUINDA_D, "La ficha del bien, por secciones", "productos", "#table", b.toArray(new String[0]));
+    }
+
+    /** 1.0.57: the transfers of «Separar área» are closed without an acuse. */
+    private static Paso sinEntregaFisica() {
+        return paso("mdi2c-call-split", GUINDA, GUINDA_D, "Separar un área: sin entrega física", "movimientos", "#btnPorRecibir",
+            "Los bienes que pasan a un área nueva con «Separar área» no cambian de lugar: nadie firma un acuse por ellos",
+            "En Movimientos › «Por recibir», esos bienes traen «Sin entrega física»; «Marcar las 40 sin entrega» cierra de una vez todos los de esa área",
+            "Así se cierran también las separaciones de noviembre que siguen «Por recibir»",
+            "Auditoría guarda quién lo marcó; las separaciones nuevas se marcan solas al hacerlas");
+    }
+
+    /** 1.0.55: a PDF that came out without a photo says so. */
+    private static Paso pdfSinFotos() {
+        return paso("mdi2i-image-broken-variant", GUINDA, GUINDA_D, "Si un PDF sale sin fotos, te lo dice", null, null,
+            "Si al hacer un PDF con fotos (el inventario fotográfico, un resguardo con fotografías) falla el internet, SIBIM vuelve a intentar bajar cada foto",
+            "Si aun así falta alguna, la ventana del PDF lo dice en rojo y con qué bienes: vuélvelo a generar antes de imprimirlo o guardarlo");
+    }
+
+    /** 1.0.55: the áreas keep the maintenance of their bienes. */
+    private static Paso mantenimientoDeTusBienes() {
+        return paso("mdi2w-wrench-outline", VERDE, VERDE_D, "El mantenimiento de tus bienes", "productos", "#table",
+            "Doble clic en un bien › «Agregar mantenimiento»: qué se le hizo o se le hará, cuándo y la próxima revisión",
+            "«Completar» cuando quedó hecho; si lo anotaste por error, lo quitas",
+            "Patrimonio lo ve igual en el detalle del bien");
     }
 
     /** 10-dic-2026, 1.0.51: «agrega PDF con campos AcroForms, son como para trámites de visa o formularios; el

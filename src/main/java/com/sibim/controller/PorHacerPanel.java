@@ -31,7 +31,7 @@ import java.util.Set;
 final class PorHacerPanel {
 
     private record Datos(List<Producto> bienes, List<Resguardo> resguardos, Set<String> distintas, Map<String, String> config,
-                         int solicitudesBaja, int altas, int pcsAtrasadas) {}
+                         int solicitudesBaja, int altas, int pcsAtrasadas, int separaciones) {}
 
     private final VBox seccion;
 
@@ -43,9 +43,10 @@ final class PorHacerPanel {
         DialogUtil.runAsync(
             () -> {
                 Datos d = new Datos(new ProductoService().getAll(), new ResguardoService().getAll(),
-                    calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), altas(), pcsAtrasadas());
-                return conEquipos(d.pcsAtrasadas(), conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(),
-                    CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config()))));
+                    calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), altas(), pcsAtrasadas(),
+                    separacionesPorCerrar());
+                return conEquipos(d.pcsAtrasadas(), conSeparaciones(d.separaciones(), conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(),
+                    CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config())))));
             },
             this::pintar,
             e -> { /* It is a shortcut: without it, Inicio is what it was. */ });
@@ -78,6 +79,25 @@ final class PorHacerPanel {
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    /** The transfers of «Separar área» still «Por recibir» (11-dic-2026: 75 of 7 and 13-nov): nobody signs
+     *  an acuse for them, they are closed «sin entrega física». 0 offline or if they can't be counted. */
+    private static int separacionesPorCerrar() {
+        try {
+            return (int) new com.sibim.service.MovimientoService().getPorRecibir().stream()
+                .filter(com.sibim.service.MovimientoService::esSeparacion).count();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    static List<PorHacer> conSeparaciones(int n, List<PorHacer> resto) {
+        if (n <= 0) return resto;
+        List<PorHacer> todo = new java.util.ArrayList<>(resto);
+        todo.add(new PorHacer(n, n == 1 ? "bien de un área separada por cerrar «sin entrega física»" : "bienes de áreas separadas por cerrar «sin entrega física»",
+            "Cerrarlos", "movimientos", "por-recibir"));
+        return todo;
     }
 
     /** Last: it is fixed by publishing the update, not in the inventory. */
@@ -304,14 +324,14 @@ final class PorHacerPanel {
         // The late backup, an área waiting for an answer, bienes an área says aren't its own.
         if (a == null || "solicitudes".equals(a) || "altas".equals(a) || "observados".equals(a)) return Grupo.PRIMERO;
         if (a.startsWith("completar:") || Set.of("formatos", "porfactura", "grupos", "fotoscarpeta").contains(a)) return Grupo.CAPTURA;
-        if (Set.of("lote", "juntar", "etiquetas", "vehiculos", "equipos").contains(a)) return Grupo.SEGUIMIENTO;
+        if (Set.of("lote", "juntar", "etiquetas", "vehiculos", "por-recibir", "equipos").contains(a)) return Grupo.SEGUIMIENTO;
         return Grupo.RAPIDO;
     }
 
     /** Inside a kind: what SIBIM does without a doubt first (the folio fiscal to its place among it,
      *  because then «misma factura» copies more), then what is reviewed. */
     private static final List<String> ORDEN = List.of("solicitudes", "altas", "observados", "seguro", "proveedores", "mismonombre", "factura",
-        "costos", "residual", "unir", "titulos", "series", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
+        "costos", "residual", "unir", "titulos", "series", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
 
     static int orden(PorHacer p) {
         int i = p.abrir() == null ? -1 : ORDEN.indexOf(p.abrir());
@@ -334,7 +354,9 @@ final class PorHacerPanel {
     }
 
     private static void abrir(PorHacer p) {
-        if (p.abrir() != null) NavigationContext.setPendingAbrir(p.abrir());
+        // Movimientos reads what to open from its own field (as the campana does).
+        if (p.abrir() != null && "movimientos".equals(p.vista())) NavigationContext.setPendingAccionMovimientos(p.abrir());
+        else if (p.abrir() != null) NavigationContext.setPendingAbrir(p.abrir());
         MainController mc = MainController.getInstance();
         if (mc != null) mc.navigateToView(p.vista());
     }
