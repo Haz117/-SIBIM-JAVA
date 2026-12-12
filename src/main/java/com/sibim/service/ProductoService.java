@@ -514,9 +514,9 @@ public class ProductoService {
         return r;
     }
 
-    /** El número siguiente al más alto que se haya usado con el prefijo de
-     *  {@code area} (AreaCodigos#siguienteCodigo): el de un bien dado de baja,
-     *  transferido o borrado no se vuelve a dar. */
+    /** El menor número que ningún bien ha usado con el prefijo de {@code area}
+     *  (AreaCodigos#siguienteCodigo): el de un bien dado de baja o transferido
+     *  no se vuelve a dar; el de uno borrado por error, sí. */
     private String asignarCodigo(String area) throws SQLException {
         return productoRepo.siguienteCodigo(area);
     }
@@ -638,6 +638,18 @@ public class ProductoService {
         return a.compareTo(b) != 0;
     }
 
+    /** Only the clave SIACOR of a bien (12-dic-2026: «poder modificar el número de SIACOR»), over
+     *  what the database has now, so nothing else of it changes. Null or blank takes it away.
+     *  Patrimonio only; the Auditoría says from what to what. */
+    public Producto cambiarClaveSiacor(String id, String clave) throws SQLException, ValidationException {
+        if (!com.sibim.session.Permisos.editaFichaCompleta())
+            throw new ValidationException("Solo Recursos Materiales y Patrimonio puede cambiar la clave SIACOR");
+        Producto p = productoRepo.findById(id)
+            .orElseThrow(() -> new ValidationException("Ese bien ya no está en el inventario")).copia();
+        p.setClaveSiacor(sinBlancos(clave));
+        return save(p);
+    }
+
     public void delete(String id) throws SQLException, ValidationException {
         ProductosEnMemoria.invalidar();
         if (!SessionManager.isAdmin())
@@ -670,8 +682,9 @@ public class ProductoService {
     /** A bien registered by mistake goes away, as if it never was (2-dic-2026: «por si me equivoco,
      *  cómo quito un bien que agregué»). If it went into a resguardo, it leaves it first with a note
      *  (the resguardo is reprinted). Its historial goes with it (a registro hecho mal has a wrong
-     *  history too). Its número is not used again; the Auditoría keeps what it was. Only
-     *  Recursos Materiales y Patrimonio (the administrator).
+     *  history too). Its número is free again for the next bien of its área (12-dic-2026; one dado
+     *  de baja keeps its own); the Auditoría keeps what it was. Only Recursos Materiales y
+     *  Patrimonio (the administrator).
      *  @return what went with it */
     public ProductoRepository.HistorialBorrado borrarPorError(Producto p) throws SQLException, ValidationException {
         if (!SessionManager.isAdmin())
@@ -708,8 +721,16 @@ public class ProductoService {
                 + (actual.getResguardante() != null && !actual.getResguardante().isBlank() ? " · " + actual.getResguardante() : "")
                 + (actual.getCreadoEn() != null ? " · registrado el " + FormatUtils.formatDate(actual.getCreadoEn().toLocalDate()) : "")
                 + historialBorrado(fue)
-                + " · su número no se vuelve a usar");
+                + (fue.libres().isEmpty() ? " · su número no se vuelve a usar" : " · " + numerosLibres(fue)));
         return fue;
+    }
+
+    /** «DJ/21 queda libre para el siguiente bien» — nothing when another bien has or had its número. */
+    public static String numerosLibres(ProductoRepository.HistorialBorrado h) {
+        if (h == null || h.libres().isEmpty()) return "";
+        List<String> l = h.libres();
+        return l.size() == 1 ? l.get(0) + " queda libre para el siguiente bien"
+            : String.join(", ", l.subList(0, l.size() - 1)) + " y " + l.get(l.size() - 1) + " quedan libres para los siguientes bienes";
     }
 
     /** What would go with {@code p} if it were erased (read before confirming). */
@@ -729,7 +750,8 @@ public class ProductoService {
         sb.append(h == null || h.total() == 0 ? "No tiene historial."
             : "Se borra con él su historial: " + historialBorrado(h).replace(" · con su historial: ", "") + ".");
         sb.append("\n\nEs solo para un bien que se registró mal. Su número ").append(p.getCodigo())
-            .append(" no se vuelve a usar y la Auditoría guarda lo que era. No se puede deshacer.");
+            .append(" queda libre: lo toma el siguiente bien que entre a ").append(p.getArea())
+            .append(", y los demás conservan el suyo. La Auditoría guarda lo que era. No se puede deshacer.");
         return sb.toString();
     }
 

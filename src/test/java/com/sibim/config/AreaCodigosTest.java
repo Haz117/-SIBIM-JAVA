@@ -63,22 +63,37 @@ class AreaCodigosTest {
     void codigoPreferido_elSuyoSiNingunActivoLoTiene_siNoElSiguienteNuncaUsado() {
         String tics = "Dirección de Tecnologías de la Información";
         List<String> activos = List.of("TICS/01", "TICS/02", "TICS/04");
-        List<String> usados = List.of("TICS/01", "TICS/02", "TICS/03", "TICS/04", "TICS/07");
+        List<String> usados = List.of("TICS/01", "TICS/02", "TICS/03", "TICS/04", "TICS/05", "TICS/06", "TICS/07");
         assertEquals("TICS/07", AreaCodigos.codigoPreferido(tics, "TICS/07", activos, usados));
         assertEquals("TICS/08", AreaCodigos.codigoPreferido(tics, "tics/04", activos, usados), "ya lo tiene otro bien");
         assertEquals("TICS/08", AreaCodigos.codigoPreferido(tics, null, activos, usados));
         assertEquals("EC-002", AreaCodigos.codigoPreferido(tics, "EC-002", activos, usados), "un código heredado también regresa");
     }
 
-    /** 5-nov-2026: a número that was used is never handed out again, gaps included. */
+    /** 5-nov-2026: a número that was used is never handed out again. 12-dic-2026: the one a bien erased
+     *  by mistake left isn't among the used ones, so the next bien takes it; nobody else's moves. */
     @Test
-    void siguienteCodigo_esElQueSigueAlMasAlto_sinRellenarHuecos() {
+    void siguienteCodigo_esElMenorQueNadieHaUsado() {
         String tics = "Dirección de Tecnologías de la Información";
         assertEquals("TICS/01", AreaCodigos.siguienteCodigo(tics, List.of()));
-        assertEquals("TICS/05", AreaCodigos.siguienteCodigo(tics, List.of("TICS/01", "TICS/04")), "el 02 y el 03 no se rellenan");
-        assertEquals("TICS/13", AreaCodigos.siguienteCodigo(tics, List.of("tics/12", "RMP/40", "EC-002", "TICS/X")),
+        assertEquals("TICS/04", AreaCodigos.siguienteCodigo(tics, List.of("TICS/01", "TICS/02", "TICS/03")), "sin huecos, el que sigue");
+        assertEquals("TICS/02", AreaCodigos.siguienteCodigo(tics, List.of("TICS/01", "TICS/03", "TICS/04")), "el que quedó libre");
+        assertEquals("TICS/02", AreaCodigos.siguienteCodigo(tics, List.of("tics/1", "RMP/02", "EC-002", "TICS/X")),
             "solo cuentan los de su prefijo y con número");
-        assertEquals("TICS/100", AreaCodigos.siguienteCodigo(tics, List.of("TICS/99")));
+        assertEquals("TICS/100", AreaCodigos.siguienteCodigo(tics,
+            java.util.stream.IntStream.rangeClosed(1, 99).mapToObj(n -> String.format("TICS/%02d", n)).toList()));
+    }
+
+    /** Without connection a PC can't tell a freed número from one it doesn't know: it goes after the highest. */
+    @Test
+    void sinHuecos_dejaElSiguienteAlMasAlto() {
+        String tics = "Dirección de Tecnologías de la Información";
+        List<String> copia = new java.util.ArrayList<>(List.of("TICS/01", "tics/04", "EC-002", "RMP/02"));
+        copia.add(null);
+        List<String> todos = AreaCodigos.sinHuecos(copia);
+        assertEquals("TICS/05", AreaCodigos.siguienteCodigo(tics, todos));
+        assertEquals("RMP/03", AreaCodigos.siguienteCodigo("Recursos Materiales y Patrimonio", todos));
+        assertTrue(todos.containsAll(List.of("TICS/01", "tics/04", "EC-002", "RMP/02")), "los suyos siguen");
     }
 
     @Test

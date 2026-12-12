@@ -333,6 +333,7 @@ final class TutorialGuias {
             "Solo la cuenta de Recursos Materiales y Patrimonio puede hacerlo; las áreas no ven esa opción",
             "Antes de borrarlo te dice cuándo se registró y qué historial se va con él (movimientos, préstamos, comodatos y conteos); si tiene historial, escribes su número para confirmar",
             "Si estaba en un resguardo, sale de él con una nota, en el mismo paso: si se corta el internet, no se queda a medias",
+            "Su número queda libre y lo toma el siguiente bien que entre a esa área; los demás conservan el suyo. El de un bien dado de baja no se le da a otro",
             "Auditoría guarda quién lo borró, cuándo se había registrado y cuánto historial se fue con él",
             "Un bien que sí existió y ya no está no se borra: se da de baja, para que quede su registro");
     }
@@ -419,7 +420,7 @@ final class TutorialGuias {
             "En Bienes, el buscador también encuentra un bien por su clave SIACOR («5110010049I»), y su detalle (doble clic) la dice"));
         if (patrimonio) {
             b.add("Ya la tienen los bienes que se reconocieron sin duda en el reporte de SIACOR, por su serie, su factura o su número anterior; a los demás se les pone a mano");
-            b.add("Para ponerla o corregirla: en el formulario, paso «Patrimonio», abajo de «Clave Armonizada»; solo Patrimonio la cambia");
+            b.add("Para ponerla o corregirla: clic derecho en el bien › «Cambiar la clave SIACOR…», o «Cambiar» junto a ella en su detalle; si otro bien ya la tiene, te dice cuál. También está en el formulario. Solo Patrimonio la cambia");
         } else {
             b.add("La pone Patrimonio");
         }
@@ -1506,8 +1507,8 @@ final class TutorialGuias {
                 "Dice «Vencida» si ya venció y «—» si el bien no tiene garantía",
                 "El filtro de abajo es «Garantía: Todos · Sin vencer · Vencida»"));
             p.add(paso("mdi2n-numeric", GUINDA, GUINDA_D, "Los números ya no se repiten", "productos", "#searchField",
-                "El número de un bien dado de baja, transferido o borrado ya no se le da a otro bien",
-                "El siguiente bien de un área toma el número que sigue al más alto que se ha usado",
+                "El número de un bien dado de baja o transferido ya no se le da a otro bien",
+                "El siguiente bien de un área toma el número que sigue, o el que dejó libre uno que se borró porque se registró por error",
                 "Si deshaces una transferencia o reactivas un bien, vuelve con su mismo número"));
             p.add(probar(paso("mdi2c-calculator-variant-outline", GUINDA, GUINDA_D, "Costo de los lotes", "productos", "#btnMasBienes",
                 "Bienes › Más › Costo de los lotes: los bienes de varias piezas, de mayor a menor total",

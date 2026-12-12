@@ -26,7 +26,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * PostgreSQL database — needed because the números depend on V14's partial
  * unique index (idx_products_codigo_activo) and on V34's codigos_usados, kept
  * by a trigger, which unit tests with mocked repositories can't exercise.
- * Since 5-nov-2026 a número that was used is never handed to another bien.
+ * Since 5-nov-2026 a número that was used is never handed to another bien; since
+ * 12-dic-2026, unless its bien was erased as registered by mistake.
  */
 class NomenclaturaCodigoIntegrationTest extends IntegrationTestBase {
 
@@ -99,8 +100,89 @@ class NomenclaturaCodigoIntegrationTest extends IntegrationTestBase {
         assertEquals("SGM/02", segundo.getCodigo(), "el número del bien dado de baja no se le da a otro");
     }
 
+    /** 12-dic-2026: «si es baja no, ahí sí desaparece el número, pero borrar por error de subida sí se
+     *  puede recuperar». The freed one goes to the next bien of the área; nobody else's moves. */
     @Test
-    void bienBorrado_noLiberaSuNumero() throws Exception {
+    void borradoPorError_suNumeroLoTomaElSiguienteBien() throws Exception {
+        productoService.save(nuevoBien("Bien 1", AREA_SGM));
+        Producto mal = productoService.save(nuevoBien("Subido dos veces", AREA_SGM));
+        Producto tres = productoService.save(nuevoBien("Bien 3", AREA_SGM));
+        assertEquals("SGM/02", mal.getCodigo());
+
+        var fue = productoService.borrarPorError(mal);
+
+        assertEquals(java.util.List.of("SGM/02"), fue.libres());
+        assertEquals("SGM/02 queda libre para el siguiente bien", ProductoService.numerosLibres(fue));
+        assertFalse(productoService.codigoNoDisponible("SGM/02", tres.getId()), "también se puede poner a mano");
+        assertEquals("SGM/02", productoService.siguienteCodigo(AREA_SGM), "el formulario ya lo ofrece");
+        assertEquals("SGM/02", productoService.save(nuevoBien("El bueno", AREA_SGM)).getCodigo());
+        assertEquals("SGM/03", productoRepo.findById(tres.getId()).orElseThrow().getCodigo(), "los demás no se recorren");
+        assertEquals("SGM/04", productoService.save(nuevoBien("Bien 4", AREA_SGM)).getCodigo());
+        assertTrue(productoService.codigoNoDisponible("SGM/02", tres.getId()), "ya es de otro");
+    }
+
+    /** One that had been transferred frees the two it had; the número of a bien de baja stays its own. */
+    @Test
+    void borradoPorErrorYaTransferido_liberaLosDosQueTuvo_peroNoElDeUnaBaja() throws Exception {
+        Producto baja = productoService.save(nuevoBien("De baja", AREA_SGM));       // SGM/01
+        productoService.darDeBaja(baja.getId(), "Rota");
+        Producto mal = productoService.save(nuevoBien("Mal registrado", AREA_SGM)); // SGM/02
+        movimientoService.registrar(mal.getId(), TipoMovimiento.TRANSFERENCIA, 5, "prueba", null, AREA_RH);
+        assertEquals("SGM/03", productoService.siguienteCodigo(AREA_SGM), "transferido, su número no se da a otro");
+
+        var fue = productoService.borrarPorError(productoRepo.findById(mal.getId()).orElseThrow());
+
+        assertEquals(java.util.Set.of("SGM/02", "TESRH/01"), java.util.Set.copyOf(fue.libres()));
+        assertEquals("SGM/02", productoService.siguienteCodigo(AREA_SGM), "el 01 es del que se dio de baja");
+        assertEquals("TESRH/01", productoService.siguienteCodigo(AREA_RH));
+        assertThrows(ProductoService.ValidationException.class,
+            () -> productoService.borrarPorError(productoRepo.findById(baja.getId()).orElseThrow()));
+    }
+
+    /** If another bien had the same número some time (data from before V34), it isn't freed. */
+    @Test
+    void borradoPorError_siOtroBienTuvoEseNumero_noSeLibera() throws Exception {
+        Producto viejo = productoService.save(nuevoBien("Viejo", AREA_SGM));        // SGM/01
+        productoService.darDeBaja(viejo.getId(), "Rota");
+        Producto mal = productoService.save(nuevoBien("Mal registrado", AREA_SGM)); // SGM/02
+        try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement(
+                "UPDATE products SET codigo = 'SGM/01' WHERE id = ?")) {
+            ps.setString(1, mal.getId());
+            ps.executeUpdate();
+        }
+        var fue = productoService.borrarPorError(productoRepo.findById(mal.getId()).orElseThrow());
+        assertEquals(java.util.List.of("SGM/02"), fue.libres());
+        assertEquals("SGM/02", productoService.siguienteCodigo(AREA_SGM), "el 01 sigue siendo del que se dio de baja");
+    }
+
+    /** V43 gives back the números of the bienes erased by mistake before 1.0.59, and only those. */
+    @Test
+    void v43_recuperaLosQueYaSeHabianBorradoPorError() throws Exception {
+        String v43 = java.nio.file.Files.readString(java.nio.file.Path.of(System.getProperty("basedir", ".."))
+            .resolve("src/main/resources/db/migration/V43__recuperar_numeros_borrados_por_error.sql"));
+        try (Connection c = getConnection(); java.sql.Statement st = c.createStatement()) {
+            st.execute("INSERT INTO codigos_usados (codigo, producto_id) VALUES "
+                + "('SGM/01', 'por-error'), ('SGM/02', 'repetido'), ('SGM/03', 'sin-rastro')");
+            st.execute("INSERT INTO audit_log (id, entidad, entidad_id, accion, detalle) VALUES "
+                + "('a1', 'producto', 'por-error', 'eliminar', 'Bien borrado: se registró por error · número SGM/01 · su número no se vuelve a usar'), "
+                + "('a2', 'producto', 'repetido', 'eliminar', 'Repetido: es el mismo bien que SGM/09')");
+            st.execute(v43);
+            st.execute(v43);   // again: nothing else happens
+            try (java.sql.ResultSet rs = st.executeQuery("SELECT string_agg(codigo, ',' ORDER BY codigo) FROM codigos_usados")) {
+                rs.next();
+                assertEquals("SGM/02,SGM/03", rs.getString(1));
+            }
+            try (java.sql.ResultSet rs = st.executeQuery(
+                    "SELECT COUNT(*) FROM audit_log WHERE detalle LIKE 'Número recuperado: SGM/01%' AND entidad_id = 'por-error'")) {
+                rs.next();
+                assertEquals(1, rs.getInt(1));
+            }
+        }
+        assertEquals("SGM/01", productoService.siguienteCodigo(AREA_SGM));
+    }
+
+    @Test
+    void bienBorradoPorFuera_noLiberaSuNumero() throws Exception {
         Producto p = productoService.save(nuevoBien("Capturado por error", AREA_SGM));
         assertEquals("SGM/01", p.getCodigo());
         try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement("DELETE FROM products WHERE id = ?")) {
@@ -136,7 +218,7 @@ class NomenclaturaCodigoIntegrationTest extends IntegrationTestBase {
     @Test
     void codigoCambiadoPorScript_quedaAnotadoComoUsado() throws Exception {
         Producto p = productoService.save(nuevoBien("Bien 1", AREA_SGM));
-        try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement("UPDATE products SET codigo = 'SGM/09' WHERE id = ?")) {
+        try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement("UPDATE products SET codigo = 'SGM/02' WHERE id = ?")) {
             ps.setString(1, p.getId());
             ps.executeUpdate();
         }
@@ -144,8 +226,8 @@ class NomenclaturaCodigoIntegrationTest extends IntegrationTestBase {
             ps.setString(1, p.getId());
             ps.executeUpdate();
         }
-        assertEquals("SGM/10", productoService.save(nuevoBien("Bien 2", AREA_SGM)).getCodigo(),
-            "el trigger de V34 anotó el SGM/09 aunque ya nadie lo tenga");
+        assertEquals("SGM/03", productoService.save(nuevoBien("Bien 2", AREA_SGM)).getCodigo(),
+            "el trigger de V34 anotó el SGM/02 aunque ya nadie lo tenga");
     }
 
     /** Production had V14 in its history but the old global UNIQUE (codigo)

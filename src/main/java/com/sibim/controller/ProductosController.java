@@ -1470,6 +1470,19 @@ public class ProductosController {
         formulario.setOnAction(e -> com.sibim.controller.dialogs.FormulariosPdfDialog.abrir(table.getScene(),
             new java.util.ArrayList<>(table.getSelectionModel().getSelectedItems())));
         cm.getItems().add(despues + 4, formulario);
+        // 12-dic-2026: «poder modificar el número de SIACOR», without opening the whole form.
+        MenuItem siacor = new MenuItem("Clave SIACOR…");
+        siacor.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2p-pound"));
+        siacor.setOnAction(e -> {
+            Producto p = table.getSelectionModel().getSelectedItem();
+            if (p == null) return;
+            com.sibim.controller.dialogs.ClaveSiacorDialog.abrir(table.getScene(), p, () -> {
+                iluminar(List.of(p));
+                refreshing = true;
+                loadData();
+            });
+        });
+        cm.getItems().add(despues + 5, siacor);
         // 2-dic-2026: «por si me equivoco, cómo quito un bien que agregué».
         MenuItem borrar = new MenuItem("Borrar (lo registré por error)…");
         borrar.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2d-delete-outline"));
@@ -1488,6 +1501,10 @@ public class ProductosController {
             comodato.setText(n > 1 ? "Dar los " + n + " en comodato…" : "Dar en comodato…");
             formulario.setVisible(n >= 1);
             formulario.setText(n > 1 ? "Llenar un formulario PDF con los " + n + "…" : "Llenar un formulario PDF…");
+            Producto uno = n == 1 ? table.getSelectionModel().getSelectedItem() : null;
+            siacor.setVisible(uno != null);
+            siacor.setText(uno != null && uno.getClaveSiacor() != null && !uno.getClaveSiacor().isBlank()
+                ? "Cambiar la clave SIACOR…" : "Poner la clave SIACOR…");
             borrar.setVisible(n == 1 && enLinea && com.sibim.session.SessionManager.isAdmin());
         });
     }
@@ -1519,7 +1536,8 @@ public class ProductosController {
         DialogUtil.runAsync(() -> productoService.borrarPorError(p),
             fue -> {
                 NotificacionUtil.exito(scene, p.getCodigo() + " se borró del inventario"
-                    + ProductoService.historialBorrado(fue).replace(" · con su historial: ", ", con su historial: "));
+                    + ProductoService.historialBorrado(fue).replace(" · con su historial: ", ", con su historial: ")
+                    + (fue.libres().isEmpty() ? "" : ". " + ProductoService.numerosLibres(fue)));
                 refreshing = true;
                 loadData();
             },

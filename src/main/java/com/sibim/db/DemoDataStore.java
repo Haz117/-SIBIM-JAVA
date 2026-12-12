@@ -182,6 +182,32 @@ public final class DemoDataStore {
         });
     }
 
+    /** A bien erased as registered by mistake, with its movimientos (ProductoRepository#borrarConSuHistorial).
+     *  @return the números it leaves free: the ones no other bien has or had */
+    public static List<String> borrarProductoPorError(String id) {
+        synchronized (STOCK_LOCK) {
+            Producto p = findProductoById(id).orElse(null);
+            if (p == null) return List.of();
+            Set<String> suyos = new java.util.TreeSet<>();
+            suyos.add(enMayusculas(p.getCodigo()));
+            MOVIMIENTOS.stream().filter(m -> id.equals(m.getProductoId())).forEach(m -> {
+                suyos.add(enMayusculas(m.getCodigoAnterior()));
+                suyos.add(enMayusculas(m.getCodigoNuevo()));
+            });
+            suyos.remove("");
+            MOVIMIENTOS.removeIf(m -> id.equals(m.getProductoId()));
+            deleteProducto(id);
+            USADOS.removeAll(suyos);
+            Set<String> deOtros = codigosUsados().stream().map(DemoDataStore::enMayusculas).collect(Collectors.toSet());
+            suyos.removeAll(deOtros);
+            return List.copyOf(suyos);
+        }
+    }
+
+    private static String enMayusculas(String codigo) {
+        return codigo == null ? "" : codigo.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
     public static void updateProductoStock(String id, int newStock) {
         PRODUCTOS.stream().filter(p -> p.getId().equals(id)).findFirst()
             .ifPresent(p -> { p.setStockActual(newStock); p.setActualizadoEn(LocalDateTime.now()); });
@@ -282,8 +308,8 @@ public final class DemoDataStore {
         return PRODUCTOS.stream().filter(x -> !x.isDadoDeBaja()).map(Producto::getCodigo).toList();
     }
 
-    /** Códigos a bien had at some point, kept after it changes or is deleted —
-     *  the demo's codigos_usados (V34): a número is never handed out twice. */
+    /** Códigos a bien had at some point, kept after it changes — the demo's
+     *  codigos_usados (V34). Only a bien erased by mistake leaves its own free. */
     private static final Set<String> USADOS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static void anotarUsado(String codigo) {

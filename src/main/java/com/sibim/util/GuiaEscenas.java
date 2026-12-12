@@ -1872,7 +1872,7 @@ final class GuiaEscenas {
 
     /** Right clic on the bien › «Borrar (lo registré por error)…», the question, and it is gone with its history. */
     private static GuiaEscena borrarPorError() {
-        GuiaEscena e = new GuiaEscena("clic derecho en el bien › «Borrar (lo registré por error)…»: se borra con su historial, sin importar cuándo se registró");
+        GuiaEscena e = new GuiaEscena("clic derecho en el bien › «Borrar (lo registré por error)…»: se borra con su historial, sin importar cuándo se registró, y su número queda libre para el siguiente");
         e.fila(12, 8, 230, "TES/44", "ESCRITORIO", null);
         Fila mal = e.fila(12, 38, 230, "TES/45", "SILLA REPETIDA", null);
         Fila sigue = e.fila(12, 68, 230, "TES/46", "ARCHIVERO", null);
@@ -1883,7 +1883,7 @@ final class GuiaEscenas {
         Pieza pregunta = e.oculto(e.texto(162, 52, 230, "¿Borrar TES/45?", 11, true, TINTA));
         Pieza historial = e.oculto(e.texto(162, 72, 230, "Se va con 2 movimientos", 9.5, false, GRIS));
         Pieza si = e.oculto(e.boton(162, 98, 100, "Borrar", "mdi2d-delete-outline", true));
-        Pieza aviso = e.aviso("Se borró TES/45", false);
+        Pieza aviso = e.aviso("TES/45 queda libre", false);
         e.espera(300).clic(mal).ilumina(mal)
             .junto(() -> e.aparece(menu), () -> e.aparece(editar), () -> e.aparece(borrar))
             .espera(200).clic(borrar)

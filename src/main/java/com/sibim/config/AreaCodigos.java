@@ -5,13 +5,17 @@ package com.sibim.config;
  *
  * Cada área real del municipio (ver {@link Areas}) tiene un prefijo corto y
  * único, guardado junto al área en la tabla {@code areas} ({@link AreaCatalog}).
- * El número dentro de cada prefijo es el siguiente al más alto que se haya
- * usado alguna vez con ese prefijo (ver ProductoService#asignarCodigo): un
- * número que ya tuvo un bien —activo, dado de baja, transferido a otra área o
- * borrado— no se vuelve a dar a otro bien. Reutilizarlos confundía etiquetas,
- * resguardos y actas impresas con el número viejo (decisión del 5-nov-2026;
- * antes el siguiente bien tomaba el menor número libre). La base guarda cada
- * código usado en la tabla {@code codigos_usados} (V34).
+ * El número dentro de cada prefijo es el menor que ningún bien ha usado con
+ * ese prefijo (ver ProductoService#asignarCodigo): el de un bien activo, dado
+ * de baja o transferido a otra área no se vuelve a dar a otro bien.
+ * Reutilizarlos confundía etiquetas, resguardos y actas impresas con el número
+ * viejo (decisión del 5-nov-2026). La base guarda cada código usado en la
+ * tabla {@code codigos_usados} (V34).
+ *
+ * La excepción (12-dic-2026): un bien borrado porque se registró por error
+ * nunca existió, así que su número sale de {@code codigos_usados} y lo toma el
+ * siguiente bien del área. Los números de los demás no se recorren: cada quien
+ * conserva el de su etiqueta y su resguardo.
  */
 public final class AreaCodigos {
 
@@ -27,25 +31,51 @@ public final class AreaCodigos {
         return area != null && Areas.catalogo().buscar(area).isPresent();
     }
 
-    /** El número siguiente al más alto de {@code codigosUsados} con el prefijo
-     *  de {@code area}, formateado "PREF/NN": los huecos no se rellenan, un
-     *  número que ya se usó no vuelve a salir. Única implementación de la
-     *  regla — quien la llame solo decide de dónde salen los códigos usados
-     *  (los bienes activos y dados de baja más los que ya no tiene ningún
-     *  bien: una consulta dentro de su transacción, o el almacén local). Los
-     *  códigos con sufijo no numérico (datos heredados) se ignoran. */
+    /** El menor número que no está en {@code codigosUsados} con el prefijo de
+     *  {@code area}, formateado "PREF/NN". Como un número usado no sale de esa
+     *  lista, el único hueco que se rellena es el que dejó un bien borrado por
+     *  error (o uno que nadie ha tenido); sin huecos, es el que sigue al más
+     *  alto. Única implementación de la regla — quien la llame solo decide de
+     *  dónde salen los códigos usados (los bienes activos y dados de baja más
+     *  los que ya no tiene ningún bien: una consulta dentro de su transacción,
+     *  o el almacén local). Los códigos con sufijo no numérico (datos
+     *  heredados) se ignoran. */
     public static String siguienteCodigo(String area, Iterable<String> codigosUsados) {
         String inicio = prefijo(area) + "/";
-        int mayor = 0;
+        java.util.Set<Integer> usados = new java.util.HashSet<>();
         for (String codigo : codigosUsados) {
             // Sin distinguir mayúsculas, como la validación de código repetido:
             // un "sgm/01" capturado a mano también ocupa el 01.
             if (codigo == null || !codigo.regionMatches(true, 0, inicio, 0, inicio.length())) continue;
-            try { mayor = Math.max(mayor, Integer.parseInt(codigo.substring(inicio.length()).trim())); }
+            try { usados.add(Integer.parseInt(codigo.substring(inicio.length()).trim())); }
             catch (NumberFormatException ignored) { /* código heredado sin número */ }
         }
-        return inicio + String.format("%02d", mayor + 1);
+        int libre = 1;
+        while (usados.contains(libre)) libre++;
+        return inicio + String.format("%02d", libre);
     }
+
+    /** {@code codigos} más todos los números por debajo del más alto de cada
+     *  prefijo. Una PC sin conexión no tiene {@code codigos_usados}: un hueco
+     *  en su copia puede ser el número de un bien transferido hace tiempo o el
+     *  de uno borrado por error, y solo el servidor sabe cuál. Así, sin
+     *  conexión el siguiente es el que sigue al más alto, como siempre. */
+    public static java.util.List<String> sinHuecos(Iterable<String> codigos) {
+        java.util.List<String> todos = new java.util.ArrayList<>();
+        java.util.Map<String, Integer> mayor = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String codigo : codigos) {
+            if (codigo == null) continue;
+            todos.add(codigo);
+            java.util.regex.Matcher m = NUMERADO.matcher(codigo.trim());
+            if (m.matches()) mayor.merge(m.group(1), Integer.parseInt(m.group(2)), Math::max);
+        }
+        mayor.forEach((prefijo, hasta) -> {
+            for (int n = 1; n < hasta; n++) todos.add(prefijo + "/" + String.format("%02d", n));
+        });
+        return todos;
+    }
+
+    private static final java.util.regex.Pattern NUMERADO = java.util.regex.Pattern.compile("([^/]+)/0*([0-9]{1,6})");
 
     /** {@code preferido} si ningún bien activo lo tiene, si no {@link #siguienteCodigo}:
      *  un bien cuya transferencia se deshace, o que se reactiva, recupera su

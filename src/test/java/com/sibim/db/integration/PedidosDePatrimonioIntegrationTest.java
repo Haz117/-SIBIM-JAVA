@@ -130,6 +130,7 @@ class PedidosDePatrimonioIntegrationTest extends IntegrationTestBase {
         String aviso = ProductoService.avisoDeBorrar(viejo, antes);
         assertTrue(aviso.contains("Se registró el " + com.sibim.util.FormatUtils.formatDate(viejo.getCreadoEn().toLocalDate())), aviso);
         assertTrue(aviso.contains("Se borra con él su historial: 2 movimientos, 1 préstamo."), aviso);
+        assertTrue(aviso.contains("TES/993 queda libre: lo toma el siguiente bien que entre a " + AREA), aviso);
         Producto nuevo = bien("e", "TES/998");
         assertTrue(ProductoService.avisoDeBorrar(nuevo, service.historialDe(nuevo)).contains("No tiene historial."));
 

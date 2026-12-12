@@ -188,7 +188,7 @@ public final class ProductoDetailDialog {
             root.getChildren().add(FichaSecciones.seccion("mdi2c-car-outline", "Vehículo", FichaSecciones.estatus(p),
                 FichaSecciones.papelesEnRejilla(FichaSecciones.papeles(p))));
         }
-        root.getChildren().add(seccionCompra(p, dialog, log));
+        root.getChildren().add(seccionCompra(p, scene, dialog, log, alCambiar));
         VBox depreciacion = seccionDepreciacion(p);
         if (depreciacion != null) root.getChildren().add(depreciacion);
         if (_fotosGaleria.size() >= 2) root.getChildren().add(seccionFotos(_fotosGaleria, log));
@@ -398,7 +398,7 @@ public final class ProductoDetailDialog {
     }
 
     /** Where it came from and what it cost: proveedor, factura, costo, claves and warranty. */
-    private static VBox seccionCompra(Producto p, Dialog<ButtonType> dialog, Logger log) {
+    private static VBox seccionCompra(Producto p, Scene scene, Dialog<ButtonType> dialog, Logger log, Runnable alCambiar) {
         List<FichaSecciones.Dato> datos = new ArrayList<>();
         if (FichaSecciones.hay(p.getProveedor())) datos.add(FichaSecciones.dato("mdi2s-store-outline", "Proveedor", p.getProveedor()));
         String factura = java.util.stream.Stream.of(p.getNumeroFactura(),
@@ -421,7 +421,26 @@ public final class ProductoDetailDialog {
             total.getStyleClass().add("ficha-dato-fuerte");
             datos.add(new FichaSecciones.Dato("mdi2s-sigma", "Valor patrimonial", total));
         }
-        if (FichaSecciones.hay(p.getClaveSiacor())) {
+        boolean conSiacor = FichaSecciones.hay(p.getClaveSiacor());
+        if (p.getFechaBaja() == null && com.sibim.session.Permisos.editaFichaCompleta()) {
+            // Put or corrected from here (12-dic-2026), without going through the whole form.
+            Label clave = conSiacor ? FichaSecciones.mono(p.getClaveSiacor()) : FichaSecciones.valor("Sin clave");
+            clave.setMaxWidth(javafx.scene.layout.Region.USE_COMPUTED_SIZE);
+            Hyperlink cambiar = new Hyperlink(conSiacor ? "Cambiar" : "Poner");
+            cambiar.setId("cambiarSiacor");
+            cambiar.setAccessibleText(conSiacor ? "Cambiar la clave SIACOR" : "Poner la clave SIACOR");
+            cambiar.setTooltip(new Tooltip("El número del bien en SIACOR, el sistema de contabilidad"));
+            cambiar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            cambiar.setPadding(Insets.EMPTY);
+            cambiar.setOnAction(e -> {
+                dialog.close();
+                // After this window is really gone, as «Cambiar» of its resguardante.
+                javafx.application.Platform.runLater(() -> ClaveSiacorDialog.abrir(scene, p, alCambiar));
+            });
+            HBox fila = new HBox(10, clave, cambiar);
+            fila.setAlignment(Pos.CENTER_LEFT);
+            datos.add(new FichaSecciones.Dato("mdi2p-pound", "Clave SIACOR", fila));
+        } else if (conSiacor) {
             datos.add(new FichaSecciones.Dato("mdi2p-pound", "Clave SIACOR", FichaSecciones.mono(p.getClaveSiacor())));
         }
         if (FichaSecciones.hay(p.getClaveArmonizada())) {

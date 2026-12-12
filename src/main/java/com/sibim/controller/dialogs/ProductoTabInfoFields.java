@@ -192,8 +192,8 @@ class ProductoTabInfoFields {
                     fCodigo.setDisable(true);
                     fCodigo.setPromptText("Se asignará automáticamente según el área");
                     fCodigo.clear();
-                    // Shows the número it will get (the lowest free one, which may
-                    // fill a gap); it is picked again when saving.
+                    // Shows the número it will get (the one a bien erased by mistake
+                    // left, if any); it is picked again when saving.
                     AppExecutor.submit(() -> {
                         try {
                             String siguiente = productoService.siguienteCodigo(a);

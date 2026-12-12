@@ -953,8 +953,9 @@ public class ProductoRepository {
         reactivarOnline(id);
     }
 
-    /** Next código for {@code area}: the one after the highest ever used
-     *  there (the rule itself lives in AreaCodigos#siguienteCodigo). Online it
+    /** Next código for {@code area}: the lowest no bien has used there — one
+     *  freed by a bien erased as registered by mistake, or the one after the
+     *  highest (the rule itself lives in AreaCodigos#siguienteCodigo). Online it
      *  reads every código with that prefix — of any bien, active or not, and
      *  those no bien has any more — straight from SQL instead of loading the
      *  whole inventory. */
@@ -1014,7 +1015,7 @@ public class ProductoRepository {
         }
         List<String> codigos = new ArrayList<>();
         // Bienes de baja too, and the códigos no bien has any more (a transfer
-        // changed them, or the bien was deleted): a número is never reused.
+        // changed them): only a bien erased by mistake leaves its número free.
         try (PreparedStatement ps = conn.prepareStatement(
                 "SELECT codigo FROM products WHERE UPPER(codigo) LIKE ? "
                 + "UNION SELECT codigo FROM codigos_usados WHERE codigo LIKE ?")) {
@@ -1063,10 +1064,12 @@ public class ProductoRepository {
         }
     }
 
-    /** What went with a bien erased as registered by mistake. */
-    public record HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos, boolean resguardoCancelado) {
+    /** What went with a bien erased as registered by mistake.
+     *  @param libres the números it had and no other bien did: free for the next one */
+    public record HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos, boolean resguardoCancelado,
+                                   List<String> libres) {
         public HistorialBorrado(int movimientos, int conteos, int prestamos, int comodatos) {
-            this(movimientos, conteos, prestamos, comodatos, false);
+            this(movimientos, conteos, prestamos, comodatos, false, List.of());
         }
         public int total() { return movimientos + conteos + prestamos + comodatos; }
     }
@@ -1103,10 +1106,8 @@ public class ProductoRepository {
     public HistorialBorrado borrarConSuHistorial(String id, String resguardoId, String nota) throws SQLException {
         if (DatabaseConfig.isOfflineMode())
             throw new SQLException("Borrar un bien requiere conexión a internet");
-        if (DatabaseConfig.isDemoMode()) {
-            DemoDataStore.deleteProducto(id);
-            return new HistorialBorrado(0, 0, 0, 0);
-        }
+        if (DatabaseConfig.isDemoMode())
+            return new HistorialBorrado(0, 0, 0, 0, false, DemoDataStore.borrarProductoPorError(id));
         try (Connection conn = DatabaseConfig.getConnection()) {
             boolean auto = conn.getAutoCommit();
             conn.setAutoCommit(false);
@@ -1117,8 +1118,9 @@ public class ProductoRepository {
                 int pre = borrarDe(conn, "DELETE FROM prestamos WHERE producto_id = ?", id);
                 int com = borrarDe(conn, "DELETE FROM comodatos WHERE producto_id = ?", id);
                 borrarDe(conn, "DELETE FROM products WHERE id = ?", id);
+                List<String> libres = liberarNumeros(conn, id);
                 conn.commit();
-                return new HistorialBorrado(mov, con, pre, com, cancelado);
+                return new HistorialBorrado(mov, con, pre, com, cancelado, libres);
             } catch (SQLException | RuntimeException e) {
                 conn.rollback();
                 throw e;
@@ -1126,6 +1128,28 @@ public class ProductoRepository {
                 conn.setAutoCommit(auto);
             }
         }
+    }
+
+    /** 12-dic-2026: «borrar por error de subida sí se puede recuperar el número». The números only
+     *  the erased bien {@code id} had (its own and those of its transfers) leave codigos_usados, so
+     *  the next bien of the área takes them. One that another bien has or had stays used.
+     *  Called with the bien and its movimientos already gone.
+     *  @return the ones that were freed */
+    private static List<String> liberarNumeros(Connection conn, String id) throws SQLException {
+        List<String> libres = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement("""
+                DELETE FROM codigos_usados u
+                 WHERE u.producto_id = ?
+                   AND NOT EXISTS (SELECT 1 FROM products p WHERE UPPER(TRIM(p.codigo)) = u.codigo)
+                   AND NOT EXISTS (SELECT 1 FROM movements m
+                                    WHERE u.codigo IN (UPPER(TRIM(m.codigo_anterior)), UPPER(TRIM(m.codigo_nuevo))))
+                RETURNING u.codigo""")) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) libres.add(rs.getString(1));
+            }
+        }
+        return List.copyOf(libres);
     }
 
     private static int borrarDe(Connection conn, String sql, String id) throws SQLException {

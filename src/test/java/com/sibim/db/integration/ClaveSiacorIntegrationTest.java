@@ -60,6 +60,38 @@ class ClaveSiacorIntegrationTest extends IntegrationTestBase {
         assertEquals("5110020002I", productos.findById("s2").orElseThrow().getClaveSiacor());
     }
 
+    /** 12-dic-2026: «poder modificar el número de SIACOR»: only that dato changes, and it is told in the Auditoría. */
+    @Test
+    void cambiarSoloLaClaveSiacor() throws Exception {
+        com.sibim.model.Usuario deLaBase = com.sibim.session.SessionManager.getCurrentUser();
+        com.sibim.model.Usuario direccion = new com.sibim.model.Usuario();
+        direccion.setId(deLaBase.getId()); direccion.setNombre("DIRECCIÓN"); direccion.setUsername("dir-sia");
+        direccion.setRol(com.sibim.model.enums.Rol.DIRECCION);
+        direccion.setArea("Tesorería Municipal");
+        try {
+            var servicio = new com.sibim.service.ProductoService();
+            Producto p = bien("s5", "TES/984", "5110010049I");
+            servicio.cambiarClaveSiacor("s5", "5110010050I");
+            Producto q = productos.findById("s5").orElseThrow();
+            assertEquals("5110010050I", q.getClaveSiacor());
+            assertEquals(List.of(p.getCodigo(), p.getNombre(), p.getArea()), List.of(q.getCodigo(), q.getNombre(), q.getArea()));
+            try (Connection c = getConnection(); PreparedStatement ps = c.prepareStatement(
+                    "SELECT detalle FROM audit_log WHERE entidad_id = 's5' ORDER BY created_at DESC LIMIT 1");
+                 var rs = ps.executeQuery()) {
+                assertTrue(rs.next());
+                assertTrue(rs.getString(1).contains("clave SIACOR (5110010049I → 5110010050I)"), rs.getString(1));
+            }
+            servicio.cambiarClaveSiacor("s5", " ");
+            assertNull(productos.findById("s5").orElseThrow().getClaveSiacor(), "vacía: se queda sin clave");
+
+            com.sibim.session.SessionManager.setCurrentUser(direccion);
+            assertThrows(com.sibim.service.ProductoService.ValidationException.class,
+                () -> servicio.cambiarClaveSiacor("s5", "5110010049I"), "solo Patrimonio");
+        } finally {
+            com.sibim.session.SessionManager.setCurrentUser(deLaBase);
+        }
+    }
+
     @Test
     void enBienesSeBuscaPorLaClaveSiacor() throws Exception {
         bien("s3", "TES/982", "5150010088I");

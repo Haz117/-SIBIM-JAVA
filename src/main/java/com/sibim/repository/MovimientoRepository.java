@@ -681,8 +681,8 @@ public class MovimientoRepository {
                 String areaNueva = esTransferencia ? m.getAreaDestino() : areaActual;
                 if (esTransferencia) m.setAreaOrigen(areaActual);
                 // Reasigna el código de nomenclatura por área en cada transferencia —
-                // el número que deja libre en el área de origen queda disponible para
-                // el siguiente bien nuevo ahí (ver com.sibim.config.AreaCodigos).
+                // el número que deja en el área de origen no se le da a otro bien
+                // (ver com.sibim.config.AreaCodigos).
                 String codigoNuevo = (esTransferencia && AreaCodigos.tienePrefijo(areaNueva))
                     ? siguienteCodigo(conn, areaNueva) : codigoActual;
                 // Both códigos stay on the movement: labels, resguardos and actas

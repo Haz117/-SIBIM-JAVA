@@ -251,10 +251,10 @@ public class ReporteGuiaRapidaService extends ReporteService {
             "«Guardar»: ya lo pueden llenar todas las computadoras, con sus bienes."),
         // «que se pueda borrar siempre, pero solo Recursos Materiales» (1.0.51).
         tema("Borrar un bien registrado por error", "Uno que se dio de alta dos veces o que nunca existió",
-            "Un bien que sí existió y ya no está no se borra: se da de baja. Uno dado de baja no se puede borrar. Borrar no se "
-                + "deshace y su número no se vuelve a usar.",
+            "Un bien que sí existió y ya no está no se borra: se da de baja, y su número no se le da a otro. Uno dado de baja "
+                + "no se puede borrar. Borrar no se deshace; su número queda libre y lo toma el siguiente bien de esa área.",
             "La silla TES/45 se registró dos veces. En Bienes, clic derecho en TES/45 › «Borrar (lo registré por error)…» "
-                + "y «Borrar»: se va con su historial y la Auditoría guarda lo que era.",
+                + "y «Borrar»: se va con su historial, la Auditoría guarda lo que era y el siguiente bien de Tesorería será TES/45.",
             "En Bienes, busca el bien y dale clic derecho.",
             "«Borrar (lo registré por error)…»: dice cuándo se registró y qué historial se va con él.",
             "«Borrar» (si tiene historial, antes escribe su número). Si estaba en un resguardo, sale de él con una nota: "

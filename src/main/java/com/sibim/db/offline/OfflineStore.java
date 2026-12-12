@@ -1033,13 +1033,15 @@ public final class OfflineStore {
         return PRODUCTOS.stream().filter(x -> !x.isDadoDeBaja()).map(Producto::getCodigo).toList();
     }
 
-    /** Every código this PC knows was used: its bienes' (active or de baja) and
-     *  those of its transfers. The server picks the final one when it syncs. */
+    /** Every código this PC knows was used: its bienes' (active or de baja),
+     *  those of its transfers and, since it can't tell a número freed by an
+     *  erased bien from one it just doesn't have, every gap under the highest
+     *  (AreaCodigos#sinHuecos). The server picks the final one when it syncs. */
     public static synchronized List<String> codigosUsados() {
         List<String> todos = new ArrayList<>();
         PRODUCTOS.forEach(p -> todos.add(p.getCodigo()));
         MOVIMIENTOS.forEach(m -> { todos.add(m.getCodigoAnterior()); todos.add(m.getCodigoNuevo()); });
-        return todos;
+        return com.sibim.config.AreaCodigos.sinHuecos(todos);
     }
 
     /** Only the most recent movement for a product may be deleted — same

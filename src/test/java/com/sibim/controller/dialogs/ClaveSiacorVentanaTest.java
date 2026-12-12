@@ -1,0 +1,96 @@
+package com.sibim.controller.dialogs;
+
+import com.sibim.db.DatabaseConfig;
+import com.sibim.model.Producto;
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.Pane;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.testfx.framework.junit5.ApplicationTest;
+import org.testfx.util.WaitForAsyncUtils;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 12-dic-2026: «poder modificar el número de SIACOR», in its own window. */
+class ClaveSiacorVentanaTest extends ApplicationTest {
+
+    private final List<String> guardado = Collections.synchronizedList(new ArrayList<>());
+
+    @Override
+    public void start(Stage stage) {
+        DatabaseConfig.setDemoMode(true);
+        stage.setScene(new Scene(new Pane(), 200, 100));
+        stage.show();
+    }
+
+    @AfterEach
+    void salir() {
+        interact(() -> new ArrayList<>(Window.getWindows()).stream()
+            .filter(w -> w.getScene().getRoot() instanceof DialogPane).forEach(Window::hide));
+        DatabaseConfig.setDemoMode(false);
+    }
+
+    private static Producto bien(String id, String codigo, String clave) {
+        Producto p = new Producto();
+        p.setId(id); p.setCodigo(codigo); p.setNombre("SILLA " + codigo); p.setArea("Tesorería Municipal"); p.setClaveSiacor(clave);
+        return p;
+    }
+
+    private final Producto a = bien("a", "TES/04", "5110010049I"), b = bien("b", "TES/05", "5110010050I"), c = bien("c", "TES/06", null);
+
+    private DialogPane abrir(Producto p) throws Exception {
+        Platform.runLater(() -> ClaveSiacorDialog.show(p, List.of(a, b, c), x -> guardado.add(String.valueOf(x))));
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> Window.getWindows().stream().anyMatch(w -> w.getScene().getRoot() instanceof DialogPane));
+        WaitForAsyncUtils.waitForFxEvents();
+        return (DialogPane) Window.getWindows().stream().filter(w -> w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();
+    }
+
+    private static Button guardar(DialogPane p) {
+        return (Button) p.lookupButton(p.getButtonTypes().stream().filter(t -> t.getButtonData() == ButtonBar.ButtonData.OK_DONE).findFirst().orElseThrow());
+    }
+
+    private void aceptar(DialogPane p) throws Exception {
+        Platform.runLater(guardar(p)::fire);
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !guardado.isEmpty());
+    }
+
+    @Test
+    void seCorrige_enMayusculasYSinEspacios() throws Exception {
+        DialogPane panel = abrir(a);
+        TextField campo = (TextField) panel.lookup("#claveSiacor");
+        assertEquals("5110010049I", campo.getText(), "trae la que tiene");
+        assertTrue(guardar(panel).isDisabled(), "sin cambiar nada no hay qué guardar");
+        interact(() -> campo.setText("5110010049i "));
+        assertTrue(guardar(panel).isDisabled(), "es la misma");
+        interact(() -> campo.setText(" 5110 010051i"));
+        assertFalse(guardar(panel).isDisabled());
+        aceptar(panel);
+        assertEquals(List.of("5110010051I"), guardado);
+    }
+
+    @Test
+    void siYaLaTieneOtro_diceCual_yVaciaLaQuita() throws Exception {
+        DialogPane panel = abrir(a);
+        TextField campo = (TextField) panel.lookup("#claveSiacor");
+        Label aviso = (Label) panel.lookup("#claveRepetida");
+        assertFalse(aviso.isVisible());
+        interact(() -> campo.setText("5110010050i"));
+        assertTrue(aviso.isVisible());
+        assertTrue(aviso.getText().contains("TES/05 · SILLA TES/05"), aviso.getText());
+        interact(() -> campo.clear());
+        assertFalse(aviso.isVisible(), "los que no tienen clave no se repiten");
+        assertFalse(guardar(panel).isDisabled());
+        aceptar(panel);
+        assertEquals(List.of("null"), guardado);
+        assertEquals("TES/04 quedó sin clave SIACOR", ClaveSiacorDialog.aviso(a, null));
+    }
+}

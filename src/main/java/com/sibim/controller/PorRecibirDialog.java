@@ -105,14 +105,18 @@ class PorRecibirDialog {
             todas.setGraphic(new FontIcon("mdi2c-check-all"));
             todas.getStyleClass().add("btn-secondary");
             todas.setMinWidth(Region.USE_PREF_SIZE);
-            // 11-dic-2026: a separación de área moved nothing, nobody signs an acuse for it.
-            boolean separacion = suyos.stream().allMatch(MovimientoService::esSeparacion);
-            Runnable rotular = () -> todas.setText((separacion ? "Marcar " : "Confirmar ")
-                + (suyos.size() == 1 ? "la" : "las " + suyos.size()) + (separacion ? " sin entrega" : ""));
+            // 11-dic-2026: a separación de área moved nothing, nobody signs an acuse for it. An área can have
+            // both (Mercado Municipal: 35 of its separation and a transfer of 1-dic): the button closes the
+            // separation's, and the other keeps its own «Confirmar recepción».
+            Tooltip ayuda = new Tooltip("Pasaron a " + area + " al separar el área: no se movieron");
+            Runnable rotular = () -> {
+                todas.setText(rotulo(suyos));
+                todas.setTooltip(suyos.stream().anyMatch(MovimientoService::esSeparacion) ? ayuda : null);
+            };
             rotular.run();
-            if (separacion) todas.setTooltip(new Tooltip("Pasaron a " + area + " al separar el área: no se movieron"));
             todas.setOnAction(e -> {
-                List<Movimiento> lote = List.copyOf(suyos);
+                List<Movimiento> lote = delBoton(suyos);
+                boolean separacion = !lote.isEmpty() && MovimientoService.esSeparacion(lote.get(0));
                 String bienes = lote.size() == 1 ? "el bien" : "los " + lote.size() + " bienes";
                 if (separacion ? !ConfirmacionUtil.confirmar("Separación de área",
                         "Pasaron a " + area + " al separar el área: " + bienes + " no se movieron, así que nadie firma "
@@ -127,7 +131,7 @@ class PorRecibirDialog {
                     List<Movimiento> hechos = new ArrayList<>();
                     for (Movimiento m : lote) {
                         try {
-                            if (MovimientoService.esSeparacion(m)) service.marcarSinEntrega(m);
+                            if (separacion) service.marcarSinEntrega(m);
                             else service.confirmarRecepcion(m, true);
                             hechos.add(m);
                         }
@@ -144,8 +148,9 @@ class PorRecibirDialog {
                     rotular.run();
                     todas.setDisable(suyos.isEmpty());
                     onDataRefresh.run();
-                    NotificacionUtil.exito(dialog.getDialogPane().getScene(),
-                        FormatUtils.plural(i, "recepción confirmada", "recepciones confirmadas") + " de " + area);
+                    NotificacionUtil.exito(dialog.getDialogPane().getScene(), (separacion
+                        ? FormatUtils.plural(i, "bien marcado sin entrega física", "bienes marcados sin entrega física")
+                        : FormatUtils.plural(i, "recepción confirmada", "recepciones confirmadas")) + " de " + area);
                 }, ex -> {
                     todas.setDisable(false);
                     NotificacionUtil.error(dialog.getDialogPane().getScene(), "No se pudieron confirmar todas; vuelve a intentarlo");
@@ -154,6 +159,19 @@ class PorRecibirDialog {
             encabezado.getChildren().add(todas);
         }
         return grupo;
+    }
+
+    /** What the button of an área says: the separation's first, when it has any. */
+    static String rotulo(List<Movimiento> suyos) {
+        long sep = suyos.stream().filter(MovimientoService::esSeparacion).count();
+        if (sep > 0) return "Marcar " + (sep == 1 ? "1" : "las " + sep) + " sin entrega";
+        return "Confirmar " + (suyos.size() == 1 ? "la" : "las " + suyos.size());
+    }
+
+    /** What the button of an área closes: only the separation's, when it has any; otherwise all of them. */
+    static List<Movimiento> delBoton(List<Movimiento> suyos) {
+        List<Movimiento> sep = suyos.stream().filter(MovimientoService::esSeparacion).toList();
+        return sep.isEmpty() ? List.copyOf(suyos) : sep;
     }
 
     private HBox fila(Dialog<ButtonType> dialog, Movimiento m, VBox filas, List<Movimiento> suyos, Runnable quitar) {

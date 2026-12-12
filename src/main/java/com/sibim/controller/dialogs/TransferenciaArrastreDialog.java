@@ -583,8 +583,8 @@ public final class TransferenciaArrastreDialog {
             FormatUtils.plural(bienes.size(), "bien", "bienes") + " de " + origen.getValue(),
             AppColors.PRIMARY, AppColors.PRIMARY_D);
 
-        // The número each one will take there, as the transfer will pick it: the
-        // one after the highest ever used, one after the other.
+        // The número each one will take there, as the transfer will pick it: the next
+        // one no bien has used (AreaCodigos#siguienteCodigo), one after the other.
         List<String> ocupados = porArea.values().stream().flatMap(List::stream).map(Producto::getCodigo)
             .collect(Collectors.toCollection(ArrayList::new));
         ocupados.addAll(codigosUsados);
