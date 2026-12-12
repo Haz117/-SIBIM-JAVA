@@ -331,6 +331,11 @@
 .text-area.form-input .content { -fx-padding: 9 12; }
 /* A ticked box in SIBIM's color everywhere: the theme's blue was left in the tables and forms. */
 .check-box:selected > .box, .check-box:indeterminate > .box { -fx-background-color: sibim-indigo; -fx-background-radius: 4; }
+/* The options to choose one of, in the same guinda: they were the only blue left, and over a
+   colored box each one carried a white rectangle (12-dic-2026). */
+.radio-button { -fx-background-color: transparent; }
+.radio-button:selected > .radio { -fx-background-color: sibim-indigo; -fx-background-radius: 99; -fx-border-color: sibim-indigo; -fx-border-radius: 99; }
+.radio-button:selected > .radio > .dot { -fx-background-color: white; }
 .dialog-pane .text-area:focused .content { -fx-background-color: white; }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -582,7 +587,7 @@
     -fx-border-style: segments(3, 3);
     -fx-border-radius: 10;
 }
-.bien-foto-sin { -fx-icon-color: #A99AA1; }
+.bien-foto-sin { -fx-icon-color: #84737B; }   /* 4:1 on its frame; #A99AA1 was 2.4:1 (12-dic-2026) */
 .bien-foto-clic { -fx-cursor: hand; }
 .bien-foto-clic:hover { -fx-effect: dropshadow(gaussian, rgba(159,34,65,0.45), 6, 0.3, 0, 0); }
 .bien-insignia {
@@ -615,8 +620,8 @@
 
 /* Costo to the right; «sin costo» in gray with its drawing. */
 .bien-costo { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-900; -fx-graphic-text-gap: 4; }
-.bien-costo.bien-sin-costo { -fx-font-size: 12px; -fx-font-weight: normal; -fx-text-fill: #94A3B8; }
-.bien-sin-costo-icono { -fx-icon-size: 14; -fx-icon-color: #94A3B8; }
+.bien-costo.bien-sin-costo { -fx-font-size: 12px; -fx-font-weight: normal; -fx-text-fill: sibim-slate-500; }   /* #94A3B8 was 2.5:1 (12-dic-2026) */
+.bien-sin-costo-icono { -fx-icon-size: 14; -fx-icon-color: sibim-slate-500; }
 
 /* Estado físico: drawing and word in a pill. */
 .bien-estado { -fx-background-radius: 99; -fx-padding: 3 11 3 7; }
@@ -668,6 +673,6 @@
 /* Bajas: the solicitud, the dictamen and the acta at a glance. */
 .baja-papel { -fx-alignment: CENTER; -fx-spacing: 1; }
 .baja-papel-icono { -fx-icon-size: 18; -fx-icon-color: #B8C1CF; }
-.baja-papel-texto { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #94A3B8; }
+.baja-papel-texto { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-500; }
 .baja-papel-si .baja-papel-icono { -fx-icon-color: #047857; }
 .baja-papel-si .baja-papel-texto { -fx-text-fill: #475569; }

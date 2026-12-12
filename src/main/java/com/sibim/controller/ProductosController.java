@@ -141,6 +141,8 @@ public class ProductosController {
     @FXML private CheckBox chkSinEtiquetar;
     /** The tabs over the table: Todos, Sin resguardo, Sin foto, Sin costo, En mal estado. */
     @FXML private HBox pestanas;
+    /** «Revisar mis bienes · faltan 34», only for the áreas; null for Patrimonio. */
+    private Button btnRevisarMisBienes;
     /** Bottom bar: which bien the buttons act on. */
     @FXML private Label lblPista;
 
@@ -517,6 +519,7 @@ public class ProductosController {
                 updateTablePage();
                 despuesDeCargar(snap);
                 updateStats(result.stats());
+                contarPorRevisar();
                 spinner.setVisible(false); spinner.setManaged(false);
                 if (recargaPendiente) { recargaPendiente = false; loadData(); return; }
                 if (refreshing) { NotificacionUtil.info(table.getScene(), "Lista actualizada"); refreshing = false; }
@@ -616,12 +619,56 @@ public class ProductosController {
                 "Los que no tienen su costo de adquisición, o tienen $1.00 (se escribió para no dejarlo vacío)", aviso);
         tabs.agregar(ProductoFiltro.Pendiente.MAL_ESTADO, "mdi2a-alert-circle-outline", "En mal estado",
             "Estado físico Malo o Deficiente: para revisarlos o pedir su baja", aviso);
+        // «En mal estado › Ver cuáles» of an área's Inicio: before the first load, which brings it.
+        String cual = NavigationContext.consumePendingPestanaBienes();
+        if (cual != null) {
+            pendiente = ProductoFiltro.Pendiente.valueOf(cual);
+            tabs.elegir(pendiente);
+        }
         tabs.alCambiar(que -> {
             if (que == pendiente) return;
             pendiente = que;
             currentPage = 0;
             loadPage(false);
         });
+        setupRevisarMisBienes();
+    }
+
+    /** For the áreas, at the end of the tabs: how many of its bienes still wait for its answer,
+     *  and the window where it gives it (12-dic-2026). Until then that was only in Inicio, and a
+     *  dirección that came straight to Bienes went through them one by one without it counting. */
+    private void setupRevisarMisBienes() {
+        if (SessionManager.isAdmin()) return;
+        javafx.scene.layout.Region espacio = new javafx.scene.layout.Region();
+        HBox.setHgrow(espacio, javafx.scene.layout.Priority.ALWAYS);
+        FontIcon icono = new FontIcon("mdi2c-clipboard-check-multiple-outline");
+        icono.getStyleClass().add("btn-icon");
+        btnRevisarMisBienes = new Button("Revisar mis bienes", icono);
+        btnRevisarMisBienes.setId("btnRevisarMisBienes");
+        btnRevisarMisBienes.getStyleClass().add("btn-primary");
+        btnRevisarMisBienes.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        btnRevisarMisBienes.setTooltip(new Tooltip("Di de cada bien si sí es de tu área; también se contesta al «Actualizar datos»"));
+        btnRevisarMisBienes.setOnAction(e -> revisarMisBienes());
+        btnRevisarMisBienes.setVisible(false);
+        btnRevisarMisBienes.managedProperty().bind(btnRevisarMisBienes.visibleProperty());
+        pestanas.getChildren().addAll(espacio, btnRevisarMisBienes);
+    }
+
+    private void revisarMisBienes() {
+        java.util.Set<String> mias = SessionManager.getAccessibleAreas();
+        com.sibim.controller.dialogs.RevisarBienesDialog.show(mias != null && mias.size() == 1 ? mias.iterator().next() : null,
+            com.sibim.controller.dialogs.RevisarBienesDialog.Vista.POR_REVISAR, this::loadData);
+    }
+
+    /** Of all its bienes, whatever the filters say; the button goes away when none is left. */
+    private void contarPorRevisar() {
+        if (btnRevisarMisBienes == null) return;
+        DialogUtil.runAsync(productoService::contarPorRevisar,
+            n -> {
+                btnRevisarMisBienes.setText("Revisar mis bienes · " + (n == 1 ? "falta 1" : "faltan " + FormatUtils.miles(n.intValue())));
+                btnRevisarMisBienes.setVisible(n > 0);
+            },
+            e -> log.warn("No se pudieron contar los bienes por revisar", e));
     }
 
     /** The numbers of the tabs; «Sin resguardo» goes away when it can't be known (the demo). */
@@ -1202,7 +1249,7 @@ public class ProductosController {
             GuardarBien.actualizarDatos(table.getScene(), productoService, sel, log, saved -> {
                 pendingHighlightId = saved.getId();
                 loadData();
-            });
+            }, this::revisarMisBienes);
             return;
         }
         showProductDialog(sel);

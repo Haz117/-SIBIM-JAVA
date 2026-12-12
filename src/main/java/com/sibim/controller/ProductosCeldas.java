@@ -38,11 +38,22 @@ import java.util.function.Supplier;
  * with its photo and, in its corner, the icon of its categoría in its color; the categoría as
  * a pill with that icon; who holds it with their initials in a circle and the building of
  * their área; the costo to the right; the estado físico with a drawing and its word. The
- * colors and icons are those of Categorías. Package-private: only Bienes uses them.
+ * colors and icons are those of Categorías. Only {@link #foto} is for other screens.
  */
-final class ProductosCeldas {
+public final class ProductosCeldas {
 
     private ProductosCeldas() {}
+
+    /** The photo of a bien as Bienes shows it (a click enlarges it), for the lists of the
+     *  windows; the thumbnails are the same ones, so what Bienes already brought isn't asked
+     *  for again. */
+    public static javafx.scene.Node foto(Producto p) {
+        Foto f = new Foto(ProductosController.THUMBNAIL_CACHE, org.slf4j.LoggerFactory.getLogger(ProductosCeldas.class));
+        f.mostrar(p, FOTO);
+        // A click on it is for the photo, not for the row it is in.
+        f.setOnMouseClicked(javafx.scene.input.MouseEvent::consume);
+        return f;
+    }
 
     /** A categoría without a color of its own. */
     static final String SIN_COLOR = "#64748B";

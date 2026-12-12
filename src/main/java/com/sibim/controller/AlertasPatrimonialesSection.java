@@ -2,6 +2,7 @@ package com.sibim.controller;
 
 import com.sibim.model.Producto;
 import com.sibim.util.EmptyStateUtil;
+import com.sibim.util.FormatUtils;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
@@ -26,6 +27,7 @@ class AlertasPatrimonialesSection {
     /** Above this many bienes the section opens grouped by área: a list of
      *  thousands of rows is not something anyone can work through. */
     private static final int UMBRAL_POR_AREA = 50;
+    private static final String COL_AREA = "colPendientesArea";
 
     /** One row per área: how many of its bienes are missing what. */
     record PorArea(String area, long bienes, long sinResguardo, long sinResguardante, long sinEtiquetar) {}
@@ -87,8 +89,43 @@ class AlertasPatrimonialesSection {
         return pendientes.stream().filter(x -> x.falta().contains(SIN_RESGUARDO) || x.falta().contains(SIN_RESGUARDANTE)).count();
     }
 
+    /** The card and the line over the table, in the words of who reads them.
+     *  @param numero the big number: what the one reading has to do */
+    record Resumen(long numero, String detalle, String linea) {}
+
+    /** 12-dic-2026: an área read «Pendientes 0 · 0 sin resguardo · 0 sin resguardante» over a list
+     *  with its 34 bienes «Sin etiquetar». That number is Patrimonio's (18-nov-2026); the área's
+     *  is the labels, which nobody else can confirm. */
+    static Resumen resumen(List<Pendiente> p, boolean dePatrimonio) {
+        long resguardo = contar(p, SIN_RESGUARDO), resguardante = contar(p, SIN_RESGUARDANTE), etiqueta = contar(p, SIN_ETIQUETAR);
+        String papeles = FormatUtils.miles(resguardo) + " sin resguardo · " + FormatUtils.miles(resguardante) + " sin resguardante";
+        // Short: beside the filters, at 1366 px, the line came out cut («(la confirman l…»).
+        if (dePatrimonio) return new Resumen(dePatrimonio(p), papeles,   // the labels, below: the áreas confirm them
+            papeles + " · " + FormatUtils.miles(etiqueta) + " sin etiqueta (la confirman las áreas)");
+        List<String> deEllos = new ArrayList<>();
+        if (resguardo > 0) deEllos.add(FormatUtils.miles(resguardo) + " sin resguardo");
+        if (resguardante > 0) deEllos.add(FormatUtils.miles(resguardante) + " sin resguardante");
+        String porConfirmar = etiqueta == 1 ? "etiqueta por confirmar" : "etiquetas por confirmar";
+        String tuyo = etiqueta == 0 ? "Ya confirmaste todas tus etiquetas"
+            : !deEllos.isEmpty() ? FormatUtils.miles(etiqueta) + " " + porConfirmar
+            : etiqueta == 1 ? "1 bien espera que confirmes que ya trae su etiqueta pegada"
+            : FormatUtils.miles(etiqueta) + " bienes esperan que confirmes que ya traen su etiqueta pegada";
+        return new Resumen(etiqueta, porConfirmar,
+            tuyo + (deEllos.isEmpty() ? "" : " · Patrimonio ve " + String.join(" y ", deEllos)));
+    }
+
+    /** What Patrimonio has to do first: its 172 without resguardo were among 2,982 rows in
+     *  alphabetical order, almost all of them only waiting for their label (12-dic-2026). */
+    static List<Pendiente> enOrden(List<Pendiente> p, boolean dePatrimonio) {
+        if (!dePatrimonio) return p;
+        return p.stream().sorted(java.util.Comparator.comparingInt(x ->
+            x.falta().contains(SIN_RESGUARDO) || x.falta().contains(SIN_RESGUARDANTE) ? 0 : 1)).toList();   // stable
+    }
+
     private final Supplier<javafx.scene.Node> okPlaceholder;
     private final TableView<Pendiente> tabla;
+    /** «Confirmar etiquetas», only for the áreas. */
+    private final javafx.scene.control.Button confirmar;
     private final TableView<PorArea> tablaAreas;
     private final ToggleGroup vistas = new ToggleGroup();
     private final ToggleButton porAreaBtn = new ToggleButton("Por área");
@@ -97,8 +134,9 @@ class AlertasPatrimonialesSection {
     private final StackPane contenido;
     private boolean vistaElegida;
 
+    /** @param confirmarEtiquetas where an área confirms its labels (not shown to Patrimonio) */
     AlertasPatrimonialesSection(Supplier<javafx.scene.Node> okPlaceholder,
-                                Consumer<Producto> abrirBien, Consumer<String> abrirArea) {
+                                Consumer<Producto> abrirBien, Consumer<String> abrirArea, Runnable confirmarEtiquetas) {
         this.okPlaceholder = okPlaceholder;
         this.tabla = buildTable(abrirBien);
         this.tablaAreas = buildTablaAreas(abrirArea);
@@ -115,7 +153,19 @@ class AlertasPatrimonialesSection {
         barraVistas = new HBox(8, porAreaBtn, porBienBtn, ayuda);
         barraVistas.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         // From saying how many to fixing them, without looking for where.
-        if (com.sibim.session.Permisos.editaFichaCompleta())
+        boolean admin = com.sibim.session.Permisos.editaFichaCompleta();
+        confirmar = new javafx.scene.control.Button("Confirmar etiquetas", new org.kordamp.ikonli.javafx.FontIcon("mdi2t-tag-outline"));
+        confirmar.getStyleClass().add("btn-primary");
+        confirmar.setId("btnConfirmarEtiquetas");
+        confirmar.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        confirmar.setOnAction(e -> confirmarEtiquetas.run());
+        if (!admin) {
+            Region espacio = new Region();
+            HBox.setHgrow(espacio, Priority.ALWAYS);
+            barraVistas.getChildren().addAll(espacio, confirmar);
+            HBox.setHgrow(barraVistas, Priority.ALWAYS);
+        }
+        if (admin)
             barraVistas.getChildren().addAll(
                 resolver("Etiquetas por área", "mdi2t-tag-multiple-outline", "productos", "etiquetas"),
                 resolver("Resguardos en lote", "mdi2c-clipboard-multiple-outline", "resguardos", "lote"));
@@ -159,11 +209,15 @@ class AlertasPatrimonialesSection {
                       || contiene(x.producto().getArea(), q))
             .toList();
         tabla.setPlaceholder(q.isBlank() || todos.isEmpty() ? okPlaceholder.get() : EmptyStateUtil.buildSearch(q));
-        tabla.getItems().setAll(visibles);
+        tabla.getItems().setAll(enOrden(visibles, com.sibim.session.Permisos.editaFichaCompleta()));
         tablaAreas.getItems().setAll(porArea(visibles));
         // A single área has nothing to group: one row per bien and no chips to switch.
         boolean variasAreas = deVariasAreas(todos);
         for (ToggleButton b : List.of(porAreaBtn, porBienBtn)) { b.setVisible(variasAreas); b.setManaged(variasAreas); }
+        // Nor does the column say anything: the same área on every row, and the names came out cut.
+        if (!todos.isEmpty()) tabla.getColumns().stream().filter(c -> COL_AREA.equals(c.getId())).forEach(c -> c.setVisible(variasAreas));
+        boolean hayEtiquetas = contar(todos, SIN_ETIQUETAR) > 0;
+        confirmar.setVisible(hayEtiquetas); confirmar.setManaged(hayEtiquetas);
         if (!variasAreas) vistas.selectToggle(porBienBtn);
         // Until the user picks a view, a long list opens grouped by área.
         else if (!vistaElegida) vistas.selectToggle(todos.size() > UMBRAL_POR_AREA ? porAreaBtn : porBienBtn);
@@ -182,6 +236,7 @@ class AlertasPatrimonialesSection {
         TableColumn<PorArea, String> cArea = new TableColumn<>("Área");
         cArea.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().area()));
         cArea.setPrefWidth(340);
+        com.sibim.util.CeldaArea.instalar(cArea, "mdi2o-office-building-outline");
         TableColumn<PorArea, Number> cBienes = new TableColumn<>("Bienes con pendientes");
         cBienes.setCellValueFactory(c -> new javafx.beans.property.SimpleLongProperty(c.getValue().bienes()));
         TableColumn<PorArea, Number> cSinRes = new TableColumn<>("Sin resguardo");
@@ -208,6 +263,19 @@ class AlertasPatrimonialesSection {
         return t;
     }
 
+    /** What is missing, in a pill with its drawing: Patrimonio's in amber, the label in gray. */
+    private static Label pastilla(String falta) {
+        Label l = new Label(falta);
+        l.getStyleClass().setAll("label", "cell-badge", SIN_ETIQUETAR.equals(falta) ? "cell-badge-muted" : "cell-badge-warning");
+        l.setMinWidth(Region.USE_PREF_SIZE);
+        com.sibim.util.ConIconos.pastilla(l, switch (falta) {
+            case SIN_RESGUARDO -> "mdi2f-file-alert-outline";
+            case SIN_RESGUARDANTE -> "mdi2a-account-question-outline";
+            default -> "mdi2t-tag-off-outline";
+        });
+        return l;
+    }
+
     private static TableView<Pendiente> buildTable(Consumer<Producto> abrirBien) {
         TableView<Pendiente> table = new TableView<>();
         table.getStyleClass().add("data-table");
@@ -216,17 +284,49 @@ class AlertasPatrimonialesSection {
 
         TableColumn<Pendiente, String> colNombre = new TableColumn<>("Bien");
         colNombre.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().producto().getNombre()));
-        colNombre.setPrefWidth(240);
+        colNombre.setPrefWidth(300);
+        // The icon of its categoría and its número below, as the other tables of this screen: it was
+        // the only one with four columns of plain text (12-dic-2026).
+        AlertasColumnSetup.bienConCategoria(colNombre, Pendiente::producto);
         TableColumn<Pendiente, String> colCodigo = new TableColumn<>("Código");
         colCodigo.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().producto().getCodigo()));
         colCodigo.setPrefWidth(110);
+        colCodigo.setVisible(false);   // under its name; in the table's ⋮, as in Garantías
         TableColumn<Pendiente, String> colArea = new TableColumn<>("Área");
         colArea.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().producto().getArea()));
         colArea.setPrefWidth(200);
+        colArea.setId(COL_AREA);
+        com.sibim.util.CeldaArea.instalar(colArea, "mdi2o-office-building-outline");
+        // Whom to ask for it: the label is on the desk of whoever has the bien.
+        TableColumn<Pendiente, String> colQuien = new TableColumn<>("Quién lo tiene");
+        colQuien.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().producto().getResguardante()));
+        com.sibim.util.CeldaDosLineas.instalar(colQuien, x -> {
+            Producto p = x.producto();
+            String quien = p.getResguardante() == null || p.getResguardante().isBlank() ? null : p.getResguardante();
+            return com.sibim.util.CeldaDosLineas.Lineas.de(quien == null ? "Nadie todavía" : quien,
+                    p.getUbicacion() == null || p.getUbicacion().isBlank() ? null : p.getUbicacion())
+                .conIniciales(quien);
+        }, false);
+        colQuien.setPrefWidth(230);
         TableColumn<Pendiente, String> colFalta = new TableColumn<>("Qué falta");
         colFalta.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().falta()));
-        colFalta.setPrefWidth(200);
-        table.getColumns().addAll(java.util.List.of(colNombre, colCodigo, colArea, colFalta));
+        colFalta.setPrefWidth(230);
+        colFalta.setCellFactory(c -> new TableCell<>() {
+            private final FlowPane pastillas = new FlowPane(6, 4);
+            { pastillas.setAlignment(javafx.geometry.Pos.CENTER_LEFT); pastillas.setPrefWrapLength(220); pastillas.setPadding(new javafx.geometry.Insets(4, 0, 4, 0)); }
+            @Override protected void updateItem(String falta, boolean empty) {
+                super.updateItem(falta, empty);
+                setText(null);
+                setAccessibleText(empty ? null : falta);
+                if (empty || falta == null) { setGraphic(null); return; }
+                pastillas.getChildren().setAll(java.util.Arrays.stream(falta.split(" · "))
+                    .map(AlertasPatrimonialesSection::pastilla).toList());
+                setGraphic(pastillas);
+            }
+        });
+        table.setTableMenuButtonVisible(true);
+        table.getColumns().addAll(java.util.List.of(colNombre, colCodigo, colArea, colQuien, colFalta));
+        com.sibim.util.ConIconos.titulo(colQuien, "mdi2a-account-outline");
         com.sibim.util.ConIconos.titulo(colNombre, "mdi2c-cube-outline");
         com.sibim.util.ConIconos.titulo(colCodigo, "mdi2b-barcode");
         com.sibim.util.ConIconos.titulo(colArea, "mdi2o-office-building-outline");

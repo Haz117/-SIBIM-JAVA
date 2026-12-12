@@ -62,12 +62,16 @@ final class MiAreaPanel {
     private final ProductoService productos;
     private final MovimientoService movimientos;
     private final Logger log;
+    /** The área's bienes, once loaded: Inicio's own figures come from them too. */
+    private final java.util.function.Consumer<List<Producto>> alCargar;
     private final FlowPane tarjetas = new FlowPane(10, 10);
     private final Label resumen = new Label();
     /** The área's three steps, as Patrimonio sees them in «Avance de las áreas». */
     private final HBox avance = new HBox(0);
 
-    MiAreaPanel(VBox raiz, ProductoService productos, MovimientoService movimientos, Logger log) {
+    MiAreaPanel(VBox raiz, ProductoService productos, MovimientoService movimientos, Logger log,
+                java.util.function.Consumer<List<Producto>> alCargar) {
+        this.alCargar = alCargar;
         this.productos = productos;
         this.movimientos = movimientos;
         this.log = log;
@@ -122,6 +126,7 @@ final class MiAreaPanel {
     }
 
     private void mostrar(Datos d) {
+        alCargar.accept(d.bienes());
         tarjetas.getChildren().clear();
         resumen.setText(FormatUtils.plural(d.bienes().size(), "bien", "bienes") + " a tu cargo");
         // Phases 2 and 3 of the área's avance (Organigrama): review its bienes, confirm the labels.
@@ -140,7 +145,7 @@ final class MiAreaPanel {
         if (!d.porRecibir().isEmpty()) {
             tarjetas.getChildren().add(tarjeta("mdi2i-inbox-arrow-down-outline", "qa-card-icon-green",
                 FormatUtils.plural(d.porRecibir().size(), "bien", "bienes") + " por recibir",
-                "Confirma cuando los tengas",
+                d.porRecibir().size() == 1 ? "Confírmalo cuando lo tengas" : "Confírmalos cuando los tengas",
                 () -> new PorRecibirDialog(movimientos, this::cargar).show(d.porRecibir())));
         }
         if (!d.bajas().isEmpty()) {

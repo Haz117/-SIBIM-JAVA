@@ -122,7 +122,8 @@ public class ReportesController {
             "Busca a la persona por su nombre y genera el PDF de sus resguardos (el mismo de Resguardos) o de los bienes que tiene a su nombre sin resguardo.",
             null, null, List.of(pdf(this::resguardoDePersona))));
         listados.add(ReporteFila.crear("mdi2p-package-variant", "indigo", "Inventario General",
-            "Listado de los bienes patrimoniales con cantidad, valor unitario y estado actual.",
+            com.sibim.session.Permisos.veValores() ? "Listado de los bienes patrimoniales con cantidad, valor unitario y estado actual."
+                : "Listado de tus bienes con su número, quién los tiene y su estado actual.",
             periodoTexto, "Exportar", inventarioGeneral()));
         listados.add(ReporteFila.crear("mdi2i-image-multiple-outline", "purple", "Inventario por área",
             "Los bienes de una o varias áreas: con fotos, en el formato del inventario digital; sin fotos, como el Inventario General.",

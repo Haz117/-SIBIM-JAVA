@@ -64,6 +64,61 @@ class DashboardMiAreaSmokeTest extends ControllerSmokeTestBase {
         }
     }
 
+    /** 12-dic-2026: «Movimientos hoy 0», «Categorías activas 2», a flat chart and a «Ver todos →» that
+     *  did nothing (Movimientos is Patrimonio's) were half of an área's Inicio. */
+    @Test
+    void enLugarDeMovimientos_suGenteYLoQueEstaEnMalEstado() throws Exception {
+        assertEquals("PERSONAS CON BIENES", lookup("#tituloMovimientosHoy").<javafx.scene.control.Label>query().getText());
+        assertEquals("EN MAL ESTADO", lookup("#tituloCategorias").<javafx.scene.control.Label>query().getText());
+        assertFalse(lookup("#cardMovSemana").query().isManaged(), "los movimientos son de Patrimonio");
+        assertFalse(lookup("#btnVerTodos").query().isManaged(), "llevaba a una pantalla que el área no tiene");
+
+        int cuantas = PersonasDelArea.cuantas(PersonasDelArea.de(new com.sibim.service.ProductoService().getAll()));
+        javafx.scene.control.Label cifra = lookup("#lblMovimientosHoy").query();
+        for (int i = 0; i < 60 && !String.valueOf(cuantas).equals(cifra.getText()); i++) sleep(100);
+        assertEquals(String.valueOf(cuantas), cifra.getText());
+        sleep(300);
+        assertEquals(cuantas > 0, lookup("#cardPersonas").query().isVisible(), "sin nadie, no se queda la tarjeta vacía");
+        assertEquals(cuantas > 0, lookup("#tituloAnalisis").query().isVisible(), "ni su título solo");
+    }
+
+    @Test
+    void cadaPersona_seAbreConUnClic_ySiSonMuchasSePidenLasDemas() {
+        java.util.List<PersonasDelArea.Persona> muchas = new java.util.ArrayList<>();
+        for (int i = 0; i < 14; i++) muchas.add(new PersonasDelArea.Persona("PERSONA FICTICIA " + (char) ('A' + i), 20 - i));
+        muchas.add(new PersonasDelArea.Persona(null, 3));
+        VBox caja = new VBox();
+        java.util.List<String> abiertas = new java.util.ArrayList<>();
+        interact(() -> PersonasDelArea.pintar(caja, muchas, abiertas::add));
+        javafx.scene.layout.GridPane lista = (javafx.scene.layout.GridPane) caja.getChildren().get(1);
+        assertEquals(PersonasDelArea.VISIBLES, lista.getChildren().size());
+        var mas = (javafx.scene.control.Button) caja.getChildren().get(2);
+        assertEquals("Ver las 14 personas", mas.getText());
+        interact(() -> lista.getChildren().get(0).getOnMouseClicked().handle(null));
+        assertEquals(java.util.List.of("PERSONA FICTICIA A"), abiertas);
+
+        interact(mas::fire);
+        var todas = ((javafx.scene.layout.GridPane) caja.getChildren().get(1)).getChildren();
+        assertEquals(15, todas.size());
+        assertEquals(2, caja.getChildren().size(), "ya no queda qué pedir");
+        assertNull(todas.get(14).getOnMouseClicked(), "«Sin resguardante» no es nadie que abrir");
+    }
+
+    @Test
+    void quienTieneLosBienes_deMasAMenos_yAlFinalLosDeNadie() {
+        java.util.function.BiFunction<String, Boolean, com.sibim.model.Producto> de = (quien, baja) -> {
+            var p = new com.sibim.model.Producto();
+            p.setResguardante(quien);
+            if (baja) p.setFechaBaja(java.time.LocalDate.of(2026, 1, 5));
+            return p;
+        };
+        var personas = PersonasDelArea.de(java.util.List.of(de.apply("ANA FICTICIA", false), de.apply(null, false),
+            de.apply("LUIS EJEMPLO", false), de.apply(" luis ejemplo ", false), de.apply("LUIS EJEMPLO", true), de.apply("  ", false)));
+        assertEquals(java.util.List.of(new PersonasDelArea.Persona("LUIS EJEMPLO", 2), new PersonasDelArea.Persona("ANA FICTICIA", 1),
+            new PersonasDelArea.Persona(null, 2)), personas, "el de baja no cuenta, y el mismo nombre es una persona");
+        assertEquals(2, PersonasDelArea.cuantas(personas));
+    }
+
     @Test
     void loQueFalta_esLoQueFaltaDeVerdad_enUnaSolaTarjeta() {
         com.sibim.model.Producto completo = new com.sibim.model.Producto();

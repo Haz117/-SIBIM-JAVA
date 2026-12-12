@@ -108,7 +108,7 @@
                 </HBox>
                 <Label fx:id="lblPanelSubtitulo" styleClass="muted"/>
             </VBox>
-            <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="220">
+            <ComboBox fx:id="areaFilter" promptText="Todas las áreas" prefWidth="220" minWidth="200">
                 <tooltip><Tooltip text="Mostrar solo los bienes de un área"/></tooltip>
             </ComboBox>
             <StackPane prefWidth="300" minWidth="200">

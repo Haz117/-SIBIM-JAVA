@@ -1426,20 +1426,20 @@ public class CalidadDatosService {
     /** What is left to do, with its count; what is done doesn't appear. */
     public static List<PorHacer> porHacer(List<Producto> bienes, List<Resguardo> resguardos, Set<String> distintas, Map<String, String> config) {
         List<PorHacer> out = new ArrayList<>();
-        agregar(out, nombresConTitulo(bienes, resguardos, titularesDe(config)).size(), "nombres con título (Lic., Ing., Arq.…)",
+        agregar(out, nombresConTitulo(bienes, resguardos, titularesDe(config)).size(), "nombre con título (Lic., Ing., Arq.…)", "nombres con título (Lic., Ing., Arq.…)",
             "Quitar títulos", "productos", "titulos");
-        agregar(out, personasRepetidas(resguardos, bienes, distintas).size(), "personas con el nombre repetido", "Unir personas", "productos", "unir");
-        agregar(out, seriesRepetidas(bienes).size(), "series repetidas", "Revisar series", "productos", "series");
+        agregar(out, personasRepetidas(resguardos, bienes, distintas).size(), "persona con el nombre repetido", "personas con el nombre repetido", "Unir personas", "productos", "unir");
+        agregar(out, seriesRepetidas(bienes).size(), "serie repetida", "series repetidas", "Revisar series", "productos", "series");
         agregar(out, DelMismoNombre.MISMO_NOMBRE.stream().mapToLong(d -> DelMismoNombre.propuestas(bienes, d).size()).sum(),
-            "datos que ya dicen, todos igual, los demás bienes con el mismo nombre", "Revisarlos", "productos", "mismonombre");
-        agregar(out, escritosDeDosFormas(bienes).size(), "proveedores, marcas, colores o tipos escritos de dos formas",
+            "dato que ya dicen, todos igual, los demás bienes con el mismo nombre", "datos que ya dicen, todos igual, los demás bienes con el mismo nombre", "Revisarlos", "productos", "mismonombre");
+        agregar(out, escritosDeDosFormas(bienes).size(), "proveedor, marca, color o tipo escrito de dos formas", "proveedores, marcas, colores o tipos escritos de dos formas",
             "Unirlos", "productos", "proveedores");
         agregar(out, CostoDeSuCompra.cuantos(CostoDeSuCompra.grupos(bienes)),
-            "bienes con otro costo que sus iguales de la misma compra (a unos les falta el IVA)", "Revisarlos", "productos", "costos");
+            "bien con otro costo que sus iguales de la misma compra (a unos les falta el IVA)", "bienes con otro costo que sus iguales de la misma compra (a unos les falta el IVA)", "Revisarlos", "productos", "costos");
         // 24-nov-2026: four cards (MUEBLE, the 15 %, the folio in «Factura», the color of the name) waited
         // while 441 MUEBLE and 174 residuals were typed by hand: one card, one window, each undone apart.
         List<LoSeguro.Propuesta> seguro = LoSeguro.proponer(bienes);
-        agregar(out, LoSeguro.cambios(seguro), "cambios que SIBIM hace sin dudas: "
+        agregar(out, LoSeguro.cambios(seguro), (LoSeguro.cambios(seguro) == 1 ? "cambio" : "cambios") + " que SIBIM hace sin dudas: "
                 + seguro.stream().map(p -> switch (p.arreglo()) {
                     case FACTURA -> "lo que ya tiene su factura";
                     case ESCRITA -> "facturas escritas igual";
@@ -1449,42 +1449,42 @@ public class CalidadDatosService {
                     case COLOR -> "el color del nombre";
                 }).collect(java.util.stream.Collectors.joining(", ")),
             "Revisarlos", "productos", "seguro");
-        agregar(out, cuantos(bienes, Dato.FOLIO_REVISAR), "folios fiscales mal escritos", "Revisarlos",
+        agregar(out, cuantos(bienes, Dato.FOLIO_REVISAR), "folio fiscal mal escrito", "folios fiscales mal escritos", "Revisarlos",
             "productos", "completar:FOLIO_REVISAR");
         // 24-nov-2026: 214 facturas where no bien had the proveedor; one typed once for all its bienes.
         List<CompletarPorFactura.Factura> facturas = CompletarPorFactura.facturas(bienes);
-        agregar(out, facturas.size(), "facturas a las que les falta proveedor, fecha o folio fiscal ("
+        agregar(out, facturas.size(), (facturas.size() == 1 ? "factura a la que le falta" : "facturas a las que les falta") + " proveedor, fecha o folio fiscal ("
                 + com.sibim.util.FormatUtils.plural(facturas.stream().mapToInt(CompletarPorFactura.Factura::incompletos).sum(), "bien", "bienes") + ")",
             "Completar por factura", "productos", "porfactura");
         // 24-nov-2026: a week of «Cambiar datos» a name at a time (610 bienes in 20 rounds).
         List<CompletarPorGrupos.Grupo> grupos = CompletarPorGrupos.grupos(bienes);
-        agregar(out, grupos.size(), "grupos de bienes con el mismo nombre ("
+        agregar(out, grupos.size(), (grupos.size() == 1 ? "grupo" : "grupos") + " de bienes con el mismo nombre ("
                 + com.sibim.util.FormatUtils.plural(grupos.stream().mapToInt(CompletarPorGrupos.Grupo::incompletos).sum(), "bien", "bienes")
                 + ") sin vida útil, color o tipo",
             "Completar por grupos", "productos", "grupos");
-        agregar(out, cuantos(bienes, Dato.PRECIO), "bienes sin precio", "Completar datos", "productos", "completar:PRECIO");
-        agregar(out, cuantos(bienes, Dato.FECHA), "bienes sin fecha", "Completar datos", "productos", "completar:FECHA");
-        agregar(out, cuantos(bienes, Dato.VIDA_UTIL), "bienes sin vida útil", "Completar datos", "productos", "completar:VIDA_UTIL");
-        agregar(out, cuantos(bienes, Dato.FOTO), "bienes sin foto", "Fotos de una carpeta", "productos", "fotoscarpeta");
+        agregar(out, cuantos(bienes, Dato.PRECIO), "bien sin precio", "bienes sin precio", "Completar datos", "productos", "completar:PRECIO");
+        agregar(out, cuantos(bienes, Dato.FECHA), "bien sin fecha", "bienes sin fecha", "Completar datos", "productos", "completar:FECHA");
+        agregar(out, cuantos(bienes, Dato.VIDA_UTIL), "bien sin vida útil", "bienes sin vida útil", "Completar datos", "productos", "completar:VIDA_UTIL");
+        agregar(out, cuantos(bienes, Dato.FOTO), "bien sin foto", "bienes sin foto", "Fotos de una carpeta", "productos", "fotoscarpeta");
         agregar(out, ResguardoService.porResguardante(resguardos, bienes).stream().filter(p -> !p.sinResguardo().isEmpty()).count(),
-            "personas con bienes sin resguardo", "Registrar en lote", "resguardos", "lote");
-        agregar(out, conVariosResguardos(resguardos), "personas con varios resguardos en la misma área",
+            "persona con bienes sin resguardo", "personas con bienes sin resguardo", "Registrar en lote", "resguardos", "lote");
+        agregar(out, conVariosResguardos(resguardos), "persona con varios resguardos en la misma área", "personas con varios resguardos en la misma área",
             "Juntar resguardos", "resguardos", "juntar");
         // 2-dic-2026: bienes held only until whoever takes the post of the one who left arrives.
         agregar(out, ResguardoService.temporales(resguardos).values().stream().mapToLong(List::size).sum(),
-            "bienes temporales: esperan a quien ocupe el puesto", "Pasarlos", "resguardos", "temporales");
+            "bien temporal: espera a quien ocupe el puesto", "bienes temporales: esperan a quien ocupe el puesto", "Pasarlos", "resguardos", "temporales");
         agregar(out, bienes.stream().filter(p -> p.getFechaBaja() == null && p.isObservadoPorArea()).count(),
-            "bienes que su área dice que no son suyos", "Revisar avisos", "productos", "observados");
+            "bien que su área dice que no es suyo", "bienes que su área dice que no son suyos", "Revisar avisos", "productos", "observados");
         agregar(out, bienes.stream().filter(p -> p.getFechaBaja() == null && !p.isEtiquetado()).count(),
-            "bienes sin etiquetar", "Etiquetas por área", "productos", "etiquetas");
+            "bien sin etiquetar", "bienes sin etiquetar", "Etiquetas por área", "productos", "etiquetas");
         // 19-nov-2026: the vehicle list's situation was only text in each descripción.
         List<SituacionVehiculos.Situacion> vehiculos = SituacionVehiculos.de(bienes);
         SituacionVehiculos.Resumen r = SituacionVehiculos.resumen(vehiculos);
         agregar(out, vehiculos.stream().filter(SituacionVehiculos.Situacion::pendiente).count(),
-            "vehículos con algo pendiente" + (r.sinSeguro() > 0 ? " (" + r.sinSeguro() + " sin seguro)" : "")
+            (vehiculos.stream().filter(SituacionVehiculos.Situacion::pendiente).count() == 1 ? "vehículo" : "vehículos") + " con algo pendiente" + (r.sinSeguro() > 0 ? " (" + r.sinSeguro() + " sin seguro)" : "")
                 + ": papeles, placas, descompuestos o retenidos", "Ver su situación", "reportes", "vehiculos");
         agregar(out, faltanEnConfiguracion(config, com.sibim.config.Areas.getAllAreaNames().size()).size(),
-            "datos faltan para los formatos", "Completar datos", "configuracion", "formatos");
+            "dato falta para los formatos", "datos faltan para los formatos", "Completar datos", "configuracion", "formatos");
         String ultimoRespaldo = config.get(CLAVE_ULTIMO_RESPALDO);
         long sinRespaldo = diasSinRespaldo(ultimoRespaldo, java.time.LocalDate.now());
         if (diasHabilesSinRespaldo(ultimoRespaldo, java.time.LocalDate.now()) > DIAS_SIN_RESPALDO)
@@ -1533,6 +1533,11 @@ public class CalidadDatosService {
 
     private static void agregar(List<PorHacer> out, long n, String titulo, String accion, String vista, String abrir) {
         if (n > 0) out.add(new PorHacer(n, titulo, accion, vista, abrir));
+    }
+
+    /** «1 bien sin foto», not «1 bienes sin foto»: the last ones of each task are the ones most seen. */
+    private static void agregar(List<PorHacer> out, long n, String uno, String varios, String accion, String vista, String abrir) {
+        agregar(out, n, n == 1 ? uno : varios, accion, vista, abrir);
     }
 
     private static long cuantos(List<Producto> bienes, Dato d) {

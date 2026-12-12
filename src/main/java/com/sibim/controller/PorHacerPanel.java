@@ -154,6 +154,7 @@ final class PorHacerPanel {
         VBox cuerpo = enColumnas() ? columnas(lista) : null;
         if (cuerpo != null) {
             DialogUtil.makeCollapsible("inicio.porhacer.colapsado", plegar, cuerpo, "Mostrar", "Ocultar");
+            decirLoPrimero(pista, cuerpo, lista);
             seccion.getChildren().setAll(encabezado, cuerpo);
             return;
         }
@@ -189,7 +190,25 @@ final class PorHacerPanel {
             cuerpo.getChildren().addAll(fila, tarjetas);
         }
         DialogUtil.makeCollapsible("inicio.porhacer.colapsado", plegar, cuerpo, "Mostrar", "Ocultar");
+        decirLoPrimero(pista, cuerpo, lista);
         seccion.getChildren().setAll(encabezado, cuerpo);
+    }
+
+    /** Folded — as it starts on a laptop of 1366×768 — the title line says what is first and how
+     *  much more there is: an área's aviso waiting for an answer was behind «Mostrar» (12-dic-2026). */
+    private static void decirLoPrimero(Label pista, VBox cuerpo, List<PorHacer> lista) {
+        pista.setMinWidth(0);
+        pista.textProperty().bind(javafx.beans.binding.Bindings.when(cuerpo.visibleProperty())
+            .then("Lo que le falta al inventario: da clic para resolverlo").otherwise(plegada(lista)));
+    }
+
+    /** «Lo primero: 3 bienes sin resguardante · y 11 cosas más». */
+    static String plegada(List<PorHacer> lista) {
+        PorHacer p = lista.stream().min(java.util.Comparator.comparing(PorHacerPanel::grupo)
+            .thenComparingInt(PorHacerPanel::orden)).orElseThrow();
+        int mas = lista.size() - 1;
+        return "Lo primero: " + com.sibim.util.FormatUtils.miles(p.cantidad()) + " " + p.titulo()
+            + (mas == 0 ? "" : " · y " + com.sibim.util.FormatUtils.plural(mas, "cosa más", "cosas más"));
     }
 
     /** On a wide screen the kinds go side by side, each a column of rows (17-nov-2026: the cards of

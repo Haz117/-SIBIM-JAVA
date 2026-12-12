@@ -90,7 +90,7 @@
 .dl-abajo   { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
 .dl-codigo  { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: sibim-indigo-darker; }
 .dl-abajo.dl-tarde { -fx-font-weight: bold; -fx-text-fill: #92400E; }
-.dl-abajo.dl-gris  { -fx-text-fill: #94A3B8; }
+.dl-abajo.dl-gris  { -fx-text-fill: sibim-slate-500; }   /* #94A3B8 was 2.5:1 for 11 px (12-dic-2026) */
 .dl-chip { -fx-background-color: #FBEFF3; -fx-background-radius: 9; }
 .dl-chip-icono { -fx-icon-size: 16; -fx-icon-color: sibim-indigo-darker; }
 /* 4-dic-2026: the drawing of a categoría (color in code), a person's initials, and a small
@@ -106,7 +106,7 @@
 .dl-icono-arriba { -fx-icon-size: 15; -fx-icon-color: #691C32; }
 .dl-icono-abajo { -fx-icon-size: 13; -fx-icon-color: sibim-slate-500; }
 .dl-icono-abajo.dl-tarde { -fx-icon-color: #92400E; }
-.dl-icono-abajo.dl-gris { -fx-icon-color: #94A3B8; }
+.dl-icono-abajo.dl-gris { -fx-icon-color: sibim-slate-500; }
 .data-table .placeholder .label {
     -fx-text-fill: sibim-slate-500;
     -fx-font-size: 14px;

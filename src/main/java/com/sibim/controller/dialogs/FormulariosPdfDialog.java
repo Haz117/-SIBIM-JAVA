@@ -381,7 +381,7 @@ public final class FormulariosPdfDialog {
             case BOTON -> "mdi2g-gesture-tap-button";
         });
         icono.setIconSize(18);
-        icono.setIconColor(javafx.scene.paint.Color.web(c.seLlena() ? AppColors.PRIMARY : "#94A3B8"));
+        icono.setIconColor(javafx.scene.paint.Color.web(c.seLlena() ? AppColors.PRIMARY : "#64748B"));
         Label titulo = new Label(c.titulo().isBlank() ? c.nombre() : c.titulo());
         titulo.getStyleClass().add("formatos-dato-titulo");
         titulo.setWrapText(true);

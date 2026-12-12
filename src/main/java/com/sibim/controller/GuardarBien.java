@@ -27,9 +27,12 @@ public final class GuardarBien {
 
     /** The áreas' short form (ActualizarBienDialog): opens it with the bien's
      *  photos and the known ubicaciones, saves, and hands the saved bien to
-     *  {@code alGuardar}. */
+     *  {@code alGuardar}. What it answered to «¿Es de tu área?» counts in its avance
+     *  as if it had answered in «Revisar mis bienes».
+     *  @param seguir opens the ones still to be reviewed, offered when this one counted;
+     *                null where they are already on screen */
     public static void actualizarDatos(Scene scene, ProductoService servicio, Producto bien, Logger log,
-                                java.util.function.Consumer<Producto> alGuardar) {
+                                java.util.function.Consumer<Producto> alGuardar, Runnable seguir) {
         record Datos(java.util.List<String> fotos, java.util.List<String> ubicaciones) {}
         // Its photos come from the base, tried twice if the internet hiccups (11-dic-2026: «No se
         // pudo abrir el bien» twice in a minute). Not from this PC's copy: it only has the main
@@ -39,12 +42,15 @@ public final class GuardarBien {
                     () -> servicio.getFotosByProductoId(bien.getId()), null),
                 servicio.getUbicaciones()),
             d -> com.sibim.controller.dialogs.ActualizarBienDialog.show(bien, d.fotos(), d.ubicaciones())
-                .ifPresent(p -> com.sibim.util.DialogUtil.runAsync(
-                    () -> enFondo(servicio, p, bien.getFacturaUrl(), log),
-                    saved -> {
-                        NotificacionUtil.exito(scene, "Datos del bien actualizados");
-                        avisarSiFotoQuedoLocal(scene, p);
-                        if (alGuardar != null) alGuardar.accept(saved);
+                .ifPresent(c -> com.sibim.util.DialogUtil.runAsync(
+                    () -> {
+                        Producto saved = enFondo(servicio, c.bien(), bien.getFacturaUrl(), log);
+                        return new Guardado(saved, c.responde() ? responder(servicio, saved, c.nota(), log) : null);
+                    },
+                    g -> {
+                        avisar(scene, c, g, seguir);
+                        avisarSiFotoQuedoLocal(scene, c.bien());
+                        if (alGuardar != null) alGuardar.accept(g.bien());
                     },
                     e -> {
                         log.warn("No se pudieron actualizar los datos de '{}'", bien.getNombre(), e);
@@ -55,6 +61,43 @@ public final class GuardarBien {
             e -> NotificacionUtil.error(scene, com.sibim.db.DatabaseConfig.esFallaDeRed(e)
                 ? "No se pudo abrir el bien: la base no contesta (falla de internet). Inténtalo en un momento."
                 : "No se pudo abrir el bien. Verifica la conexión."));
+    }
+
+    /** @param revision how the área's answer went; null when it gave none */
+    private record Guardado(Producto bien, Revision revision) {}
+
+    /** @param falla     why the answer couldn't be kept, or null when it was
+     *  @param porRevisar how many bienes of its áreas still wait for its answer; -1 if unknown */
+    private record Revision(String falla, long porRevisar) {}
+
+    /** The data is already saved: if the answer can't be, it is said, and the rest stays saved. */
+    private static Revision responder(ProductoService servicio, Producto p, String nota, Logger log) {
+        try {
+            servicio.revisarComoArea(java.util.List.of(p), nota);
+        } catch (Exception e) {
+            log.warn("No se pudo guardar si '{}' es del área", p.getNombre(), e);
+            return new Revision(com.sibim.util.MensajeError.de(e), -1);
+        }
+        try {
+            return new Revision(null, servicio.contarPorRevisar());
+        } catch (Exception e) {
+            return new Revision(null, -1);   // only the count for the message is missing
+        }
+    }
+
+    private static void avisar(Scene scene, com.sibim.controller.dialogs.ActualizarBienDialog.Captura c, Guardado g, Runnable seguir) {
+        Revision r = g.revision();
+        if (r == null) { NotificacionUtil.exito(scene, "Datos del bien actualizados"); return; }
+        if (r.falla() != null) {
+            NotificacionUtil.advertencia(scene, "Los datos se guardaron, pero no tu respuesta de si es de tu área: " + r.falla());
+            return;
+        }
+        String cual = g.bien().getCodigo() != null && !g.bien().getCodigo().isBlank() ? g.bien().getCodigo() : "El bien";
+        String texto = c.nota() == null ? cual + " quedó revisado: sí es de tu área" : cual + ": Patrimonio ya tiene tu aviso de que no es de tu área";
+        if (r.porRevisar() == 0) texto += ". ¡Ya revisaste todos!";
+        else if (r.porRevisar() > 0) texto += ". Te " + (r.porRevisar() == 1 ? "falta 1" : "faltan " + r.porRevisar());
+        if (seguir != null && r.porRevisar() > 0) NotificacionUtil.exitoConAccion(scene, texto, "Revisar los demás", seguir);
+        else NotificacionUtil.exito(scene, texto);
     }
 
     /** Connected, yet a photo stayed as a file on this PC: Storage isn't

@@ -59,7 +59,7 @@
                 <Label text="BIENES DADOS DE BAJA" styleClass="rich-stat-label"/>
             </HBox>
             <Label fx:id="lblTotal" text="—" styleClass="rich-stat-value"/>
-            <Label text="en tus áreas" styleClass="rich-stat-hint"/>
+            <Label text="en todo el inventario" styleClass="rich-stat-hint"/>
         </VBox>
         <VBox styleClass="rich-stat-card, rich-stat-teal" HBox.hgrow="ALWAYS" spacing="5" alignment="CENTER_LEFT">
             <padding><Insets top="16" right="18" bottom="16" left="18"/></padding>

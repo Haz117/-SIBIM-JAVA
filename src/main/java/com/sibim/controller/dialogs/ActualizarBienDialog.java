@@ -1,6 +1,7 @@
 package com.sibim.controller.dialogs;
 
 import com.sibim.model.Producto;
+import com.sibim.session.SessionManager;
 import com.sibim.util.AppColors;
 import com.sibim.util.AutocompleteUtil;
 import com.sibim.util.DialogUtil;
@@ -26,13 +27,30 @@ public final class ActualizarBienDialog {
 
     private ActualizarBienDialog() {}
 
+    /** What was captured: the bien with its four fields, and the área's answer to
+     *  «¿Es de tu área?» — {@code responde} false when it wasn't asked or it is the
+     *  same one it had already given; {@code nota} null for «sí es», else why not. */
+    public record Captura(Producto bien, boolean responde, String nota) {}
+
+    /** Whether to ask «¿Es de tu área?»: the área is the one answering, it hasn't said yes
+     *  yet, and there is connection (Patrimonio has to see the answer). */
+    static boolean preguntaSiEsSuyo(Producto bien) {
+        return !SessionManager.isAdmin() && !com.sibim.db.DatabaseConfig.isOfflineMode()
+            && (!bien.isRevisadoPorArea() || bien.isObservadoPorArea());
+    }
+
     /**
+     * 12-dic-2026: it also asks «¿Es de tu área?» while the bien waits for that answer. On
+     * 11-dic a dirección opened its bienes one by one here and saved them without changing
+     * anything — that is how it said «sí es mío y está bien» — and its avance stayed in 0:
+     * the answer was only taken in «Revisar mis bienes», and nobody had gone there.
+     *
      * @param fotos       the photos the bien has now (URLs)
      * @param ubicaciones suggestions for the ubicación field
-     * @return a copy of {@code bien} with the four fields as captured, or empty if cancelled
+     * @return what was captured, over a copy of {@code bien}, or empty if cancelled
      */
-    public static Optional<Producto> show(Producto bien, List<String> fotos, List<String> ubicaciones) {
-        Dialog<Producto> dialog = DialogUtil.create(600);
+    public static Optional<Captura> show(Producto bien, List<String> fotos, List<String> ubicaciones) {
+        Dialog<Captura> dialog = DialogUtil.create(600);
         dialog.setTitle("Actualizar datos del bien");
         DialogPane pane = dialog.getDialogPane();
         String codigo = bien.getCodigo() != null && !bien.getCodigo().isBlank() ? "  ·  " + bien.getCodigo() : "";
@@ -83,10 +101,18 @@ public final class ActualizarBienDialog {
         nota.getStyleClass().add("muted-sm");
         nota.setPadding(new javafx.geometry.Insets(0, 22, 14, 22));
 
-        DialogUtil.setScrollableContent(pane, new VBox(grid, nota));
+        Pregunta pregunta = preguntaSiEsSuyo(bien) ? new Pregunta(bien) : null;
+        VBox cuerpo = new VBox();
+        if (pregunta != null) {
+            VBox.setMargin(pregunta.caja, new javafx.geometry.Insets(16, 22, 0, 22));
+            cuerpo.getChildren().add(pregunta.caja);
+        }
+        cuerpo.getChildren().addAll(grid, nota);
+        DialogUtil.setScrollableContent(pane, cuerpo);
         Button ok = (Button) pane.lookupButton(ButtonType.OK);
         ok.setText("Guardar");
         ok.getStyleClass().add("dialog-ok-btn");
+        if (pregunta != null) ok.disableProperty().bind(pregunta.faltaPorQue);
 
         dialog.setResultConverter(btn -> {
             if (btn != ButtonType.OK) return null;
@@ -97,9 +123,67 @@ public final class ActualizarBienDialog {
             p.setDescripcion(com.sibim.service.SituacionVehiculos.cambiada(bien.getDescripcion(), fDesc.getText(),
                 com.sibim.service.SituacionVehiculos.datos(bien.getDescripcion())));
             p.setFotosUrls(new ArrayList<>(galeria.fotos));
-            return p;
+            return pregunta == null ? new Captura(p, false, null) : pregunta.captura(p);
         });
         Platform.runLater(fUbicacion::requestFocus);
         return dialog.showAndWait();
+    }
+
+    /** «¿Es de tu área?», the same answer as in «Revisar mis bienes»: «Sí» already chosen
+     *  (one who updates a bien has it), «No» asks why and Patrimonio gets the aviso. */
+    private static final class Pregunta {
+        final RadioButton si = new RadioButton("Sí, es de mi área");
+        final RadioButton no = new RadioButton("No es de mi área, o no lo tengo");
+        final TextField porQue = new TextField();
+        final VBox caja = new VBox(8);
+        final javafx.beans.binding.BooleanBinding faltaPorQue;
+        /** What the área had said: why it isn't its own, or null when it hadn't answered. */
+        final String antes;
+
+        Pregunta(Producto bien) {
+            antes = bien.isObservadoPorArea() ? bien.getRevisionAreaNota() : null;
+            Label titulo = new Label("¿Este bien es de tu área?",
+                new org.kordamp.ikonli.javafx.FontIcon("mdi2c-clipboard-check-outline"));
+            titulo.getStyleClass().add("revisar-mensajes-titulo");
+            ToggleGroup g = new ToggleGroup();
+            si.setToggleGroup(g);
+            no.setToggleGroup(g);
+            si.setId("esDeMiArea");
+            no.setId("noEsDeMiArea");
+            (antes == null ? si : no).setSelected(true);
+            porQue.setId("porQueNoEs");
+            porQue.setText(antes == null ? "" : antes);
+            porQue.setPromptText("¿Por qué? Ej. lo tiene Obras Públicas; no está en la oficina");
+            porQue.setAccessibleText("Por qué no es de tu área");
+            porQue.getStyleClass().add("form-input");
+            porQue.setTextFormatter(new TextFormatter<String>(c -> c.getControlNewText().length() <= 300 ? c : null));
+            porQue.visibleProperty().bind(no.selectedProperty());
+            porQue.managedProperty().bind(no.selectedProperty());
+            no.selectedProperty().addListener((o, a, b) -> { if (b) Platform.runLater(porQue::requestFocus); });
+            faltaPorQue = javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> no.isSelected() && porQue.getText().isBlank(), no.selectedProperty(), porQue.textProperty());
+            Label pie = new Label();
+            pie.textProperty().bind(javafx.beans.binding.Bindings.when(no.selectedProperty())
+                .then("Al guardar, Patrimonio recibe el aviso y lo revisa.")
+                .otherwise("Al guardar, cuenta como revisado en el avance de tu área."));
+            pie.getStyleClass().add("muted-sm");
+            pie.setWrapText(true);
+
+            javafx.scene.layout.FlowPane opciones = new javafx.scene.layout.FlowPane(22, 6, si, no);
+            caja.getStyleClass().add("revisar-mensajes");
+            caja.getChildren().add(titulo);
+            if (bien.getMensajePatrimonio() != null) {
+                Label dice = new Label("Patrimonio te dice: «" + bien.getMensajePatrimonio().trim() + "»");
+                dice.getStyleClass().add("revisar-mensaje");
+                dice.setWrapText(true);
+                caja.getChildren().add(dice);
+            }
+            caja.getChildren().addAll(opciones, porQue, pie);
+        }
+
+        Captura captura(Producto p) {
+            String nota = no.isSelected() ? porQue.getText().trim() : null;
+            return new Captura(p, nota == null || !nota.equals(antes), nota);
+        }
     }
 }

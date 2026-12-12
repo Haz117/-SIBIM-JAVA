@@ -33,7 +33,7 @@ class MainBadgeManager {
 
     void loadAlertBadge() {
         DialogUtil.runAsync(
-            () -> alertProductoService.getVencidosProximos(30).size(),
+            () -> alertProductoService.getGarantiasPorAvisar(30).size(),
             total -> {
                 if (alertBadge == null) return;
                 if (total > 0) {

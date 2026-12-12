@@ -55,6 +55,10 @@ public class DashboardController implements Refreshable {
     @FXML private VBox  cardCategorias;
     @FXML private Label hintMovimientosHoy;
     @FXML private Label hintCategorias;
+    @FXML private Label tituloMovimientosHoy;
+    @FXML private Label tituloCategorias;
+    @FXML private FontIcon icoMovimientosHoy;
+    @FXML private FontIcon icoCategorias;
 
     // ── Banner ───────────────────────────────────────────────────────
     @FXML private Label lblBienvenida;
@@ -92,12 +96,20 @@ public class DashboardController implements Refreshable {
     @FXML private VBox  dashBanner;
     @FXML private HBox  chartsRow;
     @FXML private VBox  activityCard;
+    @FXML private HBox  tituloActividad;
+    @FXML private HBox  tituloAnalisis;
+    @FXML private Button btnVerTodos;
+    @FXML private Label lblUltimos7;
+    @FXML private VBox  cardMovSemana;
+    @FXML private VBox  cardPersonas;
     @FXML private HBox  quickActionsRow;
     @FXML private VBox  cardNuevoBien;
     @FXML private VBox  cardNuevaEntrada;
     @FXML private VBox  miAreaSection;
 
     private boolean chartsVisible = true;
+    /** An área's Inicio is about its bienes and its people; the movimientos are Patrimonio's. */
+    private final boolean deArea = !SessionManager.isAdmin();
     /** "Pendientes de tu área": only for an área account (null for Patrimonio). */
     private MiAreaPanel miArea;
     @FXML private VBox porHacerSection;
@@ -130,7 +142,7 @@ public class DashboardController implements Refreshable {
         setupHelpBadges();
         setupPermissions();
         if (!SessionManager.isAdmin() && miAreaSection != null)
-            miArea = new MiAreaPanel(miAreaSection, productoService, movimientoService, log);
+            miArea = new MiAreaPanel(miAreaSection, productoService, movimientoService, log, this::cifrasDelArea);
         if (com.sibim.session.Permisos.editaFichaCompleta() && porHacerSection != null)
             new PorHacerPanel(porHacerSection);
         setupSceneReadyListener();
@@ -187,9 +199,7 @@ public class DashboardController implements Refreshable {
         }
         if (!canEdit) {
             if (cardNuevaEntrada != null) { cardNuevaEntrada.setVisible(false); cardNuevaEntrada.setManaged(false); }
-            // Movimientos and Categorías are not screens of the áreas: the cards stay as plain figures.
-            soloCifra(cardMovimientosHoy, hintMovimientosHoy);
-            soloCifra(cardCategorias, hintCategorias);
+            setupInicioDelArea();
         }
         // A dirección doesn't see amounts: no "Valor patrimonial" card showing "—";
         // the other three share the row instead of leaving a gap.
@@ -223,12 +233,79 @@ public class DashboardController implements Refreshable {
         }
     }
 
-    private static void soloCifra(VBox card, Label hint) {
-        if (hint != null) { hint.setVisible(false); hint.setManaged(false); }
+    /** The Inicio of an área (12-dic-2026). «Movimientos hoy 0» and «Categorías activas 2» were half
+     *  of its figures, the lower half of the screen was a flat chart of movimientos, and «Ver todos →»
+     *  did nothing: Movimientos is a screen of Patrimonio. In their place, how many people have its
+     *  bienes, who they are, and which bienes are in bad shape. */
+    private void setupInicioDelArea() {
+        convertir(cardMovimientosHoy, tituloMovimientosHoy, "PERSONAS CON BIENES", icoMovimientosHoy,
+            "mdi2a-account-group-outline", helpMovimientosHoy,
+            "Las personas que tienen bienes de tu área a su nombre, en su resguardo.");
+        convertir(cardCategorias, tituloCategorias, "EN MAL ESTADO", icoCategorias,
+            "mdi2a-alert-circle-outline", helpCategorias,
+            "Los que dicen Malo o Deficiente en su estado físico: para repararlos o pedir su baja.");
+        soloCifra(cardMovimientosHoy, hintMovimientosHoy, "");
+        soloCifra(cardCategorias, hintCategorias, "");
+        for (javafx.scene.Node n : new javafx.scene.Node[]{ cardMovSemana, btnVerTodos, lblUltimos7, tituloActividad, activityCard })
+            mostrar(n, false);
+        if (helpAnalisis != null && helpAnalisis.getTooltip() != null)
+            helpAnalisis.getTooltip().setText(com.sibim.session.Permisos.veValores()
+                ? "Quién tiene los bienes: cuántos están a nombre de cada persona. Valor por Categoría: cómo se reparte lo que costaron."
+                : "Quién tiene los bienes: cuántos están a nombre de cada persona. Un clic en su nombre los abre en Bienes.");
+    }
+
+    private static void convertir(VBox card, Label titulo, String texto, FontIcon icono, String dibujo, Label ayuda, String explicacion) {
+        if (card == null) return;
+        titulo.setText(texto);
+        icono.setIconLiteral(dibujo);
+        if (ayuda != null && ayuda.getTooltip() != null) ayuda.getTooltip().setText(explicacion);
+    }
+
+    private static void mostrar(javafx.scene.Node n, boolean si) {
+        if (n != null) { n.setVisible(si); n.setManaged(si); }
+    }
+
+    /** With the bienes MiAreaPanel already loaded for its pendientes. */
+    private void cifrasDelArea(List<Producto> bienes) {
+        List<PersonasDelArea.Persona> personas = PersonasDelArea.de(bienes);
+        int cuantas = PersonasDelArea.cuantas(personas);
+        int malos = (int) bienes.stream().filter(p -> p.getFechaBaja() == null
+            && com.sibim.repository.ProductoRepository.malEstado(p.getEstadoFisico())).count();
+        AnimationUtils.animateCount(lblMovimientosHoy, cuantas, 580);
+        AnimationUtils.animateCount(lblCategorias, malos, 580);
+        if (cuantas > 0) abre(cardMovimientosHoy, hintMovimientosHoy, "Ver quiénes →", FormatUtils.plural(cuantas, "persona", "personas") + " con bienes",
+            () -> { if (!chartsVisible) onToggleAnalisis(); if (rootScrollPane != null) rootScrollPane.setVvalue(1); });
+        else soloCifra(cardMovimientosHoy, hintMovimientosHoy, "");
+        if (malos > 0) abre(cardCategorias, hintCategorias, "Ver cuáles →", FormatUtils.plural(malos, "bien", "bienes") + " en mal estado",
+            () -> { NavigationContext.setPendingPestanaBienes(com.sibim.repository.ProductoFiltro.Pendiente.MAL_ESTADO.name()); navigarA("Productos"); });
+        else soloCifra(cardCategorias, hintCategorias, bienes.isEmpty() ? "" : "Ninguno");
+        if (cardPersonas != null) {
+            mostrar(cardPersonas, cuantas > 0);
+            mostrar(tituloAnalisis, cuantas > 0 || com.sibim.session.Permisos.veValores());   // nothing left under it
+            if (cuantas > 0)
+                PersonasDelArea.pintar(cardPersonas, personas, quien -> { NavigationContext.setPendingBusqueda(quien); navigarA("Productos"); });
+        }
+    }
+
+    private static void abre(VBox card, Label hint, String texto, String accesible, Runnable accion) {
+        if (card == null) return;
+        hint.setText(texto);
+        mostrar(hint, true);
+        if (!card.getStyleClass().contains("rich-stat-card-clickable")) card.getStyleClass().add("rich-stat-card-clickable");
+        card.setOnMouseClicked(e -> accion.run());
+        card.setFocusTraversable(true);
+        com.sibim.util.AccessibilityUtils.asButton(card, accesible + " — " + texto.replace(" →", "").toLowerCase());
+    }
+
+    /** A plain figure: nothing to open. */
+    private static void soloCifra(VBox card, Label hint, String texto) {
+        if (hint != null) { hint.setText(texto); mostrar(hint, !texto.isEmpty()); }
         if (card == null) return;
         card.setOnMouseClicked(null);
+        card.setFocusTraversable(false);
         card.getStyleClass().remove("rich-stat-card-clickable");
         card.setAccessibleRole(javafx.scene.AccessibleRole.NODE);
+        card.setAccessibleText(null);
     }
 
     private void setupSceneReadyListener() {
@@ -299,7 +376,7 @@ public class DashboardController implements Refreshable {
 
         updateStatCards(data);
         updateAlertBanner(data);
-        chartBuilder.buildMovimientosChart(data.movSemana());
+        if (!deArea) chartBuilder.buildMovimientosChart(data.movSemana());
         // What the bienes are worth, category by category, is not shown to a dirección.
         boolean veValores = com.sibim.session.Permisos.veValores();
         if (cardValorCategoria != null) {
@@ -321,8 +398,10 @@ public class DashboardController implements Refreshable {
     private void updateStatCards(DashboardService.Resumen data) {
         var stats = data.stats();
         AnimationUtils.animateCount(lblTotalBienes,    stats.total(),              750);
-        AnimationUtils.animateCount(lblMovimientosHoy, data.movHoy().size(),       580);
-        AnimationUtils.animateCount(lblCategorias,     stats.categorias(),         580);
+        if (!deArea) {   // an área's come with its bienes (cifrasDelArea)
+            AnimationUtils.animateCount(lblMovimientosHoy, data.movHoy().size(),       580);
+            AnimationUtils.animateCount(lblCategorias,     stats.categorias(),         580);
+        }
         AnimationUtils.animateCount(lblValorTotal,
             // In centavos: it ended in «.00» next to the Organigrama's «.75» (1-dic-2026).
             AnimationUtils.centavos(stats.valorTotal()), 850,
@@ -339,15 +418,16 @@ public class DashboardController implements Refreshable {
     }
 
     private void updateAlertBanner(DashboardService.Resumen data) {
-        // Same lists (and so the same numbers) as the Alertas screen, the
-        // sidebar badge and the bell.
-        int garantias = data.garantias().size();
+        // Same numbers as the sidebar badge and the bell; the Alertas screen also
+        // lists the garantías that expired long ago (ProductoService.porAvisar).
+        java.util.List<Producto> porAvisar = ProductoService.porAvisar(data.garantias(), java.time.LocalDate.now());
+        int garantias = porAvisar.size();
         int proximasRevisiones = data.proximasRevisiones().size();
         boolean showAlert = garantias > 0 || proximasRevisiones > 0;
         if (showAlert && lblAlertBannerText != null) {
             java.util.List<String> parts = new java.util.ArrayList<>();
             if (garantias > 0)
-                parts.add(textoGarantias(data.garantias(), java.time.LocalDate.now()));
+                parts.add(textoGarantias(porAvisar, java.time.LocalDate.now()));
             if (proximasRevisiones > 0)
                 parts.add(proximasRevisiones + " con revisión próxima");
             String requieren = garantias + proximasRevisiones == 1 ? "requiere" : "requieren";
@@ -371,7 +451,7 @@ public class DashboardController implements Refreshable {
     }
 
     private void updateTrendIndicator(DashboardService.Resumen data) {
-        if (lblMovimientosHoy == null || !(lblMovimientosHoy.getParent() instanceof VBox inner)) return;
+        if (deArea || lblMovimientosHoy == null || !(lblMovimientosHoy.getParent() instanceof VBox inner)) return;
         inner.getChildren().removeIf(n -> n instanceof Label l && l.getStyleClass().contains("trend-lbl"));
         long todayCount     = data.movHoy().size();
         LocalDate yesterday = LocalDate.now().minusDays(1);
@@ -427,6 +507,10 @@ public class DashboardController implements Refreshable {
             .sorted((a, b) -> b.getCreadoEn().compareTo(a.getCreadoEn()))
             .limit(8).toList();
         tablaReciente.getItems().setAll(ultimos);
+        if (deArea) {   // only when Patrimonio moved one of its bienes this week
+            mostrar(tituloActividad, !ultimos.isEmpty());
+            mostrar(activityCard, !ultimos.isEmpty());
+        }
         AnimationUtils.staggerTableRows(tablaReciente);
         if (lblCountReciente != null) {
             int n = ultimos.size();

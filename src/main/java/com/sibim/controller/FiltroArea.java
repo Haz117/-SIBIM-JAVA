@@ -25,7 +25,16 @@ public final class FiltroArea {
         com.sibim.util.FiltroEscribible.instalar(combo, "Todas las áreas");
         combo.setVisibleRowCount(12);
         Set<String> mias = SessionManager.getAccessibleAreas();
-        if (mias != null && mias.size() <= 1) { combo.setVisible(false); combo.setManaged(false); }
+        if (mias != null && mias.size() <= 1) {
+            combo.setVisible(false);
+            combo.setManaged(false);
+            // The box with its drawing goes too: in Bienes the building stayed alone next to
+            // «Resguardante» (12-dic-2026). ConIconos.campo already ties its own box to the filter.
+            if (combo.getParent() instanceof javafx.scene.layout.StackPane caja && !caja.visibleProperty().isBound()) {
+                caja.setVisible(false);
+                caja.setManaged(false);
+            }
+        }
     }
 
     /** The área's icon in the list of a type-to-search área picker in a form.

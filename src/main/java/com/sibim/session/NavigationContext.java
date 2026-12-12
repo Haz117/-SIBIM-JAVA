@@ -31,6 +31,19 @@ public final class NavigationContext {
         return v;
     }
 
+    private static String pendingPestanaBienes;
+
+    /** Set before navigating to Bienes to open on one of its tabs («En mal estado», from an área's
+     *  Inicio): the name of a {@code ProductoFiltro.Pendiente}. */
+    public static void setPendingPestanaBienes(String cual) { pendingPestanaBienes = cual; }
+
+    /** Reads and clears it; null when none. */
+    public static String consumePendingPestanaBienes() {
+        String v = pendingPestanaBienes;
+        pendingPestanaBienes = null;
+        return v;
+    }
+
     private static String pendingAbrir;
 
     /** Set before navigating to a screen to open one of its windows on arriving

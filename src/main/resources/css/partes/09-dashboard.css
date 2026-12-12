@@ -304,10 +304,6 @@
 .recent-table .table-row-cell { -fx-cell-size: 52px; }
 .recent-table .table-cell     { -fx-padding: 0 16; }
 
-/* "Bien" column — bolder + darker so the product name reads as the row's
-   primary label instead of blending in with Usuario/Fecha */
-.recent-bien-cell { -fx-font-weight: 600; -fx-text-fill: sibim-slate-900; -fx-font-size: 13px; }
-
 /* "Cant." column — sign + color echo the row tint (green in, red out) so
    the direction of the movement reads at a glance without following the
    row color all the way across */

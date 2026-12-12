@@ -54,6 +54,39 @@ class AlertasPendientesTest {
         assertFalse(AlertasPatrimonialesSection.deVariasAreas(List.of()));
     }
 
+    /** 12-dic-2026: an área read «Pendientes 0 · 0 sin resguardo» over the list of its 34 bienes «Sin etiquetar». */
+    @Test
+    void elNumeroDeUnArea_sonSusEtiquetas_yElDePatrimonioSusPapeles() {
+        var p = AlertasPatrimonialesSection.pendientes(List.of(
+            bien("1", "Área A", "PERSONA FICTICIA", false), bien("2", "Área A", "PERSONA FICTICIA", false)), Set.of("1", "2"));
+        var deArea = AlertasPatrimonialesSection.resumen(p, false);
+        assertEquals(2, deArea.numero());
+        assertEquals("etiquetas por confirmar", deArea.detalle());
+        assertEquals("2 bienes esperan que confirmes que ya traen su etiqueta pegada", deArea.linea());
+        assertEquals(0, AlertasPatrimonialesSection.resumen(p, true).numero(), "a Patrimonio no le toca ninguno");
+
+        var conPapeles = AlertasPatrimonialesSection.pendientes(List.of(
+            bien("1", "Área A", "PERSONA FICTICIA", false), bien("2", "Área A", null, true)), Set.of("1"));
+        assertEquals("1 etiqueta por confirmar · Patrimonio ve 1 sin resguardo y 1 sin resguardante",
+            AlertasPatrimonialesSection.resumen(conPapeles, false).linea());
+        assertEquals("1 sin resguardo · 1 sin resguardante · 1 sin etiqueta (la confirman las áreas)",
+            AlertasPatrimonialesSection.resumen(conPapeles, true).linea());
+        assertEquals("Ya confirmaste todas tus etiquetas · Patrimonio ve 1 sin resguardo",
+            AlertasPatrimonialesSection.resumen(AlertasPatrimonialesSection.pendientes(
+                List.of(bien("3", "Área A", "PERSONA FICTICIA", true)), Set.of()), false).linea());
+    }
+
+    @Test
+    void aPatrimonioLeSalenPrimero_losQueNoTienenResguardo() {
+        var p = AlertasPatrimonialesSection.pendientes(List.of(
+            bien("1", "Área A", "PERSONA FICTICIA", false), bien("2", "Área A", "PERSONA FICTICIA", false),
+            bien("3", "Área A", "PERSONA FICTICIA", false)), Set.of("1", "3"));
+        java.util.function.Function<List<AlertasPatrimonialesSection.Pendiente>, List<String>> ids =
+            l -> l.stream().map(x -> x.producto().getId()).toList();
+        assertEquals(List.of("2", "1", "3"), ids.apply(AlertasPatrimonialesSection.enOrden(p, true)));
+        assertEquals(List.of("1", "2", "3"), ids.apply(AlertasPatrimonialesSection.enOrden(p, false)), "al área, como venían");
+    }
+
     @Test
     void sinPoderLeerLosResguardos_nadieQuedaSinResguardo() {
         var p = AlertasPatrimonialesSection.pendientes(List.of(bien("1", "Área A", "PERSONA FICTICIA", true)), null);

@@ -34,6 +34,14 @@ class TextoGarantiasTest {
             DashboardController.textoGarantias(List.of(vence(HOY.plusDays(3))), HOY));
     }
 
+    /** 12-dic-2026: the banner of Inicio had said «1 garantía vencida — requiere atención» for 94 days. */
+    @Test
+    void laQueVencioHaceMasDe30Dias_yaNoSeAnuncia() {
+        Producto vieja = vence(HOY.minusDays(94)), limite = vence(HOY.minusDays(30)), ayer = vence(HOY.minusDays(1)), pronto = vence(HOY.plusDays(10));
+        assertEquals(List.of(limite, ayer, pronto),
+            com.sibim.service.ProductoService.porAvisar(List.of(vieja, limite, ayer, pronto), HOY));
+    }
+
     @Test
     void deLasDos_seDicenAparte() {
         assertEquals("2 garantías vencidas · 1 por vencer",

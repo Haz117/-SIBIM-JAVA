@@ -260,13 +260,13 @@ class CalidadDatosServiceTest {
             Map.of("rfc_municipio", "X", "domicilio_municipio", "X", "firma_elabora", "X", "firma_vobo", "X"));
         var porTitulo = lista.stream().collect(java.util.stream.Collectors.toMap(CalidadDatosService.PorHacer::titulo, x -> x));
 
-        assertEquals(1, porTitulo.get("personas con el nombre repetido").cantidad());
-        assertEquals("unir", porTitulo.get("personas con el nombre repetido").abrir());
-        assertEquals(1, porTitulo.get("bienes sin precio").cantidad());
-        assertEquals("completar:PRECIO", porTitulo.get("bienes sin precio").abrir());
-        assertEquals(1, porTitulo.get("bienes sin etiquetar").cantidad());
-        assertFalse(porTitulo.containsKey("bienes sin fecha"), "lo que ya está no aparece");
-        assertFalse(porTitulo.containsKey("series repetidas"));
+        assertEquals(1, porTitulo.get("persona con el nombre repetido").cantidad());
+        assertEquals("unir", porTitulo.get("persona con el nombre repetido").abrir());
+        assertEquals(1, porTitulo.get("bien sin precio").cantidad());
+        assertEquals("completar:PRECIO", porTitulo.get("bien sin precio").abrir());
+        assertEquals(1, porTitulo.get("bien sin etiquetar").cantidad());
+        assertFalse(porTitulo.keySet().stream().anyMatch(t -> t.contains("sin fecha")), "lo que ya está no aparece");
+        assertFalse(porTitulo.keySet().stream().anyMatch(t -> t.contains("repetida")));
     }
 
     // ── Títulos en los nombres (5-nov-2026) ──────────────────────────────────
@@ -320,9 +320,9 @@ class CalidadDatosServiceTest {
         observado.setRevisionAreaNota("Lo tiene Obras");
         var lista = CalidadDatosService.porHacer(List.of(conTitulo, observado), List.of(), Set.of(), Map.of());
         var porTitulo = lista.stream().collect(java.util.stream.Collectors.toMap(CalidadDatosService.PorHacer::titulo, x -> x));
-        assertEquals("titulos", porTitulo.get("nombres con título (Lic., Ing., Arq.…)").abrir());
-        assertEquals(1, porTitulo.get("nombres con título (Lic., Ing., Arq.…)").cantidad());
-        assertEquals("observados", porTitulo.get("bienes que su área dice que no son suyos").abrir());
+        assertEquals("titulos", porTitulo.get("nombre con título (Lic., Ing., Arq.…)").abrir());
+        assertEquals(1, porTitulo.get("nombre con título (Lic., Ing., Arq.…)").cantidad());
+        assertEquals("observados", porTitulo.get("bien que su área dice que no es suyo").abrir());
     }
 
     @Test

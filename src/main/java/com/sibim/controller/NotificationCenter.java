@@ -89,7 +89,7 @@ class NotificationCenter {
         DialogUtil.runAsync(() -> {
             List<Item> items = new ArrayList<>();
             try {
-                List<com.sibim.model.Producto> garantias = productoService.getVencidosProximos(30);
+                List<com.sibim.model.Producto> garantias = productoService.getGarantiasPorAvisar(30);
                 int n = garantias.size();
                 if (n > 0) items.add(new Item("mdi2c-calendar-alert", "warning",
                     DashboardController.textoGarantias(garantias, java.time.LocalDate.now()),

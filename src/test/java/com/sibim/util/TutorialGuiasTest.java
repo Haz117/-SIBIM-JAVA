@@ -182,12 +182,13 @@ class TutorialGuiasTest extends ApplicationTest {
     }
 
     /** 11-dic-2026 (1.0.58): what came from 1.0.53 to 1.0.57, which had no Novedades. Only Patrimonio chooses the
-     *  connection of a PC, looks at the PCs and their errors and closes a separation; an área keeps its maintenance. */
+     *  connection of a PC, looks at the PCs and their errors and closes a separation; an área keeps its maintenance.
+     *  12-dic-2026 (1.0.60): first, that saving a bien answers whether it is the área's. */
     @Test
-    void lasNovedades_de1058_patrimonioYLasAreasVenLoSuyo() {
-        assertEquals("1.0.58", TutorialGuias.VERSION_NOVEDADES);
+    void lasNovedades_de1060_patrimonioYLasAreasVenLoSuyo() {
+        assertEquals("1.0.60", TutorialGuias.VERSION_NOVEDADES);
         entrarComo(Rol.ADMIN);
-        assertEquals(List.of("La conexión de cada computadora", "Equipos y errores, más claros", "La ficha del bien, por secciones",
+        assertEquals(List.of("Las áreas contestan al actualizar un bien", "Inicio y Alertas dicen más", "La conexión de cada computadora", "Equipos y errores, más claros", "La ficha del bien, por secciones",
                 "Separar un área: sin entrega física", "Si un PDF sale sin fotos, te lo dice"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList());
         String texto = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
@@ -195,12 +196,26 @@ class TutorialGuiasTest extends ApplicationTest {
             assertTrue(texto.contains(dice), dice);
         for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
             entrarComo(rol);
-            assertEquals(List.of("El mantenimiento de tus bienes", "La ficha del bien, por secciones", "Si un PDF sale sin fotos, te lo dice"),
+            assertEquals(List.of("Al actualizar un bien, ya queda revisado", "Tu Inicio dice quién tiene los bienes", "El mantenimiento de tus bienes", "La ficha del bien, por secciones", "Si un PDF sale sin fotos, te lo dice"),
                 TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList(), rol.name());
             String deArea = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
             for (String noEsSuyo : List.of("«Conexión de esta PC»", "«Equipos por cuenta»", "«Marcar las 40 sin entrega»"))
                 assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
             assertTrue(deArea.contains("«Agregar mantenimiento»"), rol.name());
+        }
+    }
+
+    /** 12-dic-2026: an área's Novedades had 23 steps, and two took to Movimientos and Resguardos,
+     *  screens of Patrimonio: their button did nothing. */
+    @Test
+    void unArea_noVaAPantallasDePatrimonio_yTieneNovedadesCortas() {
+        for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
+            entrarComo(rol);
+            for (TutorialGuias.Guia g : todas()) for (TutorialGuias.Paso p : g.pasos())
+                assertTrue(p.navigateId() == null || List.of("dashboard", "organigrama", "productos", "alertas", "reportes", "configuracion").contains(p.navigateId()),
+                    rol + " › " + g.titulo() + " › " + p.title() + " lleva a " + p.navigateId());
+            assertTrue(TutorialGuias.novedades().pasos().size() <= 12, rol + ": " + TutorialGuias.novedades().pasos().size());
+            assertTrue(TutorialGuias.disponibles().stream().anyMatch(g -> g.id().equals("pantallas-area")), "lo de antes sigue en su guía");
         }
     }
 

@@ -32,6 +32,8 @@ class PorRecibirDialog {
     private final Runnable onDataRefresh;
     /** Patrimonio confirms for the áreas, with their acuse on paper. */
     private final boolean enPapel = SessionManager.isAdmin();
+    /** Where the photo of each bien goes, by its id (a bien can come in two movements). */
+    private final Map<String, List<javafx.scene.layout.StackPane>> lugarDeFoto = new java.util.HashMap<>();
 
     PorRecibirDialog(MovimientoService service, Runnable onDataRefresh) {
         this.service       = service;
@@ -74,9 +76,26 @@ class PorRecibirDialog {
         scroll.setPrefHeight(420);
         scroll.getStyleClass().add("dlg-tabs-scroll");
 
+        ponerFotos();
         AnimationUtils.staggeredFadeInUp(List.of(header, scroll), 260, 70);
         dialog.getDialogPane().setContent(new VBox(0, header, scroll));
         dialog.showAndWait();
+    }
+
+    /** The photo of each bien at the start of its row (12-dic-2026): «confirma cuando lo tengas»
+     *  is answered by looking at it. They come after the window opens; without them the row is
+     *  as it was. */
+    private void ponerFotos() {
+        if (lugarDeFoto.isEmpty()) return;
+        DialogUtil.runAsync(
+            () -> new com.sibim.service.ProductoService().getAll().stream()
+                .filter(p -> lugarDeFoto.containsKey(p.getId())).toList(),
+            bienes -> bienes.forEach(p -> lugarDeFoto.get(p.getId()).forEach(lugar -> {
+                lugar.getChildren().setAll(ProductosCeldas.foto(p));
+                lugar.setVisible(true);
+                lugar.setManaged(true);
+            })),
+            e -> org.slf4j.LoggerFactory.getLogger(PorRecibirDialog.class).warn("Por recibir se queda sin fotos", e));
     }
 
     /** One área: its name, how many, "Confirmar las N" for Patrimonio, and its rows. */
@@ -230,6 +249,14 @@ class PorRecibirDialog {
             );
         });
 
+        if (m.getProductoId() != null) {
+            javafx.scene.layout.StackPane lugar = new javafx.scene.layout.StackPane();
+            lugar.setMinWidth(Region.USE_PREF_SIZE);
+            lugar.setVisible(false);
+            lugar.setManaged(false);
+            lugarDeFoto.computeIfAbsent(m.getProductoId(), k -> new ArrayList<>()).add(lugar);
+            row.getChildren().add(lugar);
+        }
         row.getChildren().addAll(info, btnRecibir);
         return row;
     }

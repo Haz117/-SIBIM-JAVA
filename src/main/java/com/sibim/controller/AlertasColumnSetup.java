@@ -39,10 +39,16 @@ class AlertasColumnSetup {
     /** The bien with the icon of its categoría in its color and its número below (4-dic-2026,
      *  as in Bienes); the número's own column stays in the table's ⋮. */
     private static void bienConCategoria(TableColumn<Producto, String> col) {
-        com.sibim.util.CeldaDosLineas.instalar(col, p -> com.sibim.util.CeldaDosLineas.Lineas
-            .conCodigo(p.getNombre(), p.getCodigo(), null)
-            .conCategoria(p.getCategoriaNombre(), p.getCategoriaColor())
-            .conIconoAbajo("mdi2b-barcode"), true);
+        bienConCategoria(col, p -> p);
+    }
+
+    static <S> void bienConCategoria(TableColumn<S, String> col, java.util.function.Function<S, Producto> bien) {
+        com.sibim.util.CeldaDosLineas.instalar(col, fila -> {
+            Producto p = bien.apply(fila);
+            return com.sibim.util.CeldaDosLineas.Lineas.conCodigo(p.getNombre(), p.getCodigo(), null)
+                .conCategoria(p.getCategoriaNombre(), p.getCategoriaColor())
+                .conIconoAbajo("mdi2b-barcode");
+        }, true);
     }
 
     /** «Vencida hace 86 días» in red, «Vence hoy», «faltan 12 días» in amber, «faltan 4 meses»

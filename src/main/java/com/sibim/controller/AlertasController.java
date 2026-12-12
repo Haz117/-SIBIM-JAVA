@@ -198,6 +198,12 @@ public class AlertasController implements Refreshable {
                 com.sibim.session.NavigationContext.setPendingAreaFilter(area);
                 MainController main = MainController.getInstance();
                 if (main != null) main.navigateTo("productos");
+            },
+            () -> {
+                java.util.Set<String> mias = com.sibim.session.SessionManager.getAccessibleAreas();
+                com.sibim.controller.dialogs.RevisarBienesDialog.show(
+                    mias != null && mias.size() == 1 ? mias.iterator().next() : null,
+                    com.sibim.controller.dialogs.RevisarBienesDialog.Vista.SIN_ETIQUETA, this::loadData);
             });
         panelTablas.getChildren().addAll(comodatos.tabla(), patrimoniales.contenido());
 
@@ -372,13 +378,7 @@ public class AlertasController implements Refreshable {
             : allPendientes.stream().filter(p -> area.equals(p.producto().getArea())).toList();
         pPendientes.total = pendientes.size();
         pPendientes.mostrados = patrimoniales.mostrar(pendientes, q);
-        if (!allPendientes.isEmpty()) pPendientes.subtitulo =
-            AlertasPatrimonialesSection.contar(allPendientes, AlertasPatrimonialesSection.SIN_RESGUARDO)
-            + " sin resguardo vigente · "
-            + AlertasPatrimonialesSection.contar(allPendientes, AlertasPatrimonialesSection.SIN_RESGUARDANTE)
-            + " sin resguardante asignado · "
-            + AlertasPatrimonialesSection.contar(allPendientes, AlertasPatrimonialesSection.SIN_ETIQUETAR)
-            + " sin etiqueta física (la confirman las áreas)";
+        if (!allPendientes.isEmpty()) pPendientes.subtitulo = resumenPendientes().linea();
 
         refrescarPanel();
     }
@@ -411,17 +411,18 @@ public class AlertasController implements Refreshable {
             .count();
         lblSumGarantiasDetalle.setText(
             vencidas + (vencidas == 1 ? " vencida" : " vencidas")
-            + " · " + (nGa - vencidas) + " próximas");
+            + " · " + (nGa - vencidas) + (nGa - vencidas == 1 ? " próxima" : " próximas"));
         AnimationUtils.animateCount(lblSumMantenimiento, allMantenimiento.size(), 600);
         AnimationUtils.animateCount(lblSumComodatos, allComodatosVencidos.size(), 600);
         // The number is what Patrimonio has to do (18-nov-2026: it said «2961», every bien
         // waiting for its área to confirm its label, and not the 256 without resguardo).
-        AnimationUtils.animateCount(lblSumPendientes, (int) AlertasPatrimonialesSection.dePatrimonio(allPendientes), 600);
-        lblSumPendientesDetalle.setText(
-            AlertasPatrimonialesSection.contar(allPendientes, AlertasPatrimonialesSection.SIN_RESGUARDO)
-            + " sin resguardo · "
-            + AlertasPatrimonialesSection.contar(allPendientes, AlertasPatrimonialesSection.SIN_RESGUARDANTE)
-            + " sin resguardante");   // the labels, below: the áreas confirm them
+        AlertasPatrimonialesSection.Resumen r = resumenPendientes();
+        AnimationUtils.animateCount(lblSumPendientes, (int) r.numero(), 600);
+        lblSumPendientesDetalle.setText(r.detalle());
+    }
+
+    private AlertasPatrimonialesSection.Resumen resumenPendientes() {
+        return AlertasPatrimonialesSection.resumen(allPendientes, com.sibim.session.Permisos.editaFichaCompleta());
     }
 
     // ── FXML handlers ──────────────────────────────────────────────────────────

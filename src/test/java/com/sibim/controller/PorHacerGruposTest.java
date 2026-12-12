@@ -58,6 +58,15 @@ class PorHacerGruposTest {
         assertSame(List.of(), PorHacerPanel.conSeparaciones(0, List.of()));
     }
 
+    /** 12-dic-2026: folded, as it starts on a low screen, the line says what goes first. */
+    @Test
+    void plegado_diceLoPrimeroYCuantoMas() {
+        PorHacer aviso = new PorHacer(1, "bien que su área dice que no es suyo", "Revisar avisos", "productos", "observados");
+        assertEquals("Lo primero: 1 bien que su área dice que no es suyo", PorHacerPanel.plegada(List.of(aviso)));
+        assertEquals("Lo primero: 1 bien que su área dice que no es suyo · y 2 cosas más",
+            PorHacerPanel.plegada(List.of(p("etiquetas"), p("completar:PRECIO"), aviso)));
+    }
+
     /** 19-nov-2026: «Se arreglan en un momento» had 9 tasks; 4 show and «Ver 5 más», but one more
      *  than 4 shows whole (a link for one task is no saving), and a kind left open shows all. */
     @Test

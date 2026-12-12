@@ -5,11 +5,9 @@ import com.sibim.model.Movimiento;
 import com.sibim.service.MovimientoService;
 import com.sibim.service.ProductoService;
 import com.sibim.util.DialogUtil;
-import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
-import javafx.scene.layout.HBox;
 import org.slf4j.Logger;
 
 class DashboardTablaRecienteSetup {
@@ -62,84 +60,31 @@ class DashboardTablaRecienteSetup {
         tablaReciente.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         renglonesEnteros(tablaReciente, tablaReciente.getPrefHeight());
 
-        tablaReciente.setRowFactory(tv -> new TableRow<>() {
-            @Override protected void updateItem(Movimiento m, boolean empty) {
-                super.updateItem(m, empty);
-                getStyleClass().removeAll("row-entrada","row-salida","row-ajuste","row-transferencia");
-                if (!empty && m != null) {
-                    String cls = switch (m.getTipo()) {
-                        case ENTRADA      -> "row-entrada";
-                        case SALIDA       -> "row-salida";
-                        case AJUSTE       -> "row-ajuste";
-                        case TRANSFERENCIA -> "row-transferencia";
-                        default           -> "";
-                    };
-                    if (!cls.isEmpty()) getStyleClass().add(cls);
-                }
-            }
-        });
+        MovimientosColumnSetup.configureRowFactory(tablaReciente, () -> null);
 
+        // The cells of Movimientos (12-dic-2026): it said «Transferencia · 1» and who did it, not from
+        // which área to which nor the número the bien got, and it was the last table without icons.
         TableColumn<Movimiento, String> cProd = new TableColumn<>("Bien");
-        cProd.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(
-            c.getValue().getProductoNombre() != null ? c.getValue().getProductoNombre() : ""));
-        cProd.setPrefWidth(280); cProd.setMinWidth(160);
-        cProd.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                getStyleClass().remove("recent-bien-cell");
-                if (empty || item == null) { setText(null); return; }
-                setText(item); getStyleClass().add("recent-bien-cell");
-            }
-        });
-
+        MovimientosColumnSetup.configureProducto(cProd, () -> "");
+        cProd.setPrefWidth(300); cProd.setMinWidth(180);
         TableColumn<Movimiento, String> cTipo = new TableColumn<>("Tipo");
-        cTipo.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(
-            c.getValue().getTipo().getEtiqueta()));
-        cTipo.setPrefWidth(138); cTipo.setMinWidth(132); cTipo.setMaxWidth(160);
-        cTipo.setCellFactory(DialogUtil.badgeCellFactory(item -> switch (item) {
-            case "Entrada"       -> "cell-badge-success";
-            case "Salida"        -> "cell-badge-danger";
-            case "Ajuste"        -> "cell-badge-warning";
-            case "Transferencia" -> "cell-badge-blue";
-            default              -> "cell-badge-purple";
-        }));
-
-        TableColumn<Movimiento, Integer> cCant = new TableColumn<>("Cant.");
-        cCant.setCellValueFactory(c -> new javafx.beans.property.SimpleObjectProperty<>(c.getValue().getCantidad()));
-        cCant.setPrefWidth(55); cCant.setMinWidth(50); cCant.setMaxWidth(70);
-        cCant.setCellFactory(col -> new TableCell<>() {
-            @Override protected void updateItem(Integer v, boolean empty) {
-                super.updateItem(v, empty);
-                getStyleClass().removeAll("qty-in", "qty-out", "qty-neutral");
-                if (empty || v == null) { setText(null); return; }
-                Movimiento row = getTableRow() != null ? getTableRow().getItem() : null;
-                String sign = "", cls = "qty-neutral";
-                if (row != null) {
-                    switch (row.getTipo()) {
-                        case ENTRADA -> { sign = "+"; cls = "qty-in"; }
-                        case SALIDA  -> { sign = "-"; cls = "qty-out"; }
-                        default -> {}
-                    }
-                }
-                setText(sign + v); getStyleClass().add(cls);
-            }
-        });
-
-        TableColumn<Movimiento, String> cUsuario = new TableColumn<>("Usuario");
-        cUsuario.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(
-            c.getValue().getUsuarioNombre() != null ? c.getValue().getUsuarioNombre() : ""));
-        cUsuario.setPrefWidth(160); cUsuario.setMinWidth(110);
-
-        TableColumn<Movimiento, String> cFecha = new TableColumn<>("Fecha");
-        cFecha.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(
-            FormatUtils.formatDateTime(c.getValue().getCreadoEn())));
-        cFecha.setPrefWidth(140); cFecha.setMinWidth(130); cFecha.setMaxWidth(160);
-
-        tablaReciente.getColumns().add(cProd);
-        tablaReciente.getColumns().add(cTipo);
-        tablaReciente.getColumns().add(cCant);
-        tablaReciente.getColumns().add(cUsuario);
-        tablaReciente.getColumns().add(cFecha);
+        MovimientosColumnSetup.configureTipo(cTipo);
+        cTipo.setPrefWidth(146); cTipo.setMinWidth(140); cTipo.setMaxWidth(160);
+        TableColumn<Movimiento, String> cCambio = new TableColumn<>("Qué cambió");
+        MovimientosColumnSetup.configureStock(cCambio);
+        cCambio.setPrefWidth(290); cCambio.setMinWidth(170);
+        TableColumn<Movimiento, java.time.LocalDateTime> cFecha = new TableColumn<>("Cuándo");
+        MovimientosColumnSetup.configureFecha(cFecha);
+        cFecha.setPrefWidth(180); cFecha.setMinWidth(140); cFecha.setMaxWidth(210);
+        TableColumn<Movimiento, String> cEstado = new TableColumn<>("Estado");
+        MovimientosColumnSetup.configureEstado(cEstado);
+        cEstado.setPrefWidth(140); cEstado.setMinWidth(130); cEstado.setMaxWidth(160);
+        com.sibim.util.ConIconos.titulo(cProd, "mdi2c-cube-outline");
+        com.sibim.util.ConIconos.titulo(cTipo, "mdi2s-swap-horizontal");
+        com.sibim.util.ConIconos.titulo(cCambio, "mdi2s-swap-vertical");
+        com.sibim.util.ConIconos.titulo(cFecha, "mdi2c-calendar-outline");
+        com.sibim.util.ConIconos.titulo(cEstado, "mdi2c-clipboard-check-outline");
+        tablaReciente.getColumns().addAll(java.util.List.of(cProd, cTipo, cCambio, cFecha, cEstado));
 
         tablaReciente.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2) {

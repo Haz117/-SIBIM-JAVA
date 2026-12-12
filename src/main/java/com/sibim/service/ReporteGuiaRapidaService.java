@@ -76,7 +76,7 @@ public class ReporteGuiaRapidaService extends ReporteService {
                 + "selecciónalo, «Actualizar datos», cambia la ubicación a “Primer piso”, el estado físico a «REGULAR» "
                 + "y «Guardar».",
             "En Bienes, busca el bien: escribe su número, el número anterior que trae pegado, su serie o su nombre.",
-            "Selecciónalo y pulsa «Actualizar datos» [Ctrl+E].",
+            "Selecciónalo y pulsa «Actualizar datos» [Ctrl+E]. Arriba contesta si es de tu área: al guardar queda revisado.",
             "Cambia la ubicación, el estado físico, la descripción o las fotos, y «Guardar». La foto nueva queda como la "
                 + "principal.",
             "Doble clic en su renglón abre su ficha: la foto, su código QR y su historial."),

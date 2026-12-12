@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.58";
+    public static final String VERSION_NOVEDADES = "1.0.60";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -130,6 +130,7 @@ final class TutorialGuias {
             g.add(formulariosPdf());
             g.add(pedirBaja());
             g.add(recibirBienes());
+            g.add(pantallasDeLasAreas());
         }
         return g;
     }
@@ -139,11 +140,14 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
         if (SessionManager.isAdmin()) {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: la conexión de cada computadora (las de Patrimonio eligen su archivo una sola vez), Equipos y Errores más claros, la ficha del bien por secciones, cerrar las separaciones de área «sin entrega física» y el aviso cuando un PDF sale sin fotos. Después, lo de las versiones anteriores: los formularios PDF de los trámites, borrar un bien registrado por error, el logo en todos los PDF, la factura de cada bien en PDF, la clave SIACOR y que al volver el internet SIBIM se conecta solo",
+                "Primero lo de esta versión, con su marca; después, lo de la anterior",
                 "Cada paso te lleva a la pantalla y marca el botón; con «Probarlo ahora» la abres ya",
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
-                "Lo de la 1.0.43 a la 1.0.48 ya está en sus guías (F2): las secretarías que dan de alta, en «Las áreas: cuentas, avance y avisos»; la ventana del PDF y las gráficas, en «Formatos y reportes». Lo de la 1.0.42, en «Pantallas más claras»; lo de la 1.0.41, en «Bienes y las listas, con dibujos»; lo de antes, en las guías por tema"));
+                "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 12-dic-2026: 1.0.60.
+            p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
+            p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
             // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own).
             p.add(probar(conexionDeLaPc(), "Abrir «Conexión de esta PC»", abrir("configuracion", "conexion")));
             p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
@@ -166,12 +170,13 @@ final class TutorialGuias {
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
             p.add(paso("mdi2s-star-outline", GUINDA, GUINDA_D, "Lo nuevo en esta versión", null, null,
-                "Primero, lo de esta versión: el mantenimiento de tus bienes, la ficha del bien por secciones y el aviso cuando un PDF sale sin fotos. Después, lo de las versiones anteriores: los formularios PDF de los trámites, el logo de Ixmiquilpan en la solicitud y el dictamen de baja, la factura de tus bienes en PDF, su clave SIACOR, que al volver el internet SIBIM se conecta solo"
-                    + (com.sibim.session.Permisos.daDeAltaBienes() ? ", que ya das de alta los bienes nuevos de tu secretaría" : "")
-                    + ", la ventana que sale al hacer un PDF, con su hoja a la vista, las gráficas de Reportes, la serie de cada bien en el Inventario por Área y el instalador en español",
-                "Lo de antes está en las guías por tema (F2), como «Mantener al día los bienes de mi área»",
+                "Primero lo de esta versión, con su marca; después, lo de la anterior",
+                "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 12-dic-2026: 1.0.60.
+            p.add(probar(contestarAlActualizar(false), "Abrir Bienes", ir("productos")));
+            p.add(probar(inicioYAlertas(false), "Abrir Alertas", ir("alertas")));
             // 11-dic-2026: 1.0.55 to 1.0.57.
             p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
             p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
@@ -191,65 +196,92 @@ final class TutorialGuias {
                     "Escribes lo de su factura; el número lo pone SIBIM y a Patrimonio le llega el aviso para revisarlo",
                     "Los pasos, en la guía «Dar de alta un bien nuevo» (F2)"),
                     "Abrir Bienes", ir("productos")));
-            // 7-dic-2026: 1.0.43.
-            p.add(probar(ventanaDelPdf(
-                "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas) y lo manda directo",
-                "«Guardar como…» propone un nombre claro, como «Resguardo 07-12-2026.pdf», y dice ahí mismo dónde quedó"),
-                "Abrir Reportes", ir("reportes")));
-            p.add(probar(graficasDeUnVistazo(false), "Abrir Reportes", ir("reportes")));
-            // 4-dic-2026 (tarde): 1.0.42.
-            p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
-                "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor",
-                "La fila que eliges en una tabla se marca solo con su fondo rosa, y los avisos que salen solos llevan un borde fino de su color",
-                "Solo el menú de la izquierda conserva su raya: marca la pantalla en la que estás"));
-            p.add(probar(paso("mdi2b-barcode", GUINDA, GUINDA_D, "La serie en el Inventario por Área", "reportes", null,
-                "Reportes › «Inventario por área»: una columna «Serie» después del número de cada bien; «—» cuando no la tiene",
-                "Con ella encuentras cada bien al revisarlo, aunque haya varios iguales"),
-                "Abrir Reportes", ir("reportes")));
-            p.add(paso("mdi2d-download-box-outline", VERDE, VERDE_D, "El instalador, en español", null, null,
-                "Cuando tu computadora se actualiza, el instalador dice «Actualizar SIBIM» y que lo capturado no se pierde",
-                "Si SIBIM ya está en esa carpeta lo dice como lo normal, con «Siguiente» para seguir",
-                "Al terminar dice qué versión quedó y trae marcado «Abrir SIBIM ahora»"));
-            p.add(guiaParaImprimir("Imprímela y tenla a la mano junto a la computadora"));
-            p.add(probar(paso("mdi2p-package-variant-closed", GUINDA, GUINDA_D, "Bienes, con su foto y lo que le falta", "productos", "#pestanas",
-                "Arriba de la tabla, pestañas con su número: Todos, Sin resguardo, Sin foto y En mal estado",
-                "Cada renglón trae la foto del bien (un clic la abre en grande), el nombre y abajo su número, marca, modelo y serie",
-                "«Quién lo tiene»: sus iniciales, el nombre y abajo su área; en ámbar, «sin resguardo» cuando nadie ha firmado por él",
-                "«Estado» dice Bueno, Regular o Malo con su color; las fechas de registro y «Sin etiquetar» van en «Más filtros»"),
-                "Abrir Bienes", ir("productos")));
-            p.add(probar(paso("mdi2s-swap-vertical", GUINDA, GUINDA_D, "Movimientos, con todo a la vista", "movimientos", "#table",
-                "Los filtros van en un renglón: tipo, área, categoría y periodo (hoy, últimos 7 días, este mes o «Entre fechas…»)",
-                "Cada renglón dice el bien, de qué área a cuál y quién lo hizo debajo de la hora",
-                "«Estado» dice «Por recibir» hasta que confirmas que lo recibiste y luego «Recibido»; la pestaña «Por recibir», arriba de la tabla, los enseña todos con su número",
-                "Cada bien trae el dibujo de su categoría en su color; con el mouse encima dice cuál"),
-                "Abrir Movimientos", ir("movimientos")));
-            p.add(probar(paso("mdi2b-badge-account-outline", GUINDA, GUINDA_D, "Resguardos, con todo a la vista", "resguardos", "#table",
-                "Los filtros en un renglón: buscar y periodo; arriba de la tabla, las pestañas Vigentes, Con temporales y Cancelados",
-                "Cada renglón dice la persona con su cargo, cuántos bienes y cuál es el primero, y el folio con su fecha",
-                "«Estado» dice Vigente, Cancelado o Encargado"),
-                "Abrir Resguardos", ir("resguardos")));
-            p.add(paso("mdi2v-view-dashboard-outline", GUINDA, GUINDA_D, "De abrir a trabajar, todo seguido", "dashboard", null,
-                "Al abrir, el logo se dibuja y palomea Conexión, Datos y Listo; al entrar te saluda y se vuelve la banda de Inicio",
-                "Mientras carga una pantalla sale la forma de lo que viene, en rosa",
-                "Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie"));
-            p.add(paso("mdi2c-camera-plus-outline", VERDE, VERDE_D, "La foto nueva, la principal", null, null,
-                "Al poner una foto a un bien, la nueva queda primero: es la que se ve en la lista y en su ficha; la que tenía sigue ahí hasta que la quites",
-                "La ventana para elegirla abre en la carpeta de la última foto"));
-            p.add(paso("mdi2e-eye-outline", GUINDA, GUINDA_D, "Más fácil de leer", "productos", "#table",
-                "Las categorías se leen cortas en la tabla de Bienes («Cómputo», «Muebles», «Cámaras»); el nombre completo, al pasar el mouse",
-                "Con «Texto: Grande» o «Extra», las columnas de las tablas crecen con la letra: las fechas y las etiquetas ya no se cortan",
-                "En «Actualizar datos», un clic en una foto la abre en grande con la serie y el resguardante del bien abajo, para ver que sea la suya",
-                "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
-                "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
-                "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
-                "El menú de la izquierda siempre enseña la pantalla en la que estás",
-                "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
-                "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre",
-                "En Reportes, con Tab llegas a cada área de «Bienes por área» y Enter abre esos bienes"));
             enGrupo(p, 1, deEstaVersionArea, NUEVO);
             enGrupo(p, deEstaVersionArea, p.size(), ANTERIOR);
         }
         return new Guia("novedades", "Novedades de esta versión", "Lo que cambió, con un clic para probar cada cosa", "mdi2s-star-outline", p);
+    }
+
+    /** What changed in the áreas' screens from 1.0.41 to 1.0.43; in their Novedades until 1.0.59. With them a
+     *  secretaría had 23 steps to go through, two of them of Movimientos and Resguardos, which are
+     *  Patrimonio's screens: «Abrir Movimientos» did nothing (12-dic-2026). */
+    private static Guia pantallasDeLasAreas() {
+        List<Paso> p = new ArrayList<>();
+        // 7-dic-2026: 1.0.43.
+        p.add(probar(ventanaDelPdf(
+            "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas) y lo manda directo",
+            "«Guardar como…» propone un nombre claro, como «Resguardo 07-12-2026.pdf», y dice ahí mismo dónde quedó"),
+            "Abrir Reportes", ir("reportes")));
+        p.add(probar(graficasDeUnVistazo(false), "Abrir Reportes", ir("reportes")));
+        // 4-dic-2026 (tarde): 1.0.42.
+        p.add(paso("mdi2p-palette-outline", GUINDA, GUINDA_D, "Sin rayas de color a los lados", "dashboard", null,
+            "Los encabezados, los filtros y las cajas ya no llevan la raya guinda a la izquierda: un borde gris fino alrededor",
+            "La fila que eliges en una tabla se marca solo con su fondo rosa, y los avisos que salen solos llevan un borde fino de su color",
+            "Solo el menú de la izquierda conserva su raya: marca la pantalla en la que estás"));
+        p.add(probar(paso("mdi2b-barcode", GUINDA, GUINDA_D, "La serie en el Inventario por Área", "reportes", null,
+            "Reportes › «Inventario por área»: una columna «Serie» después del número de cada bien; «—» cuando no la tiene",
+            "Con ella encuentras cada bien al revisarlo, aunque haya varios iguales"),
+            "Abrir Reportes", ir("reportes")));
+        p.add(paso("mdi2d-download-box-outline", VERDE, VERDE_D, "El instalador, en español", null, null,
+            "Cuando tu computadora se actualiza, el instalador dice «Actualizar SIBIM» y que lo capturado no se pierde",
+            "Si SIBIM ya está en esa carpeta lo dice como lo normal, con «Siguiente» para seguir",
+            "Al terminar dice qué versión quedó y trae marcado «Abrir SIBIM ahora»"));
+        p.add(guiaParaImprimir("Imprímela y tenla a la mano junto a la computadora"));
+        p.add(probar(paso("mdi2p-package-variant-closed", GUINDA, GUINDA_D, "Bienes, con su foto y lo que le falta", "productos", "#pestanas",
+            "Arriba de la tabla, pestañas con su número: Todos, Sin resguardo, Sin foto y En mal estado",
+            "Cada renglón trae la foto del bien (un clic la abre en grande), el nombre y abajo su número, marca, modelo y serie",
+            "«Quién lo tiene»: sus iniciales, el nombre y abajo su área; en ámbar, «sin resguardo» cuando nadie ha firmado por él",
+            "«Estado» dice Bueno, Regular o Malo con su color; las fechas de registro y «Sin etiquetar» van en «Más filtros»"),
+            "Abrir Bienes", ir("productos")));
+        p.add(paso("mdi2v-view-dashboard-outline", GUINDA, GUINDA_D, "De abrir a trabajar, todo seguido", "dashboard", null,
+            "Al abrir, el logo se dibuja y palomea Conexión, Datos y Listo; al entrar te saluda y se vuelve la banda de Inicio",
+            "Mientras carga una pantalla sale la forma de lo que viene, en rosa",
+            "Bienes empieza por lo último que se tocó y bajo cada nombre dice su marca, modelo y serie"));
+        p.add(paso("mdi2c-camera-plus-outline", VERDE, VERDE_D, "La foto nueva, la principal", null, null,
+            "Al poner una foto a un bien, la nueva queda primero: es la que se ve en la lista y en su ficha; la que tenía sigue ahí hasta que la quites",
+            "La ventana para elegirla abre en la carpeta de la última foto"));
+        p.add(paso("mdi2e-eye-outline", GUINDA, GUINDA_D, "Más fácil de leer", "productos", "#table",
+            "Las categorías se leen cortas en la tabla de Bienes («Cómputo», «Muebles», «Cámaras»); el nombre completo, al pasar el mouse",
+            "Con «Texto: Grande» o «Extra», las columnas de las tablas crecen con la letra: las fechas y las etiquetas ya no se cortan",
+            "En «Actualizar datos», un clic en una foto la abre en grande con la serie y el resguardante del bien abajo, para ver que sea la suya",
+            "La × para quitar una foto ya se ve; la principal dice «Principal» y las demás traen «Hacer principal»",
+            "En «Revisar mis bienes» el nombre de cada bien tiene más espacio para reconocerlo",
+            "En «Actualizar datos» de un vehículo, la descripción va sin sus placas ni sus papeles: esos los lleva Patrimonio en su campo",
+            "El menú de la izquierda siempre enseña la pantalla en la que estás",
+            "Abajo del menú el nombre de la cuenta se lee completo, y con «Texto: Grande» el botón «‹» para plegar el menú ya no queda cortado",
+            "El botón «Deshacer» de los avisos ya se ve, las tarjetas de Inicio miden lo mismo y las listas de los filtros dicen completo cada nombre",
+            "En Reportes, con Tab llegas a cada área de «Bienes por área» y Enter abre esos bienes"));
+        return new Guia("pantallas-area", "Las pantallas, más claras", "Bienes, Reportes, los PDF y el instalador", "mdi2e-eye-check-outline", p);
+    }
+
+    // ── 1.0.60 (12-dic-2026) ─────────────────────────────────────────────────
+
+    /** A dirección saved its bienes one by one without changes to say «sí es mío», and it didn't count. */
+    private static Paso contestarAlActualizar(boolean patrimonio) {
+        return patrimonio
+            ? paso("mdi2c-clipboard-check-outline", GUINDA, GUINDA_D, "Las áreas contestan al actualizar un bien", "organigrama", null,
+                "En «Actualizar datos», las áreas ven «¿Este bien es de tu área?»: al guardar queda revisado y sube su avance",
+                "Si contestan que no, escriben por qué y te llega el aviso a Inicio › «Por hacer», donde lo pasas a otra área o se lo regresas",
+                "En sus listas de «Revisar» y «Por recibir» cada bien trae su foto, para reconocerlo",
+                "En Inicio, una garantía que venció hace más de 30 días ya no se anuncia; sigue en Alertas")
+            : paso("mdi2c-clipboard-check-outline", VERDE, VERDE_D, "Al actualizar un bien, ya queda revisado", "productos", "#pestanas",
+                "En «Actualizar datos», arriba: «¿Este bien es de tu área?». Si está bien, solo «Guardar» y cuenta en el avance de tu área",
+                "Si no es tuyo o no lo tienes, escoge «No es de mi área» y escribe por qué: Patrimonio recibe el aviso",
+                "En Bienes, «Revisar mis bienes» dice cuántos te faltan y los abre en una lista, para contestar varios juntos",
+                "Cada bien de esa lista trae su foto; un clic la abre en grande");
+    }
+
+    /** An área's Inicio had the movimientos of Patrimonio, all in zero; its Alertas said «Pendientes 0» over 34 bienes. */
+    private static Paso inicioYAlertas(boolean patrimonio) {
+        return patrimonio
+            ? paso("mdi2s-swap-horizontal", GUINDA, GUINDA_D, "Inicio y Alertas dicen más", "dashboard", "#tablaReciente",
+                "«Actividad reciente» dice de qué área a cuál se fue el bien, qué número le tocó y si ya lo recibieron",
+                "Alertas › Pendientes › «Por bien» empieza por los que no tienen resguardo, con quién los tiene y qué les falta",
+                "Las áreas ya no ven movimientos en su Inicio: ven quién tiene sus bienes y cuáles están en mal estado")
+            : paso("mdi2a-account-group-outline", GUINDA, GUINDA_D, "Tu Inicio dice quién tiene los bienes", "dashboard", "#statsGrid",
+                "Abajo, «Quién tiene los bienes»: cada persona con cuántos tiene; un clic en su nombre abre los suyos",
+                "«En mal estado» cuenta los que dicen Malo o Deficiente; un clic te los enseña, para repararlos o pedir su baja",
+                "En Alertas, «Pendientes» cuenta las etiquetas que te falta confirmar y «Confirmar etiquetas» te lleva a hacerlo");
     }
 
     // ── 1.0.53 a 1.0.57 (11-dic-2026) ────────────────────────────────────────
@@ -1359,6 +1391,7 @@ final class TutorialGuias {
                 "Da clic en esa tarjeta: se abre «Revisar mis bienes» con los que les falta algo, cada uno con «Completar»"),
             paso("mdi2p-package-variant", GUINDA, GUINDA_D, "2. Actualízalo", "productos", null,
                 "Selecciona el bien y «Actualizar datos» (Ctrl+E)",
+                "Arriba contestas si es de tu área: al guardar queda revisado, aunque no cambies nada más",
                 "Cambias ubicación, estado físico, descripción y fotos",
                 com.sibim.session.Permisos.daDeAltaBienes()
                     ? "Un bien que llegó nuevo lo das de alta tú (guía «Dar de alta un bien nuevo»); dar de baja y los movimientos los hace Patrimonio"

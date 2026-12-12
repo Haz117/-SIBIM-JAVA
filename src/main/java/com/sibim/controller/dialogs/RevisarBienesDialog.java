@@ -176,8 +176,8 @@ public final class RevisarBienesDialog {
         colMarca.setResizable(false);
         colMarca.setMaxWidth(44);
         tabla.getColumns().add(colMarca);
-        colCodigo = columna("Código", 104, p -> texto(p.getCodigo(), "revisar-codigo"));
-        colBien = columna("Bien", 260, RevisarBienesDialog::celdaBien);
+        colCodigo = columna("Código", 96, p -> texto(p.getCodigo(), "revisar-codigo"));
+        colBien = columna("Bien", 340, RevisarBienesDialog::celdaBien);
         colArea = columna("Área", 160, p -> texto(p.getArea(), null));
         colResguardante = columna("Resguardante", 150, p -> texto(p.getResguardante(), null));
         tabla.getColumns().addAll(List.of(colCodigo, colBien));
@@ -185,7 +185,7 @@ public final class RevisarBienesDialog {
         tabla.getColumns().add(colResguardante);
         colRevision = columna(admin ? "¿Es del área?" : "¿Es de tu área?", 230, this::celdaRevision);
         colEtiqueta = columna("Etiqueta", 140, this::celdaEtiqueta);
-        colFalta = columna("Le falta", 180, this::celdaFalta);
+        colFalta = columna("Le falta", 160, this::celdaFalta);
         // Patrimonio, in «No son del área»: what to do with each aviso, instead of the label and the data.
         colAtender = columna("Qué hacer", 285, this::celdaAtender);
         colAtender.setMinWidth(280);
@@ -495,7 +495,9 @@ public final class RevisarBienesDialog {
         return c;
     }
 
-    /** The name, and under it what tells it apart: marca, modelo, serie and where it is. */
+    /** Its photo, the name, and under it what tells it apart: marca, modelo, serie and where it
+     *  is. The photo (12-dic-2026): an área has two «SILLON EJECUTIVO…» in a row, the name cut
+     *  at the same letter, and the photo is what says which one is in its office. */
     static Node celdaBien(Producto p) {
         Label nombre = new Label(Objects.requireNonNullElse(p.getNombre(), ""));
         nombre.getStyleClass().add("revisar-bien-nombre");
@@ -507,8 +509,11 @@ public final class RevisarBienesDialog {
             v.getChildren().add(d);
         }
         v.setAlignment(Pos.CENTER_LEFT);
+        v.setMinWidth(0);
         Tooltip.install(v, new Tooltip(nombre.getText() + (detalle.isEmpty() ? "" : "\n" + detalle)));
-        return v;
+        HBox fila = new HBox(12, com.sibim.controller.ProductosCeldas.foto(p), v);
+        fila.setAlignment(Pos.CENTER_LEFT);
+        return fila;
     }
 
     /** "HP · ProDesk 400 · Serie MXL123 · Oficina 2" (only what it has). */
@@ -703,7 +708,7 @@ public final class RevisarBienesDialog {
     private void completar(Producto p) {
         // Same path as "Actualizar datos" everywhere else: it uploads the photos too.
         com.sibim.controller.GuardarBien.actualizarDatos(escena(), service, p,
-            org.slf4j.LoggerFactory.getLogger(RevisarBienesDialog.class), guardado -> { cambio = true; cargar(); });
+            org.slf4j.LoggerFactory.getLogger(RevisarBienesDialog.class), guardado -> { cambio = true; cargar(); }, null);
     }
 
     /** Runs {@code accion}, takes the marks off what it acted on and offers Deshacer

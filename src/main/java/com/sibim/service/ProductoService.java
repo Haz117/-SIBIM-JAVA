@@ -189,6 +189,11 @@ public class ProductoService {
                 + ": «" + n + "» (" + codigos(bienes) + ")");
     }
 
+    /** How many bienes of the caller's áreas still wait for the área's answer (revisarComoArea). */
+    public long contarPorRevisar() throws SQLException {
+        return getAll().stream().filter(p -> !p.isRevisadoPorArea()).count();
+    }
+
     /** Takes back the área's review, so it is reviewed again (Patrimonio, once it looked into an aviso). */
     public void quitarRevision(List<Producto> bienes) throws SQLException, ValidationException {
         quitarRevision(bienes, null);
@@ -317,6 +322,23 @@ public class ProductoService {
 
     public List<Producto> getVencidosProximos(int dias) throws SQLException {
         return productoRepo.findVencidosProximos(dias);
+    }
+
+    /** How long an expired garantía is still announced (Inicio, the bell, the sidebar's number and
+     *  the notice on entering). After that there is nothing to claim: it stays in Alertas and in
+     *  the bien's ficha. 12-dic-2026: the banner of Inicio had said «1 garantía vencida — requiere
+     *  atención» for 94 days, of one silla, and a notice that never goes away is not read. */
+    public static final int DIAS_DE_AVISO_VENCIDA = 30;
+
+    /** Of {@link #getVencidosProximos}, the ones worth announcing on {@code hoy}. */
+    public static List<Producto> porAvisar(List<Producto> garantias, LocalDate hoy) {
+        return garantias.stream().filter(p -> p.getFechaVencimiento() == null
+            || !p.getFechaVencimiento().isBefore(hoy.minusDays(DIAS_DE_AVISO_VENCIDA))).toList();
+    }
+
+    /** The garantías to announce: about to expire in {@code dias}, or expired recently. */
+    public List<Producto> getGarantiasPorAvisar(int dias) throws SQLException {
+        return porAvisar(getVencidosProximos(dias), LocalDate.now());
     }
 
     public List<Producto> getProximasRevisiones(int dias) throws SQLException {

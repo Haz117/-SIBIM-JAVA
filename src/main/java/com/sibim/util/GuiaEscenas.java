@@ -121,6 +121,9 @@ final class GuiaEscenas {
         para(GuiaEscenas::cuentaCompartida, "Cuenta compartida", "Tu usuario ya está escrito");
         para(GuiaEscenas::separarArea, "Separar un área en una nueva");
         para(GuiaEscenas::actualizarDatos, "2. Actualízalo");
+        para(GuiaEscenas::quienTieneLosBienes, "Tu Inicio dice quién tiene los bienes");
+        para(GuiaEscenas::actividadReciente, "Inicio y Alertas dicen más");
+        para(GuiaEscenas::contestarAlActualizar, "Al actualizar un bien, ya queda revisado", "Las áreas contestan al actualizar un bien");
         para(GuiaEscenas::municipio, "1. Datos del municipio y firmas", "2. Titular de cada área", "Firmas: el nombre y abajo el cargo");
         // Vehículos
         para(GuiaEscenas::vehiculos, "La situación de los vehículos", "Un solo vehículo o una sola área", "El resguardo de un vehículo");
@@ -1105,6 +1108,59 @@ final class GuiaEscenas {
         e.escribe(u, "Oficina 2, ventana").clic(b1).aparece(m).clic(v).junto(() -> e.aparece(f), () -> e.opacidad(v, 0, 260)).clic(g).late(g);
         Pieza a = e.oculto(e.chip(236, 98, 110, "Datos al día", VERDE_F, VERDE));
         e.sube(a);
+        return e;
+    }
+
+    /** Inicio of an área: its people with how many bienes each one has, and how many are in bad shape. */
+    private static GuiaEscena quienTieneLosBienes() {
+        GuiaEscena e = new GuiaEscena("cada persona del área con cuántos bienes tiene; un clic en una abre los suyos");
+        e.texto(12, 0, 260, "Quién tiene los bienes", 11, true, TINTA);
+        String[] quien = {"Ana Ejemplo", "Luis Prueba", "Rosa Muestra"};
+        String[] cuantos = {"26 bienes", "14 bienes", "6 bienes"};
+        double[] largo = {1, 0.54, 0.23};
+        Pieza[] renglon = new Pieza[3], barra = new Pieza[3];
+        for (int i = 0; i < 3; i++) {
+            double y = 22 + i * 27;
+            renglon[i] = e.caja(8, y - 2, 240, 26, "white", null, 6);
+            e.texto(12, y, 150, quien[i], 10, false, TINTA);
+            e.texto(172, y, 70, cuantos[i], 10, true, TINTA).letra.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+            barra[i] = e.barra(12, y + 17, 230, 0, GUINDA, "#F3EBEE", 5);
+        }
+        Pieza malos = e.caja(272, 24, 132, 72, "white", "#E2E8F0", 10);
+        e.texto(284, 32, 110, "EN MAL ESTADO", 9, true, GRIS);
+        Pieza cifra = e.texto(284, 48, 60, "0", 18, true, TINTA);
+        e.texto(284, 76, 110, "Ver cuáles →", 9.5, false, GRIS);
+        Pieza abre = e.oculto(e.chip(12, 108, 190, "Los 26 bienes de Ana Ejemplo", VERDE_F, VERDE));
+        e.espera(250).cascada(140,
+                () -> e.llena(barra[0], 1, 520), () -> e.llena(barra[1], largo[1], 520), () -> e.llena(barra[2], largo[2], 520))
+            .cambia(cifra, "3").late(malos).espera(300).clic(renglon[0]).sube(abre);
+        return e;
+    }
+
+    /** Inicio › Actividad reciente: from which área to which, its new número, and then «Recibido». */
+    private static GuiaEscena actividadReciente() {
+        GuiaEscena e = new GuiaEscena("una transferencia dice de qué área a cuál se fue el bien, su número nuevo y cuándo ya lo recibieron");
+        e.texto(12, 0, 200, "Actividad reciente", 11, true, TINTA);
+        e.caja(8, 22, 396, 46, "white", "#E2E8F0", 10);
+        e.bien(16, 29, SILLA, "#B56576");
+        Pieza numeros = e.oculto(e.texto(62, 27, 190, "OBR/12 → CUL/08", 11.5, true, GUINDA_D));
+        Pieza deA = e.oculto(e.texto(62, 45, 220, "de Obras Públicas a Cultura", 10, false, GRIS));
+        Pieza falta = e.chip(312, 34, 84, "Por recibir", AMBAR_F, AMBAR), ya = e.oculto(e.chip(312, 34, 84, "Recibido", VERDE_F, VERDE));
+        Pieza alerta = e.oculto(e.chip(12, 88, 250, "Alertas: primero los que no tienen resguardo", "#EEF2F7", TINTA));
+        e.espera(250).aparece(numeros).aparece(deA).late(falta).espera(500)
+            .junto(() -> e.desaparece(falta), () -> e.aparece(ya)).late(ya).espera(300).sube(alerta);
+        return e;
+    }
+
+    private static GuiaEscena contestarAlActualizar() {
+        GuiaEscena e = new GuiaEscena("el área contesta si el bien es suyo, guarda y su avance sube");
+        e.foto(14, 24, 92, 80, SILLA, "#B56576");
+        e.texto(124, 8, 230, "¿Este bien es de tu área?", 11.5, true, TINTA);
+        Pieza si = e.chip(124, 30, 92, "Sí es de mi área", "#EEF2F7", TINTA), m = e.marco(si);
+        e.chip(222, 30, 56, "No es", "#EEF2F7", TINTA);
+        Pieza g = e.boton(124, 68, 96, "Guardar", "mdi2c-content-save-outline", true);
+        Pieza a0 = e.texto(236, 74, 120, "Revisados: 7 de 34", 10.5, false, GRIS), a1 = e.oculto(e.chip(232, 70, 124, "Revisados: 8 de 34", VERDE_F, VERDE));
+        e.clic(si).aparece(m).clic(g).late(g).junto(() -> e.opacidad(a0, 0, 200), () -> e.sube(a1)).late(a1);
         return e;
     }
 

@@ -50,6 +50,8 @@ class OrganigramaTreeBuilder {
     }
 
     private void agregarAvance(HBox header, String area) {
+        // A dirección's secretaría is there only as its heading: «Paso 1 · sin entrar» read as its own (12-dic-2026).
+        if (!SessionManager.isAreaAccessible(area)) return;
         var a = avance.get(area);
         if (a != null) header.getChildren().add(AvanceAreaView.chip(a, alCambiarAvance));
     }

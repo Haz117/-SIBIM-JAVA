@@ -48,11 +48,11 @@ class MainStartupChecks {
 
     void checkVencidosOnStart(Scene scene) {
         DialogUtil.runAsync(
-            () -> productoService.getVencidosProximos(7),
+            () -> productoService.getGarantiasPorAvisar(7),
             vencidos -> {
                 if (!vencidos.isEmpty())
-                    // The list includes garantías that already expired, not only the
-                    // ones about to: say what it counts.
+                    // The list includes garantías that expired in the last 30 days, not
+                    // only the ones about to: say what it counts.
                     NotificacionUtil.advertencia(scene,
                         FormatUtils.plural(vencidos.size(), "bien", "bienes") + " con garantía vencida o por vencer en 7 días — revisa Alertas");
             },
