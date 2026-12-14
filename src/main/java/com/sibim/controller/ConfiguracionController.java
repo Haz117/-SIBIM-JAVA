@@ -516,7 +516,8 @@ public class ConfiguracionController {
                 if (configCard != null) AnimationUtils.statCardPop(configCard);
             },
             e -> NotificacionUtil.error(configCard != null ? configCard.getScene() : null,
-                e instanceof IllegalArgumentException ? e.getMessage() : "No se pudo guardar la configuración")
+                e instanceof IllegalArgumentException ? e.getMessage()
+                    : "No se pudo guardar la configuración. " + com.sibim.util.MensajeError.de(e))
         );
     }
 

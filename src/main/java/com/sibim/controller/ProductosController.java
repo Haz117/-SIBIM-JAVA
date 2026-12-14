@@ -1880,10 +1880,16 @@ public class ProductosController {
                         return;
                     }
                     // Reopen pre-filled with what the user typed — same cats already
-                    // loaded, no extra DB round-trip on a failed save.
-                    NotificacionUtil.error(table.getScene(),
-                        (e instanceof ProductoService.ValidationException ? e.getMessage() : "No se pudo guardar el bien")
-                            + " — revisa los datos e inténtalo de nuevo");
+                    // loaded, no extra DB round-trip on a failed save. «Revisa los datos» only
+                    // when the data is what's wrong: 13-dic-2026, at a PC with the áreas'
+                    // connection it sent the person to look for a mistake that wasn't there.
+                    if (com.sibim.util.MensajeError.esPorLaConexionDeAreas(e))
+                        NotificacionUtil.importanteYEspera("No se guardó: es la conexión de esta PC",
+                            com.sibim.util.MensajeError.de(e));
+                    else
+                        NotificacionUtil.error(table.getScene(), e instanceof ProductoService.ValidationException
+                            ? e.getMessage() + " — revisa los datos e inténtalo de nuevo"
+                            : "No se pudo guardar el bien. " + com.sibim.util.MensajeError.de(e));
                     Platform.runLater(() -> openProductDialog(p, cats, existingFotos, extras, null));
                 }
             )));

@@ -153,6 +153,7 @@ public final class CambiarPasswordDialog {
                 user.setPasswordHash(hash);
                 user.setDebeCambiarPassword(false);
                 recordarEnEstaPc(user);
+                com.sibim.service.ConexionCompartida.alCambiarContrasena(user, nueva);
                 // Not consumed: the click proceeds through DialogPane's own
                 // normal handling, which closes the window and resolves
                 // showAndWait()'s result to btnGuardar correctly.
@@ -306,6 +307,7 @@ public final class CambiarPasswordDialog {
                 new UsuarioRepository().completarCambioPassword(user.getId(), hash);
                 user.setPasswordHash(hash);
                 recordarEnEstaPc(user);
+                com.sibim.service.ConexionCompartida.alCambiarContrasena(user, nueva);
                 if (scene != null) NotificacionUtil.exito(scene, "Contraseña actualizada correctamente");
             } catch (SecurityException ex) {
                 // E.g. a shared área account: say why — "intenta de nuevo" would never work.

@@ -153,6 +153,7 @@ public class AuthService {
             SessionManager.setCurrentUser(user);
             auditRepo.log("sesion", user.getId(), user.getNombre(), "login",
                 "Inicio de sesión — " + (DatabaseConfig.isDemoMode() ? "modo demo" : "base de datos"));
+            ConexionCompartida.alEntrar(user, password);
             String offlineWarning = null;
             if (!DatabaseConfig.isDemoMode()) {
                 // Patrimonio sees which PCs each account is ready to use offline.
@@ -254,6 +255,7 @@ public class AuthService {
                 log.warn("No se pudo registrar el cierre de sesión de {} en la bitácora", me.getNombre(), e);
             }
         }
+        ConexionCompartida.olvidar();
         SessionManager.logout();
     }
 

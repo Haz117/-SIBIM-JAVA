@@ -125,7 +125,7 @@ class ConfigEmailSectionBuilder {
                     "actualizar", "Configuración de alertas por correo actualizada");
                 return null;
             }, v -> NotificacionUtil.exito(scene, "Configuración de email guardada"),
-               e -> NotificacionUtil.error(scene, "No se pudo guardar la configuración de email"));
+               e -> NotificacionUtil.error(scene, "No se pudo guardar la configuración de email. " + com.sibim.util.MensajeError.de(e)));
         });
 
         btnProbarSMTP.setOnAction(ev -> {

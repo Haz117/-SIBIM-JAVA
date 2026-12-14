@@ -79,8 +79,28 @@ public final class ConexionDelEquipo {
 
     /** KEY=VALUE lines of a connection file; comments and blank lines are skipped. */
     public static Map<String, String> leer(Path archivo) throws IOException {
+        return leer(Files.readString(archivo, StandardCharsets.UTF_8));
+    }
+
+    /** The lines of a connection file that are the connection, as they were written: without
+     *  comments nor settings of that PC alone (DB_POOL_MAX…), which other PCs don't want. */
+    public static String soloLaConexion(Path archivo) throws IOException {
+        StringBuilder sb = new StringBuilder();
+        for (String linea : Files.readString(archivo, StandardCharsets.UTF_8).lines().toList()) {
+            String l = linea.strip();
+            if (!l.isEmpty() && l.charAt(0) == '\uFEFF') l = l.substring(1).strip();
+            int igual = l.indexOf('=');
+            if (igual > 0 && DE_LA_CONEXION.contains(l.substring(0, igual).strip())) sb.append(l).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static final java.util.Set<String> DE_LA_CONEXION = java.util.Set.of("DB_URL", "DB_USER", "DB_PASSWORD",
+        "DB_SSL_MODE", "DB_MIGRATE", "SUPABASE_URL", "SUPABASE_ANON_KEY");
+
+    public static Map<String, String> leer(String texto) {
         Map<String, String> valores = new LinkedHashMap<>();
-        for (String linea : Files.readAllLines(archivo, StandardCharsets.UTF_8)) {
+        for (String linea : texto.lines().toList()) {
             String l = linea.strip();
             if (!l.isEmpty() && l.charAt(0) == '﻿') l = l.substring(1).strip();
             if (l.isEmpty() || l.startsWith("#")) continue;

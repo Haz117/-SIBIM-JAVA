@@ -290,9 +290,9 @@ final class TutorialGuias {
     private static Paso conexionDeLaPc() {
         return paso("mdi2l-lan-connect", GUINDA, GUINDA_D, "La conexión de cada computadora", "configuracion", "#btnConexionEquipo",
             "Las computadoras de las áreas entran con su propia conexión: solo pueden hacer lo que un área hace en SIBIM, aunque alguien abra sus archivos",
-            "En cada computadora de Patrimonio, una sola vez: Configuración › «Conexión de esta PC» › «Elegir el archivo de Patrimonio…», eliges el archivo de la USB y vuelves a abrir SIBIM",
-            "Mientras no lo eliges, esa computadora solo consulta, como un área; la ventana dice con qué conexión entra",
-            "El archivo de Patrimonio no se comparte ni se deja en la computadora de un área");
+            "En una computadora de Patrimonio, al entrar como administrador SIBIM pregunta «¿Esta PC es de Patrimonio?»: elige «Es de Patrimonio» y ya guarda tus cambios. Es una sola vez",
+            "Para que lo pregunte, en la computadora de administración se guarda antes la conexión: Configuración › «Conexión de esta PC» › «Guardarla para las demás…»",
+            "Si no lo pregunta, ahí mismo está «Elegir el archivo de Patrimonio…», con el archivo en una USB; ese archivo no se comparte ni se deja en la computadora de un área");
     }
 
     /** 1.0.57: «Equipos por cuenta» with four numbers first, «Errores de equipos» by problem. */

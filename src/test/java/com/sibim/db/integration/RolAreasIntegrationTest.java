@@ -215,6 +215,25 @@ class RolAreasIntegrationTest extends IntegrationTestBase {
         assertEquals("42501", ex.getSQLState());
     }
 
+    /** 13-dic-2026: «quise guardar unos cambios y no me permitía, por ejemplo los PDF de las
+     *  facturas y el color». An administrator at a PC left with the áreas' connection: the base
+     *  refuses the whole ficha, and the message has to say it is the PC, not the data. */
+    @Test
+    void unAdministrador_enUnaPcConLaConexionDeLasAreas_noGuardaLaFicha() throws Exception {
+        DatabaseConfig.setDataSourceForTest(poolAreas);          // Patrimonio's account, the áreas' connection
+        Producto p = new ProductoRepository().findById(BIEN).orElseThrow();
+        p.setColor("ROJO");
+        p.setFacturaUrl("https://ejemplo/" + BIEN + "_factura_a1.pdf");
+        SQLException ex = assertThrows(SQLException.class, () -> new ProductoService().save(p));
+        assertEquals("42501", ex.getSQLState());
+        assertTrue(com.sibim.util.MensajeError.esSinPermiso(new RuntimeException(ex)));
+
+        DatabaseConfig.setDataSourceForTest(dataSource);         // the same account with Patrimonio's
+        new ProductoService().save(p);
+        assertEquals(1, contar("SELECT count(*) FROM products WHERE id = '" + BIEN + "' AND color = 'ROJO' "
+            + "AND factura_url LIKE '%_factura_a1.pdf'"));
+    }
+
     /** 8-dic-2026: a secretaría gives de alta a bien in one of its direcciones from an área's PC:
      *  it gets its número and Patrimonio its notice. */
     @Test

@@ -137,9 +137,57 @@ public final class DatabaseConfig {
             dataSource = new HikariDataSource(config);
             motivoSinConexion = null;
         } catch (RuntimeException e) {
+            if (dejarElArchivoPropio(user, e)) {
+                init();
+                return;
+            }
             anotarFalla(e);
             throw e;
         }
+    }
+
+    /** 14-dic-2026: this PC's own file is Patrimonio's and the server no longer takes its password
+     *  (it was changed): SIBIM goes on with the installer's, the áreas', so an administrator can sign
+     *  in and be given the new one (ConexionCompartida). Until then that file isn't read. */
+    private static volatile boolean archivoPropioRechazado;
+
+    private static boolean dejarElArchivoPropio(String user, Throwable e) {
+        java.nio.file.Path instalada = archivoDelInstalador();
+        if (archivoPropioRechazado || !claveRechazada(e)
+                || ConexionDelEquipo.tipo(user) != ConexionDelEquipo.Tipo.PATRIMONIO
+                || !ConexionDelEquipo.tieneArchivoPropio(archivoPropio())
+                || instalada == null || !java.nio.file.Files.isRegularFile(instalada)) return false;
+        log.warn("El servidor ya no acepta la conexión de Patrimonio de esta PC; se usa la del instalador");
+        archivoPropioRechazado = true;
+        return true;
+    }
+
+    private static boolean claveRechazada(Throwable e) {
+        int i = 0;
+        for (Throwable t = e; t != null && i < 20; t = t.getCause(), i++)
+            if ((t instanceof SQLException s && "28P01".equals(s.getSQLState()))
+                    || String.valueOf(t.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("password authentication failed"))
+                return true;
+        return false;
+    }
+
+    /** Starts using the connection this PC's file has now, without closing SIBIM. What was running
+     *  on the previous one finishes there. If the new one doesn't open, the previous one stays. */
+    public static synchronized void reabrir() {
+        HikariDataSource antes = dataSource;
+        boolean rechazado = archivoPropioRechazado;
+        dataSource = null;
+        archivoPropioRechazado = false;
+        try {
+            init();
+        } catch (RuntimeException e) {
+            dataSource = antes;
+            archivoPropioRechazado = rechazado;
+            throw e;
+        }
+        if (antes != null)
+            java.util.concurrent.CompletableFuture
+                .delayedExecutor(45, java.util.concurrent.TimeUnit.SECONDS).execute(antes::close);
     }
 
     /** Host and port of the server the .env names, for a bare knock on its door while offline
@@ -434,7 +482,7 @@ public final class DatabaseConfig {
         // 1. Production: %APPDATA%\SIBIM\.env  (Windows) or ~/.sibim/.env
         Dotenv candidate = Dotenv.configure().directory(archivoPropio().getParent().toString())
             .ignoreIfMissing().load();
-        if (candidate.get("DB_URL") != null || candidate.get("DB_PASSWORD") != null)
+        if (!archivoPropioRechazado && (candidate.get("DB_URL") != null || candidate.get("DB_PASSWORD") != null))
             return candidate;
 
         // 2. The configuration bundled with the installed app. A PC's own

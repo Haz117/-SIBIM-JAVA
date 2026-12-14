@@ -628,7 +628,7 @@ public class CategoriasController {
                 table.getSelectionModel().select(c);
                 table.scrollTo(c);
             },
-            ex -> NotificacionUtil.error(table.getScene(), "No se pudo guardar la categoría")
+            ex -> NotificacionUtil.error(table.getScene(), "No se pudo guardar la categoría. " + com.sibim.util.MensajeError.de(ex))
         ));
     }
 

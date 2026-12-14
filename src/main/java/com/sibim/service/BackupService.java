@@ -59,10 +59,14 @@ public class BackupService {
     /** Tables deliberately left out: migration bookkeeping, transient login
      *  counters, the published installers (~110 MB each, regenerable), the
      *  log of which PC each account signed in on (it describes the PCs, not
-     *  the inventory — see {@link #DEPENDIENTES_EXCLUIDAS}) and the PCs' errors. */
+     *  the inventory — see {@link #DEPENDIENTES_EXCLUIDAS}), the PCs' errors and
+     *  Patrimonio's connection for its other PCs (V44: a key, not the inventory).
+     *  A restore empties this last one on purpose — the accounts it brings may have
+     *  another password or role — and the administration PC makes it again when an
+     *  administrator signs in (ConexionCompartida). */
     public static final Set<String> TABLAS_EXCLUIDAS = Set.of(
         "flyway_schema_history", "schema_version", "login_attempts",
-        "actualizaciones", "actualizacion_partes", "accesos_equipo", "errores_equipo");
+        "actualizaciones", "actualizacion_partes", "accesos_equipo", "errores_equipo", "conexion_patrimonio");
 
     /** The audit trail is append-only: a restore never deletes it, it only
      *  adds back the entries the backup has that the database lost — so the

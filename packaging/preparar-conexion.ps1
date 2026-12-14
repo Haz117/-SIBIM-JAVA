@@ -158,8 +158,8 @@ if ($RenovarPatrimonio) {
     Write-Host "  Antes revisa en SIBIM: Configuracion -> Usuarios -> Equipos por cuenta." -ForegroundColor DarkGray
     Write-Host "  - Ninguna computadora debe decir 'sin dato todavia' (las que no se actualizaron" -ForegroundColor DarkGray
     Write-Host "    se quedarian sin conexion y habria que instalarles SIBIM a mano)." -ForegroundColor DarkGray
-    Write-Host "  - Las de 'Con la conexion de Patrimonio' dejan de conectarse hasta que elijan el" -ForegroundColor DarkGray
-    Write-Host "    archivo nuevo: Configuracion -> Conexion de esta PC -> Elegir el archivo de Patrimonio." -ForegroundColor DarkGray
+    Write-Host "  - Las de 'Con la conexion de Patrimonio' quedan como PC de area hasta que entre un" -ForegroundColor DarkGray
+    Write-Host "    administrador (con 1.0.61 o mas nueva; una anterior se queda sin conexion)." -ForegroundColor DarkGray
     Write-Host ""
     $seguir = Read-Host "  Continuar? [s/N]"
     if ($seguir -notin @("s", "S")) { Write-Host "  Cancelado. No se cambio nada."; exit 0 }
@@ -182,8 +182,9 @@ if ($RenovarPatrimonio) {
     [IO.File]::WriteAllLines($Patrimonio, [string[]]$lineas, $Utf8)
     Write-Host ""
     Write-Host "  Escrito packaging\conexion-patrimonio.env con la contrasena nueva." -ForegroundColor Green
-    Write-Host "  Lleva packaging\conexion-patrimonio.env en una USB a cada PC de Patrimonio:" -ForegroundColor Yellow
-    Write-Host "  Configuracion -> Conexion de esta PC -> Elegir el archivo de Patrimonio." -ForegroundColor Yellow
+    Write-Host "  Ahora, en SIBIM de ESTA PC: Configuracion -> Conexion de esta PC -> Guardarla para las demas," -ForegroundColor Yellow
+    Write-Host "  elige packaging\conexion-patrimonio.env y escribe la contrasena de cada administrador." -ForegroundColor Yellow
+    Write-Host "  Cada PC de Patrimonio (1.0.61 o mas nueva) la recibe al entrar como administrador." -ForegroundColor Yellow
     exit 0
 }
 
@@ -195,7 +196,7 @@ if ($anterior["DB_USER"] -and $anterior["DB_USER"] -ne $DbUser) {
     if ($anterior["DB_USER"].StartsWith("sibim_app") -and -not (Test-Path $Patrimonio)) {
         Copy-Item $EnvFile $Patrimonio
         Write-Host "  La conexion de Patrimonio (sibim_app) quedo en packaging\conexion-patrimonio.env." -ForegroundColor Green
-        Write-Host "  Llevala en una USB a cada PC de Patrimonio: en SIBIM, Configuracion -> Conexion de esta PC." -ForegroundColor DarkGray
+        Write-Host "  En SIBIM de esta PC: Configuracion -> Conexion de esta PC -> Guardarla para las demas (sin USB)." -ForegroundColor DarkGray
     }
     $anterior.Remove("DB_PASSWORD")
 }

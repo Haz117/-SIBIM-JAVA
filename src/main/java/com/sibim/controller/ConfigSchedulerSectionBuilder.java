@@ -126,7 +126,7 @@ class ConfigSchedulerSectionBuilder {
                     "actualizar", "Configuración de reportes programados actualizada");
                 return null;
             }, v -> NotificacionUtil.exito(scene, "Configuración de reportes guardada"),
-               e -> NotificacionUtil.error(scene, "No se pudo guardar la configuración de reportes"));
+               e -> NotificacionUtil.error(scene, "No se pudo guardar la configuración de reportes. " + com.sibim.util.MensajeError.de(e)));
         });
 
         // To see what will come out, and where, without waiting for the day.

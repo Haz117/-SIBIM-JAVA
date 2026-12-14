@@ -42,6 +42,19 @@ class MensajeErrorTest {
         assertEquals(MensajeError.GENERICO, MensajeError.de(null));
     }
 
+    /** 13-dic-2026: an administrator read «revisa los datos» when the PC had the áreas'
+     *  connection. Only that case names the connection; an área's account keeps the usual one. */
+    @Test
+    void sinPermiso_enUnaPcConLaConexionDeLasAreas_diceQueEsLaPc() {
+        assertEquals(MensajeError.CONEXION_DE_AREAS, MensajeError.sinPermiso(true, true));
+        assertEquals(MensajeError.SIN_PERMISO, MensajeError.sinPermiso(true, false));
+        assertEquals(MensajeError.SIN_PERMISO, MensajeError.sinPermiso(false, true));
+        assertTrue(MensajeError.CONEXION_DE_AREAS.contains("Conexión de esta PC"));
+        assertTrue(MensajeError.esSinPermiso(new RuntimeException(new SQLException("ERROR: permission denied", "42501"))));
+        assertFalse(MensajeError.esSinPermiso(new SQLException("I/O error", "08006")));
+        assertFalse(MensajeError.esSinPermiso(null));
+    }
+
     /** A trigger's RAISE EXCEPTION is SIBIM speaking: its first line, without "ERROR:". */
     @Test
     void elAvisoDeUnTrigger_seQuedaSuPrimeraLinea() {

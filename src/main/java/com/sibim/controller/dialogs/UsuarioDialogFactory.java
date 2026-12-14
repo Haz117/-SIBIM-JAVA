@@ -179,12 +179,13 @@ public final class UsuarioDialogFactory {
                         // Resetting your own password from here must not end your own session.
                         Usuario yo = com.sibim.session.SessionManager.getCurrentUser();
                         if (yo != null && existing.getId().equals(yo.getId())) yo.setPasswordHash(hash);
+                        com.sibim.service.ConexionCompartida.alCambiarContrasena(existing, fPassword.getText());
                     },
                     () -> {
                         NotificacionUtil.exito(ownerScene, "Contraseña actualizada correctamente");
                         onSaved.accept(null);
                     },
-                    e -> NotificacionUtil.error(ownerScene, "No se pudo guardar el usuario")
+                    e -> NotificacionUtil.error(ownerScene, "No se pudo guardar el usuario. " + com.sibim.util.MensajeError.de(e))
                 );
             } else {
                 DialogUtil.runAsync(
@@ -219,6 +220,8 @@ public final class UsuarioDialogFactory {
                                 !com.sibim.service.CuentasAreaService.CARGO_COMPARTIDA.equals(u.getCargo()));
                         }
                         repo.save(u);
+                        if (!fPassword.getText().isBlank())
+                            com.sibim.service.ConexionCompartida.alCambiarContrasena(u, fPassword.getText());
                         return u;
                     },
                     u -> {
@@ -230,7 +233,7 @@ public final class UsuarioDialogFactory {
                         if (e instanceof IllegalStateException) {
                             NotificacionUtil.advertencia(ownerScene, com.sibim.util.MensajeError.de(e));
                         } else {
-                            NotificacionUtil.error(ownerScene, "No se pudo guardar el usuario");
+                            NotificacionUtil.error(ownerScene, "No se pudo guardar el usuario. " + com.sibim.util.MensajeError.de(e));
                         }
                     }
                 );
