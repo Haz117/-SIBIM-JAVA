@@ -152,7 +152,7 @@ class ProductosTableManager {
     void setup() {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         // 4-dic-2026, «A»: the photo inside the bien, with its categoría's icon in a corner.
-        ProductosCeldas.bien(colNombre, thumbnailCache, log, !com.sibim.session.Permisos.veValores());
+        ProductosCeldas.bien(colNombre, thumbnailCache, log, !com.sibim.session.Permisos.veValores(), () -> verSiacor.getAsBoolean());
         ProductosColumnSetup.configureCodigo(colCodigo);
         ProductosCeldas.categoria(colCategoria);
         ProductosCeldas.quien(colResguardante, enResguardo);
@@ -288,6 +288,11 @@ class ProductosTableManager {
     private Runnable onClearFilters = () -> {};
 
     void setOnClearFilters(Runnable r) { this.onClearFilters = r; }
+
+    /** Whether the list is of those with clave SIACOR: then each says its own. */
+    private java.util.function.BooleanSupplier verSiacor = () -> false;
+
+    void setVerSiacor(java.util.function.BooleanSupplier ver) { this.verSiacor = ver; }
 
     /** Shows the pulsing skeleton in the table; skeletonPulse is stopped by the
      *  controller once real data arrives. */

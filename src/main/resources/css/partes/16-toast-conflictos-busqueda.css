@@ -62,12 +62,12 @@
    SEARCH PALETTE DIALOG (Ctrl+K)
    ═══════════════════════════════════════════════════════════════════ */
 .search-palette-pane {
-    -fx-background-color: -fx-base;
+    -fx-background-color: white;
     -fx-padding: 0;
 }
 .search-palette-header {
     -fx-padding: 12 16 12 16;
-    -fx-background-color: -fx-base;
+    -fx-background-color: white;
 }
 .search-palette-field {
     -fx-font-size: 15px;
@@ -114,6 +114,17 @@
 .palette-nav-icon {
     -fx-icon-size: 16;
     -fx-icon-color: sibim-indigo;
+}
+/* What a bien was found by when its name doesn't say it («Placas …», «Serie …»). */
+.palette-por-que {
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: sibim-indigo;
+}
+.palette-ver-todos {
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-text-fill: sibim-indigo;
 }
 .batch-reponer-row {
     -fx-padding: 8 4 8 4;

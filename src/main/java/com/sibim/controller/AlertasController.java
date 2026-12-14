@@ -395,11 +395,8 @@ public class AlertasController implements Refreshable {
 
     private List<Producto> filter(List<Producto> source, String q) {
         if (q.isBlank()) return source;
-        return source.stream()
-            .filter(p -> p.getNombre().toLowerCase().contains(q)
-                      || p.getCodigo().toLowerCase().contains(q)
-                      || (p.getArea() != null && p.getArea().toLowerCase().contains(q)))
-            .toList();
+        com.sibim.util.Busqueda b = com.sibim.util.Busqueda.de(q);
+        return source.stream().filter(p -> b.enBien(p) || b.en(p.getArea())).toList();
     }
 
     private void updateSumCards() {

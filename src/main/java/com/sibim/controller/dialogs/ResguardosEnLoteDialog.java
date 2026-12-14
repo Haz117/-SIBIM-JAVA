@@ -179,6 +179,7 @@ public final class ResguardosEnLoteDialog {
         enlaces.setAlignment(Pos.CENTER_LEFT);
 
         VBox izquierda = new VBox(8, TransferenciaArrastreDialog.paso(1, "Marca a las personas"), tipos, aLosSuyos, buscar, enlaces, lista);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         izquierda.getStyleClass().add("trf-panel");
         izquierda.setPrefWidth(430);
         izquierda.setMinWidth(340);

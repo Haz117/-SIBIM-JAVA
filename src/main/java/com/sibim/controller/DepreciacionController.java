@@ -412,16 +412,14 @@ public class DepreciacionController {
     }
 
     private void aplicarFiltro() {
-        String q = searchField.getText() == null ? "" : searchField.getText().toLowerCase();
+        String q = searchField.getText() == null ? "" : searchField.getText();
+        com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(q);
         String area = areaFilter.getValue();
         List<Producto> mostrar = conDepreciacion.stream()
             .filter(p -> !filtroSoloTotalmente
                 || (p.getPorcentajeDepreciado() != null && p.getPorcentajeDepreciado() >= 100))
             .filter(p -> area == null || area.equals(p.getArea()))
-            .filter(p -> q.isBlank()
-                || p.getNombre().toLowerCase().contains(q)
-                || (p.getCategoriaNombre() != null && p.getCategoriaNombre().toLowerCase().contains(q))
-                || (p.getArea() != null && p.getArea().toLowerCase().contains(q)))
+            .filter(p -> busca.enBien(p) || busca.en(p.getNombre(), p.getCategoriaNombre(), p.getArea()))
             .toList();
         table.setItems(FXCollections.observableArrayList(mostrar));
         AnimationUtils.staggerTableRows(table);

@@ -150,6 +150,17 @@ public class MovimientoService {
         return registrar(productoId, TipoMovimiento.AJUSTE, nuevoStock, motivo, referencia, null, expectedStockAnterior, false);
     }
 
+    /** Why bienes change of área, as they are written in the inventory. */
+    public static final List<String> MOTIVOS = List.of("REASIGNACIÓN", "CAMBIO DE OFICINA", "COMODATO");
+
+    /** «reasignacion», «REASIGNACIÒN»: the same motivo typed four ways (14-dic-2026: 43 transfers),
+     *  each its own when looking for it or counting. Any other text stays as typed. */
+    public static String motivoComoSiempre(String motivo) {
+        if (motivo == null) return null;
+        String clave = CalidadDatosService.claveTexto(motivo);
+        return MOTIVOS.stream().filter(m -> CalidadDatosService.claveTexto(m).equals(clave)).findFirst().orElse(motivo);
+    }
+
     static final String SOLO_ADMIN_MOVIMIENTOS =
         "Solo el administrador (Patrimonio) registra movimientos. Tu área puede actualizar los datos "
         + "de los bienes que tiene asignados.";
@@ -229,7 +240,7 @@ public class MovimientoService {
         m.setStockAnterior(producto.getStockActual());
         m.setStockNuevo(stockNuevo);
         if (tipo == TipoMovimiento.TRANSFERENCIA) m.setAreaDestino(areaDestino);
-        m.setMotivo(motivo);
+        m.setMotivo(tipo == TipoMovimiento.TRANSFERENCIA ? motivoComoSiempre(motivo) : motivo);
         m.setReferencia(referencia);
         var session = SessionManager.getCurrentUser();
         if (session == null) throw new IllegalStateException("No hay sesión activa");

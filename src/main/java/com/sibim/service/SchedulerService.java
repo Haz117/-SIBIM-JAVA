@@ -62,6 +62,9 @@ public class SchedulerService {
             if (LocalTime.now().getHour() < HORA_INICIO) return;
             if (DatabaseConfig.isDemoMode() || DatabaseConfig.isOfflineMode()) return;
             if (!com.sibim.session.SessionManager.isAdmin()) return;
+            // With the áreas' connection the day can't even be claimed (13-dic-2026: an error an hour
+            // in «Errores de equipos»): Patrimonio's own PC does it.
+            if (DatabaseConfig.esConexionDeAreas()) return;
 
             ConfiguracionRepository config = new ConfiguracionRepository();
             LocalDate hoyAvisos = LocalDate.now();

@@ -183,12 +183,11 @@ public final class ProductoBajasDialog {
         TextField searchField = new TextField();
         searchField.setPromptText("Buscar por nombre, código o área…");
         searchField.getStyleClass().add("search-field");
-        FontIcon searchIcon = new FontIcon("mdi2m-magnify");
-        searchIcon.getStyleClass().add("search-icon");
-        HBox searchBar = new HBox(8, searchIcon, searchField);
+        HBox searchBar = new HBox(8, searchField);
         searchBar.setAlignment(Pos.CENTER_LEFT);
         searchBar.setPadding(new Insets(10, 14, 6, 14));
         HBox.setHgrow(searchField, Priority.ALWAYS);
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
 
         // ── list container ───────────────────────────────────────────────────
         VBox list = new VBox(8);
@@ -218,21 +217,18 @@ public final class ProductoBajasDialog {
 
         // ── filter logic ─────────────────────────────────────────────────────
         searchField.textProperty().addListener((obs, old, query) -> {
-            String q = query == null ? "" : query.strip().toLowerCase();
+            com.sibim.util.Busqueda q = com.sibim.util.Busqueda.de(query);
             int visible = 0;
             for (int i = 0; i < bajas.size(); i++) {
                 Producto p  = bajas.get(i);
                 HBox    row = rows.get(i);
-                boolean match = q.isEmpty()
-                    || p.getNombre().toLowerCase().contains(q)
-                    || p.getCodigo().toLowerCase().contains(q)
-                    || (p.getArea() != null && p.getArea().toLowerCase().contains(q));
+                boolean match = q.enBien(p) || q.en(p.getArea());
                 row.setVisible(match);
                 row.setManaged(match);
                 if (match) visible++;
             }
-            noMatchLabel.setVisible(!q.isEmpty() && visible == 0);
-            noMatchLabel.setManaged(!q.isEmpty() && visible == 0);
+            noMatchLabel.setVisible(!q.vacia() && visible == 0);
+            noMatchLabel.setManaged(!q.vacia() && visible == 0);
         });
 
         ScrollPane scroll = new ScrollPane(list);

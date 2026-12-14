@@ -246,6 +246,7 @@ public class ConfiguracionController {
             setupUsersTable();
             loadUsers();
             if (userSearchField != null) {
+                com.sibim.util.ConIconos.campo(userSearchField, "mdi2m-magnify");
                 userSearchField.textProperty().addListener((obs, o, n) -> {
                     if (btnClearUserSearch != null) btnClearUserSearch.setVisible(!n.isBlank());
                     applyUserFilter();
@@ -679,17 +680,9 @@ public class ConfiguracionController {
     }
 
     private void applyUserFilter() {
-        String q = userSearchField != null ? userSearchField.getText().toLowerCase().trim() : "";
-        if (q.isBlank()) {
-            usersTable.getItems().setAll(allUsers);
-        } else {
-            usersTable.getItems().setAll(allUsers.stream()
-                .filter(u -> (u.getNombre()   != null && u.getNombre().toLowerCase().contains(q))
-                          || (u.getUsername() != null && u.getUsername().toLowerCase().contains(q))
-                          || (u.getCargo()    != null && u.getCargo().toLowerCase().contains(q))
-                          || (u.getArea()     != null && u.getArea().toLowerCase().contains(q)))
-                .toList());
-        }
+        com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(userSearchField != null ? userSearchField.getText() : "");
+        usersTable.getItems().setAll(allUsers.stream()
+            .filter(u -> busca.en(u.getNombre(), u.getUsername(), u.getCargo(), u.getArea())).toList());
         AnimationUtils.staggerTableRows(usersTable);
     }
 

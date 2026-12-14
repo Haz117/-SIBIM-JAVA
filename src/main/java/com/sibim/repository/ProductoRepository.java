@@ -9,6 +9,7 @@ import com.sibim.model.Producto;
 import com.sibim.model.enums.EstadoProducto;
 import com.sibim.model.enums.UnidadMedida;
 import com.sibim.session.SessionManager;
+import com.sibim.util.Busqueda;
 import com.sibim.util.ProductoUtils;
 
 import java.math.BigDecimal;
@@ -89,6 +90,15 @@ public class ProductoRepository {
     private static final String ANTERIOR_SQL = "REGEXP_REPLACE(LOWER(COALESCE(SUBSTRING(p.descripcion FROM '"
         + ProductoUtils.INVENTARIO_ANTERIOR_REGEX + "'), '')), '\\s', '', 'g')";
 
+    private static final String PLACAS_SQL = "SUBSTRING(p.descripcion FROM '" + ProductoUtils.PLACAS_REGEX + "')";
+    /** Where the search looks ({@link Busqueda#enBien} says the same of the other lists). */
+    private static final String BUSCA_EN = Like.unidos("p.nombre", "p.codigo", "p.proveedor", "p.ubicacion", "p.resguardante",
+        "p.marca", "p.modelo", "p.numero_serie", "p.numero_factura", "p.folio_fiscal", "p.clave_siacor", "p.no_motor",
+        "p.no_tarjeta_circulacion", "p.no_poliza_seguro");
+    private static final String BUSCA_PALABRAS = Like.unidos(BUSCA_EN, "p.area", "p.color", PLACAS_SQL);
+    private static final String SIN_SIGNOS = "REGEXP_REPLACE(" + Like.plano("CONCAT_WS('|', p.codigo, p.numero_serie, "
+        + "p.numero_factura, p.folio_fiscal, " + PLACAS_SQL + ")") + ", '[^a-z0-9|]', '', 'g')";
+
     /** Builds a WHERE clause (with leading space) and populates {@code params}
      *  for all server-side filter queries. */
     private static String buildFiltroWhere(ProductoFiltro f, List<Object> params) {
@@ -101,22 +111,22 @@ public class ProductoRepository {
         if (!f.incluirBaja()) conds.add("p.fecha_baja IS NULL");
         if (f.soloSinEtiquetar()) conds.add("p.etiquetado = FALSE");
         if (f.busqueda() != null && !f.busqueda().isBlank()) {
-            String like = Like.contiene(f.busqueda().toLowerCase());
-            // The factura's number and its folio fiscal too (17-nov-2026), also written without its
-            // spaces or dashes: «A667» finds «A 667», a UUID with or without its dashes.
-            String signos = ProductoUtils.sinSignos(f.busqueda());
-            conds.add("(LOWER(p.nombre) LIKE ? OR LOWER(p.codigo) LIKE ? OR LOWER(p.proveedor) LIKE ? OR LOWER(p.ubicacion) LIKE ? OR LOWER(p.resguardante) LIKE ? OR LOWER(COALESCE(p.marca,'')) LIKE ? OR LOWER(COALESCE(p.modelo,'')) LIKE ? OR LOWER(COALESCE(p.numero_serie,'')) LIKE ?"
-                + " OR LOWER(COALESCE(p.numero_factura,'')) LIKE ? OR LOWER(COALESCE(p.folio_fiscal,'')) LIKE ?"
-                + " OR LOWER(COALESCE(p.clave_siacor,'')) LIKE ?"
-                + (signos.length() >= 3 ? " OR regexp_replace(LOWER(COALESCE(p.numero_factura,'')), '[^a-z0-9]', '', 'g') LIKE ?"
-                    + " OR regexp_replace(LOWER(COALESCE(p.folio_fiscal,'')), '[^a-z0-9]', '', 'g') LIKE ?" : "")
-                + " OR " + ANTERIOR_SQL + " LIKE ?)");
-            params.add(like); params.add(like); params.add(like); params.add(like); params.add(like);
-            params.add(like); params.add(like); params.add(like);
-            params.add(like); params.add(like);
-            params.add(like);   // clave SIACOR (9-dic-2026)
-            if (signos.length() >= 3) { params.add(Like.contiene(signos)); params.add(Like.contiene(signos)); }
-            params.add(Like.contiene(ProductoUtils.sinEspacios(f.busqueda())));
+            // Without accents and with the words in any order (14-dic-2026); the factura's number, its
+            // folio fiscal, the serie, the código and the placas also without their spaces or dashes:
+            // «A667» finds «A 667». The same as Busqueda.enBien, which answers for the other lists.
+            Busqueda b = Busqueda.de(f.busqueda());
+            String algo = Like.busca(b, BUSCA_EN, BUSCA_PALABRAS, params);
+            if (!b.signos().isEmpty()) {
+                algo += " OR " + SIN_SIGNOS + " LIKE ?";
+                params.add(Like.contiene(b.signos()));
+            }
+            if (b.codigo() != null) {
+                algo += " OR UPPER(p.codigo) = ?";
+                params.add(b.codigo());
+            }
+            algo += " OR " + ANTERIOR_SQL + " LIKE ?";
+            params.add(Like.contiene(b.sinEspacios()));
+            conds.add("(" + algo + ")");
         }
         if (f.categoriaId() != null) { conds.add("p.categoria_id = ?"); params.add(f.categoriaId()); }
         if (f.area() != null) { conds.add("p.area = ?"); params.add(f.area()); }
@@ -127,6 +137,8 @@ public class ProductoRepository {
         }
         if (f.desdeReg() != null) { conds.add("p.created_at >= ?"); params.add(Timestamp.valueOf(f.desdeReg().atStartOfDay())); }
         if (f.hastaReg() != null) { conds.add("p.created_at < ?"); params.add(Timestamp.valueOf(f.hastaReg().plusDays(1).atStartOfDay())); }
+        if (f.siacor() != null)
+            conds.add("COALESCE(TRIM(p.clave_siacor), '') " + (f.siacor() == ProductoFiltro.Siacor.CON_CLAVE ? "<>" : "=") + " ''");
         if (f.pendiente() != null) conds.add(condicion(f.pendiente()));
         return conds.isEmpty() ? "" : " WHERE " + String.join(" AND ", conds);
     }
@@ -460,25 +472,16 @@ public class ProductoRepository {
 
     /** In-memory filter for offline/demo mode — mirrors {@link #buildFiltroWhere}. */
     private static List<Producto> applyClientFilters(List<Producto> all, ProductoFiltro f) {
+        Busqueda busca = Busqueda.de(f.busqueda());
         Stream<Producto> stream = all.stream()
-            .filter(p -> f.busqueda() == null || f.busqueda().isBlank()
-                || p.getNombre().toLowerCase().contains(f.busqueda().toLowerCase())
-                || p.getCodigo().toLowerCase().contains(f.busqueda().toLowerCase())
-                || (p.getProveedor() != null && p.getProveedor().toLowerCase().contains(f.busqueda().toLowerCase()))
-                || (p.getUbicacion() != null && p.getUbicacion().toLowerCase().contains(f.busqueda().toLowerCase()))
-                || (p.getResguardante() != null && p.getResguardante().toLowerCase().contains(f.busqueda().toLowerCase()))
-                // Same fields the SQL search covers: offline, a serie or a marca found nothing.
-                || (p.getMarca() != null && p.getMarca().toLowerCase().contains(f.busqueda().toLowerCase()))
-                || (p.getModelo() != null && p.getModelo().toLowerCase().contains(f.busqueda().toLowerCase()))
-                || (p.getNumeroSerie() != null && p.getNumeroSerie().toLowerCase().contains(f.busqueda().toLowerCase()))
-                || (p.getClaveSiacor() != null && p.getClaveSiacor().toLowerCase().contains(f.busqueda().toLowerCase()))
-                || ProductoUtils.facturaContiene(p, f.busqueda())
-                || ProductoUtils.anteriorContiene(p, f.busqueda()))
+            .filter(busca::enBien)
             .filter(p -> f.categoriaId() == null || f.categoriaId().equals(p.getCategoriaId()))
             .filter(p -> f.area() == null || f.area().equals(p.getArea()))
             .filter(p -> f.resguardante() == null || f.resguardante().equals(p.getResguardante()))
             .filter(p -> f.estado() == null || p.getEstado() == f.estado())
-            .filter(p -> !f.soloSinEtiquetar() || !p.isEtiquetado());
+            .filter(p -> !f.soloSinEtiquetar() || !p.isEtiquetado())
+            .filter(p -> f.siacor() == null
+                || (f.siacor() == ProductoFiltro.Siacor.CON_CLAVE) == (p.getClaveSiacor() != null && !p.getClaveSiacor().isBlank()));
         if (f.desdeReg() != null) stream = stream.filter(p -> p.getCreadoEn() != null && !p.getCreadoEn().toLocalDate().isBefore(f.desdeReg()));
         if (f.hastaReg() != null) stream = stream.filter(p -> p.getCreadoEn() != null && !p.getCreadoEn().toLocalDate().isAfter(f.hastaReg()));
         return stream
@@ -573,6 +576,42 @@ public class ProductoRepository {
         }
         List<Producto> results = queryDynamic(sb.toString(), params);
         return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
+    }
+
+    /**
+     * The códigos some bienes had in SIBIM and no longer have, by {@link ProductoUtils#claveCodigo},
+     * with the ids of who had each: changed by a transfer, or on 9-dic-2026 when every área was
+     * numbered again from 01. Of the 1,403 of then, 942 are another bien's now: a paper printed
+     * before leads to the wrong one. The Auditoría, where the change of 9-dic is, is not for the
+     * áreas' connection to read: for them only what the transfers say. Empty offline.
+     */
+    public Map<String, Set<String>> numerosAnteriores() throws SQLException {
+        Map<String, Set<String>> out = new HashMap<>();
+        if (DatabaseConfig.getLocalDataStore() != null) return out;
+        Set<String> accessible = SessionManager.getAccessibleAreas();
+        String deQuien = " JOIN products p ON p.id = v.producto_id WHERE p.fecha_baja IS NULL AND v.codigo IS NOT NULL"
+            + " AND UPPER(TRIM(v.codigo)) <> UPPER(TRIM(p.codigo))" + (accessible != null ? " AND p.area = ANY(?)" : "");
+        anotarAnteriores(out, accessible, "SELECT v.codigo, p.id FROM (SELECT codigo_anterior AS codigo, producto_id FROM movements) v" + deQuien);
+        try {
+            anotarAnteriores(out, accessible, "SELECT v.codigo, p.id FROM (SELECT SUBSTRING(detalle FROM"
+                + " '([A-Z]{2,8}/[0-9]+) → [A-Z]{2,8}/[0-9]+') AS codigo, entidad_id AS producto_id FROM audit_log"
+                + " WHERE entidad = 'producto' AND accion = 'actualizar' AND detalle LIKE '% → %') v" + deQuien);
+        } catch (SQLException e) {
+            if (!"42501".equals(e.getSQLState())) throw e;   // the áreas' connection may only write there
+        }
+        return out;
+    }
+
+    private static void anotarAnteriores(Map<String, Set<String>> out, Set<String> accessible, String sql) throws SQLException {
+        try (Connection c = DatabaseConfig.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            if (accessible != null) ps.setArray(1, c.createArrayOf("text", accessible.toArray(new String[0])));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String clave = ProductoUtils.claveCodigo(rs.getString(1));
+                    if (clave != null) out.computeIfAbsent(clave, k -> new LinkedHashSet<>()).add(rs.getString(2));
+                }
+            }
+        }
     }
 
     /** The bienes (not dados de baja, in the caller's areas) whose old inventory number is

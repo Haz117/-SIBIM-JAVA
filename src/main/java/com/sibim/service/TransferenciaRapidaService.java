@@ -80,6 +80,7 @@ public class TransferenciaRapidaService {
             throw new SecurityException(MovimientoService.SOLO_ADMIN_MOVIMIENTOS);
         if (motivo == null || motivo.isBlank())
             throw new IllegalArgumentException("Escribe el motivo de la transferencia");
+        motivo = MovimientoService.motivoComoSiempre(motivo.trim());
         if (agregarA != null && (!agregarA.isActivo() || !Objects.equals(destino, agregarA.getResguardanteArea())))
             throw new IllegalArgumentException("El resguardo " + agregarA.getNumero() + " no está vigente en " + destino);
         List<Movimiento> hechos = new ArrayList<>();

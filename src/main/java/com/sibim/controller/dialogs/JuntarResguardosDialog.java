@@ -119,6 +119,7 @@ public final class JuntarResguardosDialog {
         VBox.setVgrow(lista, Priority.ALWAYS);
 
         VBox izquierda = new VBox(8, TransferenciaArrastreDialog.paso(1, "Elige a la persona"), buscar, lista);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         izquierda.getStyleClass().add("trf-panel");
         izquierda.setPrefWidth(430);
         izquierda.setMinWidth(340);

@@ -147,8 +147,8 @@ class OrganigramaTreeBuilder {
         }
 
         if (!filter.isBlank()) {
-            boolean nameMatch = parentName.toLowerCase().contains(filter)
-                || children.stream().anyMatch(c -> c.toLowerCase().contains(filter));
+            com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(filter);
+            boolean nameMatch = busca.en(parentName) || children.stream().anyMatch(busca::en);
             if (!nameMatch && !matchesFilter(allAreaProds, filter)) return;
         }
 
@@ -280,7 +280,7 @@ class OrganigramaTreeBuilder {
         for (String child : children) {
             if (accessible != null && !accessible.contains(child)) continue;
             List<Producto> childProds = productosPorArea.getOrDefault(child, List.of());
-            if (!filter.isBlank() && !child.toLowerCase().contains(filter)
+            if (!filter.isBlank() && !com.sibim.util.Busqueda.de(filter).en(child)
                     && !matchesFilter(childProds, filter)) continue;
             if (filter.isBlank() && isEmptyArea(child) && !isOwnArea(child)) continue;
 
@@ -479,9 +479,8 @@ class OrganigramaTreeBuilder {
     }
 
     private boolean matchesFilter(List<Producto> prods, String filter) {
-        return prods.stream().anyMatch(p ->
-            p.getNombre().toLowerCase().contains(filter)
-            || (p.getCodigo() != null && p.getCodigo().toLowerCase().contains(filter)));
+        com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(filter);
+        return prods.stream().anyMatch(p -> busca.en(p.getNombre(), p.getCodigo()));
     }
 
     private boolean anyAccessible(Set<String> accessible, List<String> areas) {

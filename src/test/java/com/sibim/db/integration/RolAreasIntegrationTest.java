@@ -234,6 +234,45 @@ class RolAreasIntegrationTest extends IntegrationTestBase {
             + "AND factura_url LIKE '%_factura_a1.pdf'"));
     }
 
+    /** 13-dic-2026, «Errores de equipos»: at that same PC, Préstamos and Comodatos didn't load («permission
+     *  denied»), because each began by marking the ones past their date, a write the áreas' user can't do. */
+    @Test
+    void unAdministrador_enUnaPcConLaConexionDeLasAreas_siVePrestamosYComodatos(@org.junit.jupiter.api.io.TempDir Path pc) throws Exception {
+        Files.writeString(pc.resolve("sibim.env"), "DB_URL=jdbc:postgresql://localhost:5432/x\nDB_USER=sibim_areas.ref\n");
+        String antes = System.getProperty("sibim.config.dir");
+        System.setProperty("sibim.config.dir", pc.toString());
+        try {
+            DatabaseConfig.setDataSourceForTest(poolAreas);
+            assertTrue(DatabaseConfig.esConexionDeAreas());
+            assertEquals(0, new com.sibim.service.PrestamoService().actualizarVencidos());
+            assertEquals(0, new com.sibim.service.ComodatoService().actualizarVencidos());
+            assertNotNull(new com.sibim.service.PrestamoService().getAll());
+            assertNotNull(new com.sibim.service.ComodatoService().getAll());
+        } finally {
+            if (antes == null) System.clearProperty("sibim.config.dir"); else System.setProperty("sibim.config.dir", antes);
+            DatabaseConfig.setDataSourceForTest(dataSource);
+        }
+    }
+
+    /** 14-dic-2026: who hasn't entered yet, and the user name its reminder says. */
+    @Test
+    void areasSinEntrar_yElUsuarioDeSuCuenta() throws Exception {
+        var sv = new com.sibim.service.AvanceAreasService();
+        List<Producto> bienes = List.of(bien("s1", AREA), bien("s2", AREA), bien("s3", "Archivo Municipal"));
+        try (Connection c = dataSource.getConnection(); Statement st = c.createStatement()) {
+            st.execute("INSERT INTO users (id, username, password, nombre, cargo, role, area, activo) VALUES "
+                + "('u-archivo', 'archivo', 'x', 'Archivo Municipal', 'Cuenta compartida del área', 'direccion', 'Archivo Municipal', TRUE), "
+                + "('u-persona', 'ana', 'x', 'Ana', 'Auxiliar', 'direccion', 'Dirección de Cultura', TRUE) ON CONFLICT DO NOTHING");
+            assertEquals("archivo", sv.usuarioDe("Archivo Municipal"));
+            assertNull(sv.usuarioDe("Dirección de Cultura"), "la de una persona no es la del área");
+            st.execute("DELETE FROM accesos_equipo WHERE user_id IN (SELECT id FROM users WHERE area IN ('" + AREA + "', 'Archivo Municipal'))");
+            assertEquals(2, sv.areasSinEntrar(bienes));
+            st.execute("INSERT INTO accesos_equipo (user_id, equipo, ultimo_acceso) VALUES ('u-archivo', 'PC-ARCHIVO', now())");
+            assertEquals(1, sv.areasSinEntrar(bienes));
+            st.execute("DELETE FROM users WHERE id IN ('u-archivo', 'u-persona')");
+        }
+    }
+
     /** 8-dic-2026: a secretaría gives de alta a bien in one of its direcciones from an área's PC:
      *  it gets its número and Patrimonio its notice. */
     @Test

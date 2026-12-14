@@ -361,6 +361,12 @@ public class CalidadDatosService {
         }
     }
 
+    /** «Están bien así»: that name isn't asked about again while its bienes keep those years. */
+    public void dejarVidasUtiles(VidaUtilDeIguales.Grupo g) throws SQLException {
+        soloPatrimonio();
+        config.set(VidaUtilDeIguales.claveDe(g), "1");
+    }
+
     public void marcarDistintas(List<Resguardante> variantes) throws SQLException {
         soloPatrimonio();
         // Each spelling: ones that only look alike have more than one.
@@ -1436,6 +1442,9 @@ public class CalidadDatosService {
             "Unirlos", "productos", "proveedores");
         agregar(out, CostoDeSuCompra.cuantos(CostoDeSuCompra.grupos(bienes)),
             "bien con otro costo que sus iguales de la misma compra (a unos les falta el IVA)", "bienes con otro costo que sus iguales de la misma compra (a unos les falta el IVA)", "Revisarlos", "productos", "costos");
+        // 14-dic-2026: no bien is without vida útil any more, and 27 names have two.
+        agregar(out, VidaUtilDeIguales.grupos(bienes, config).size(),
+            "nombre con bienes iguales de distinta vida útil", "nombres con bienes iguales de distinta vida útil", "Revisarlos", "productos", "vidaiguales");
         // 24-nov-2026: four cards (MUEBLE, the 15 %, the folio in «Factura», the color of the name) waited
         // while 441 MUEBLE and 174 residuals were typed by hand: one card, one window, each undone apart.
         List<LoSeguro.Propuesta> seguro = LoSeguro.proponer(bienes);
@@ -1456,6 +1465,9 @@ public class CalidadDatosService {
         agregar(out, facturas.size(), (facturas.size() == 1 ? "factura a la que le falta" : "facturas a las que les falta") + " proveedor, fecha o folio fiscal ("
                 + com.sibim.util.FormatUtils.plural(facturas.stream().mapToInt(CompletarPorFactura.Factura::incompletos).sum(), "bien", "bienes") + ")",
             "Completar por factura", "productos", "porfactura");
+        // 14-dic-2026: the PDFs were being put one bien at a time; a folder of them goes in at once.
+        agregar(out, FacturasDeCarpeta.sinPdf(bienes), "factura sin su PDF guardado", "facturas sin su PDF guardado",
+            "Leerlas de una carpeta", "productos", "facturascarpeta");
         // 24-nov-2026: a week of «Cambiar datos» a name at a time (610 bienes in 20 rounds).
         List<CompletarPorGrupos.Grupo> grupos = CompletarPorGrupos.grupos(bienes);
         agregar(out, grupos.size(), (grupos.size() == 1 ? "grupo" : "grupos") + " de bienes con el mismo nombre ("

@@ -21,7 +21,8 @@ public final class NavigationContext {
 
     private static String pendingBusqueda;
 
-    /** Set before navigating to Bienes to open on this search (a person's bienes). */
+    /** Set before navigating to Bienes to open on this search (a person's bienes), or to Resguardos
+     *  and Préstamos to open on that folio with its detail. */
     public static void setPendingBusqueda(String texto) { pendingBusqueda = texto; }
 
     /** Reads and clears it; null when none. */

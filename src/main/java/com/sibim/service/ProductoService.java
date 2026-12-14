@@ -311,6 +311,22 @@ public class ProductoService {
         return productoRepo.findByCodigo(codigo);
     }
 
+    /** See {@link ProductoRepository#numerosAnteriores()}. */
+    public java.util.Map<String, java.util.Set<String>> numerosAnteriores() throws SQLException {
+        return productoRepo.numerosAnteriores();
+    }
+
+    /** The bienes that had this número in SIBIM before and have another now; none when {@code escrito}
+     *  is not a número. */
+    public List<Producto> tuvieronElNumero(String escrito) throws SQLException {
+        String clave = com.sibim.util.ProductoUtils.claveCodigo(escrito);
+        if (clave == null) return List.of();
+        List<Producto> out = new java.util.ArrayList<>();
+        for (String id : productoRepo.numerosAnteriores().getOrDefault(clave, java.util.Set.of()))
+            productoRepo.findById(id).ifPresent(out::add);
+        return out;
+    }
+
     /** The bienes whose old inventory number is {@code leido} — the label still stuck on them. */
     public List<Producto> findByInventarioAnterior(String leido) throws SQLException {
         return productoRepo.findByInventarioAnterior(leido);

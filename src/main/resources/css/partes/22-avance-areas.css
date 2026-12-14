@@ -281,6 +281,7 @@
 }
 .revisar-paso .avance-pista { -fx-background-color: sibim-slate-100; }
 .revisar-codigo { -fx-font-family: "Consolas", "Courier New", monospace; -fx-font-size: 12px; -fx-text-fill: sibim-slate-700; }
+.revisar-persona { -fx-font-size: 12px; }
 .revisar-bien-nombre { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: sibim-slate-950; }
 .revisar-bien-detalle { -fx-font-size: 11px; -fx-text-fill: sibim-slate-500; }
 .revisar-tabla .table-row-cell.revisar-fila-marcada { -fx-background-color: #FBEFF3; }

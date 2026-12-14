@@ -84,6 +84,7 @@ public final class SelectorDeBienes extends VBox {
         resumen.setId("resumenBienes");
 
         getChildren().addAll(buscar, lista, resumen);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         filtrar();
         actualizar();
     }

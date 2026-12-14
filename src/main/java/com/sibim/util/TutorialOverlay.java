@@ -181,6 +181,7 @@ public final class TutorialOverlay {
         pie.setPadding(new Insets(10, 18, 14, 18));
 
         VBox cuerpo = new VBox(8, buscar, scroll);
+        ConIconos.campo(buscar, "mdi2m-magnify");
         cuerpo.setPadding(new Insets(0, 14, 0, 18));
         VBox.setVgrow(cuerpo, Priority.ALWAYS);
         VBox card = new VBox(12, header, cuerpo, pie);

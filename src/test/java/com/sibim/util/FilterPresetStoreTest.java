@@ -60,11 +60,12 @@ class FilterPresetStoreTest {
     @Test
     void saveAndLoad_fechasYSinEtiquetar() {
         FilterPresetStore.save(List.of(new FilterPreset("Noviembre", "", null, null, null, "Todos",
-            "2026-11-01", "2026-11-30", Boolean.TRUE)));
+            "2026-11-01", "2026-11-30", Boolean.TRUE, "CON_CLAVE")));
         FilterPreset p = FilterPresetStore.load().get(0);
         assertEquals("2026-11-01", p.desde());
         assertEquals("2026-11-30", p.hasta());
         assertEquals(Boolean.TRUE, p.sinEtiquetar());
+        assertEquals("CON_CLAVE", p.siacor());
     }
 
     /** One saved by an earlier version, without the new fields, still opens. */
@@ -78,6 +79,7 @@ class FilterPresetStoreTest {
         assertEquals("silla", p.search());
         assertNull(p.desde());
         assertNull(p.sinEtiquetar());
+        assertNull(p.siacor());
     }
 
     @Test

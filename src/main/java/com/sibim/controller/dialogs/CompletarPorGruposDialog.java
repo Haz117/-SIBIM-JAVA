@@ -131,6 +131,7 @@ public final class CompletarPorGruposDialog {
         resumen.getStyleClass().add("muted-sm");
         resumen.setMinWidth(Region.USE_PREF_SIZE);
         HBox filtros = new HBox(10, area, falta, buscar, resumen);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         filtros.setAlignment(Pos.CENTER_LEFT);
 
         Label ayuda = new Label("Lo que escribes va solo a los bienes del grupo que no lo tienen; lo que ya viene escrito es lo que "

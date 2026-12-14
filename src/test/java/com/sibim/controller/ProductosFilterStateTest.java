@@ -109,4 +109,15 @@ class ProductosFilterStateTest {
     private static ProductosFilterState state(int page, int size) {
         return new ProductosFilterState(null, null, null, null, null, false, null, null, page, size);
     }
+
+    @Test
+    void siacor_cuentaComoFiltro_yLlegaAlRepositorio() {
+        ProductosFilterState s = new ProductosFilterState(null, null, null, null, null, false, null, null, 0, 20,
+            null, ProductoFiltro.Siacor.CON_CLAVE);
+        assertTrue(s.hasActiveFilters());
+        assertEquals(ProductoFiltro.Siacor.CON_CLAVE, s.toFiltro().siacor());
+        assertEquals(ProductoFiltro.Siacor.CON_CLAVE, s.conPendiente(ProductoFiltro.Pendiente.SIN_FOTO).toFiltro().siacor(),
+            "se queda al cambiar de pestaña");
+        assertNull(state(0, 20).toFiltro().siacor());
+    }
 }

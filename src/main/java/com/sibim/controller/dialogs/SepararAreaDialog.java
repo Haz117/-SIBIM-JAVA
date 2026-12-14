@@ -201,15 +201,13 @@ public final class SepararAreaDialog {
         quitar.getStyleClass().add("btn-secondary");
         quitar.setOnAction(e -> marcados.values().forEach(m -> m.set(false)));
         HBox barra = new HBox(8, tfBuscar, cbMarcar, quitar);
+        com.sibim.util.ConIconos.campo(tfBuscar, "mdi2m-magnify");
         barra.setAlignment(Pos.CENTER_LEFT);
 
         ObservableList<Producto> todos = FXCollections.observableArrayList(bienes);
         FilteredList<Producto> visibles = new FilteredList<>(todos);
         tfBuscar.textProperty().addListener((o, a, b) -> {
-            String q = plano(b);
-            visibles.setPredicate(q.isEmpty() ? null : p -> plano(String.join(" ", Objects.requireNonNullElse(p.getCodigo(), ""),
-                Objects.requireNonNullElse(p.getNombre(), ""), Objects.requireNonNullElse(p.getResguardante(), ""),
-                Objects.requireNonNullElse(p.getUbicacion(), ""))).contains(q));
+            visibles.setPredicate(com.sibim.util.Busqueda.de(b)::enBien);
         });
         TableView<Producto> tabla = new TableView<>(visibles);
         tabla.getStyleClass().add("data-table");

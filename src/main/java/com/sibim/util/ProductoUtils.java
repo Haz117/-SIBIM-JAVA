@@ -74,6 +74,29 @@ public final class ProductoUtils {
         return n.isEmpty() ? null : n;
     }
 
+    private static final java.util.regex.Pattern CODIGO =
+        java.util.regex.Pattern.compile("\\s*(\\p{L}{2,8})\\s*[/-]?\\s*0*([0-9]{1,5})\\s*");
+
+    /** A código as it can be compared however it was written («sop 7», «SOP-07», «SOP/07» are
+     *  «SOP/07», as SIBIM writes them), or null when {@code texto} is not one. */
+    public static String claveCodigo(String texto) {
+        if (texto == null) return null;
+        java.util.regex.Matcher m = CODIGO.matcher(texto);
+        return m.matches() ? m.group(1).toUpperCase(java.util.Locale.ROOT) + "/" + (m.group(2).length() == 1 ? "0" : "") + m.group(2) : null;
+    }
+
+    /** The placas a vehicle's descripción keeps («Placas: AB12345. Estatus: …»), as the search of
+     *  Bienes reads them too. */
+    public static final String PLACAS_REGEX = "[Pp][Ll][Aa][Cc][Aa][Ss]\\s*:\\s*([^.]*)";
+    private static final java.util.regex.Pattern PLACAS = java.util.regex.Pattern.compile(PLACAS_REGEX);
+
+    /** The placas of a vehicle as they are written, or null when its descripción has none. */
+    public static String placas(com.sibim.model.Producto p) {
+        if (p == null || p.getDescripcion() == null) return null;
+        java.util.regex.Matcher m = PLACAS.matcher(p.getDescripcion());
+        return m.find() && !m.group(1).isBlank() ? m.group(1).trim() : null;
+    }
+
     /** Lowercase and without spaces: 28 old numbers were typed "AB- CDE-01". */
     public static String sinEspacios(String texto) {
         return texto == null ? "" : texto.replaceAll("\\s+", "").toLowerCase(java.util.Locale.ROOT);

@@ -168,6 +168,11 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.62 (14-dic-2026)
+        para(GuiaEscenas::buscarComoTeAcuerdes, "Busca como te acuerdes");
+        para(GuiaEscenas::conOSinSiacor, "Los bienes con o sin clave SIACOR");
+        para(GuiaEscenas::avisarALasAreas, "Avísales a las áreas lo que les toca");
+        para(GuiaEscenas::facturasConSuPdf, "Las facturas de una carpeta, con su PDF");
         // 1.0.51 (10-dic-2026): the forms with fields of a trámite, erasing a bien registered by mistake, the logo
         para(GuiaEscenas::abrirFormularios, "1. Abre los formularios");
         para(GuiaEscenas::subirFormulario, "2. Sube el PDF del trámite");
@@ -1783,6 +1788,72 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.62 (14-dic-2026) ──────────────────────────────────────────────────
+
+    /** The words in any order and without accents, and the bien comes with its photo and its número. */
+    private static GuiaEscena buscarComoTeAcuerdes() {
+        GuiaEscena e = new GuiaEscena("se escribe «negra silla», sin importar el orden, y sale el bien con su foto");
+        Campo buscar = e.campo(14, 6, 200, "Buscar en Bienes", "Nombre, serie, placas…");
+        Pieza foto = e.oculto(e.foto(236, 14, 92, 80, SILLA, "#B56576"));
+        Pieza hallado = e.oculto(e.chip(226, 102, 172, "TES/20 · SILLA NEGRA", VERDE_F, VERDE));
+        Pieza placas = e.oculto(e.texto(14, 72, 200, "También por placas, serie o factura", 10, false, GRIS));
+        Pieza anterior = e.oculto(e.texto(14, 92, 200, "y por su número de antes", 10, false, GRIS));
+        e.espera(250).escribe(buscar, "negra silla").sube(foto).sube(hallado).late(hallado)
+            .cascada(200, () -> e.aparece(placas), () -> e.aparece(anterior));
+        return e;
+    }
+
+    /** The list at the end of the tabs leaves only those that have their clave. */
+    private static GuiaEscena conOSinSiacor() {
+        GuiaEscena e = new GuiaEscena("en la lista de SIACOR se elige «Con clave SIACOR» y quedan solo los que ya la tienen");
+        e.chip(14, 8, 84, "Todos", GUINDA, "#FFFFFF");
+        Pieza lista = e.caja(232, 6, 168, 26, "white", LINEA, 12);
+        e.icono(240, 11, "mdi2p-pound", 14, GUINDA);
+        Pieza todos = e.texto(260, 11, 130, "SIACOR: todos", 10.5, true, TINTA);
+        Pieza con = e.oculto(e.texto(260, 11, 130, "Con clave SIACOR", 10.5, true, GUINDA));
+        e.fila(14, 42, 220, "TES/20", "ESCRITORIO", null);
+        Fila sin = e.fila(14, 102, 220, "TES/22", "SILLA", null);
+        e.fila(14, 72, 220, "TES/21", "ARCHIVERO", null);
+        Pieza a = e.oculto(e.chip(246, 43, 154, "SIACOR 5110010049I", VERDE_F, VERDE));
+        Pieza b = e.oculto(e.chip(246, 73, 154, "SIACOR 5110010050I", VERDE_F, VERDE));
+        e.espera(300).clic(lista).junto(() -> e.opacidad(todos, 0, 200), () -> e.aparece(con))
+            .desaparece(sin).junto(() -> e.aparece(a), () -> e.aparece(b)).late(a);
+        return e;
+    }
+
+    /** «Avisarles» writes the message with what the área still has to do, to copy it into WhatsApp. */
+    private static GuiaEscena avisarALasAreas() {
+        GuiaEscena e = new GuiaEscena("«Avisarles» escribe el mensaje de cada área con lo que le falta y se copia para mandarlo");
+        e.fila(14, 8, 190, "Tesorería", "faltan 34", null);
+        e.fila(14, 40, 190, "Catastro", "faltan 12", null);
+        Pieza avisar = e.boton(14, 92, 120, "Avisarles (2)", "mdi2m-message-text-outline", true);
+        Pieza hoja = e.oculto(e.caja(222, 6, 178, 84, VERDE_F, LINEA, 10));
+        Pieza t1 = e.oculto(e.texto(232, 12, 160, "Tesorería:", 10.5, true, TINTA));
+        Pieza t2 = e.oculto(e.texto(232, 32, 160, "te faltan 34 bienes", 10.5, false, TINTA));
+        Pieza t3 = e.oculto(e.texto(232, 52, 160, "por revisar en SIBIM", 10.5, false, TINTA));
+        Pieza copiar = e.oculto(e.boton(222, 98, 120, "Copiar", "mdi2c-content-copy", false));
+        e.espera(300).clic(avisar).aparece(hoja)
+            .cascada(180, () -> e.aparece(t1), () -> e.aparece(t2), () -> e.aparece(t3))
+            .aparece(copiar).clic(copiar).late(hoja);
+        return e;
+    }
+
+    /** One PDF of the folder goes to every bien of its factura. */
+    private static GuiaEscena facturasConSuPdf() {
+        GuiaEscena e = new GuiaEscena("el PDF de una factura de la carpeta queda en todos los bienes de esa compra");
+        Pieza factura = e.hoja(30, 12, 110, 108, "FACTURA A 667");
+        String[][] r = {{"TES/20", "ESCRITORIO"}, {"TES/21", "ESCRITORIO"}, {"TES/22", "SILLA"}};
+        Pieza[] pdf = new Pieza[r.length];
+        for (int i = 0; i < r.length; i++) {
+            e.fila(176, 12 + i * 36, 222, r[i][0], r[i][1], null);
+            pdf[i] = e.oculto(e.icono(368, 15 + i * 36, "mdi2f-file-pdf-box", 16, GUINDA));
+        }
+        e.espera(300).late(factura)
+            .cascada(260, () -> e.aparece(pdf[0]), () -> e.aparece(pdf[1]), () -> e.aparece(pdf[2]))
+            .late(pdf[2]);
         return e;
     }
 

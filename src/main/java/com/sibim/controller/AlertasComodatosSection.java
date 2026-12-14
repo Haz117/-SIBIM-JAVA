@@ -23,20 +23,15 @@ class AlertasComodatosSection {
 
     TableView<Comodato> tabla() { return tabla; }
 
-    /** @param q the search text in lower case, blank when not searching
+    /** @param q the search text, blank when not searching
      *  @return how many comodatos match */
     int mostrar(List<Comodato> todos, String q) {
-        List<Comodato> visibles = q.isBlank() ? todos : todos.stream()
-            .filter(c -> contiene(c.getProductoNombre(), q) || contiene(c.getProductoCodigo(), q)
-                      || contiene(c.getEntidadReceptora(), q))
-            .toList();
+        com.sibim.util.Busqueda b = com.sibim.util.Busqueda.de(q);
+        List<Comodato> visibles = todos.stream()
+            .filter(c -> b.en(c.getProductoNombre(), c.getProductoCodigo(), c.getEntidadReceptora())).toList();
         tabla.setPlaceholder(q.isBlank() || todos.isEmpty() ? okPlaceholder.get() : EmptyStateUtil.buildSearch(q));
         tabla.getItems().setAll(visibles);
         return visibles.size();
-    }
-
-    private static boolean contiene(String texto, String q) {
-        return texto != null && texto.toLowerCase().contains(q);
     }
 
     private static TableView<Comodato> buildTable() {

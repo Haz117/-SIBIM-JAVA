@@ -247,6 +247,7 @@ public class ReportesController {
             filas.get(filas.size() - 1).getStyleClass().add("report-row-last");
         }
         if (buscarReporte != null) buscarReporte.textProperty().addListener((o, antes, q) -> filtrarReportes(q));
+        com.sibim.util.ConIconos.campo(buscarReporte, "mdi2m-magnify");
     }
 
     /** Only the rows that have every word typed; a section with none left hides too. */
@@ -357,9 +358,9 @@ public class ReportesController {
             lista.getChildren().add(fila);
         }
         buscar.textProperty().addListener((o, a, q) -> {
-            String t = q == null ? "" : q.trim().toLowerCase();
+            com.sibim.util.Busqueda t = com.sibim.util.Busqueda.de(q);
             for (CheckBox cb : casillas) {
-                boolean ve = t.isEmpty() || ((String) cb.getUserData()).toLowerCase().contains(t);
+                boolean ve = t.en((String) cb.getUserData());
                 cb.getParent().setVisible(ve); cb.getParent().setManaged(ve);
             }
         });
@@ -370,6 +371,7 @@ public class ReportesController {
         ninguna.setOnAction(e -> casillas.forEach(cb -> cb.setSelected(false)));
         javafx.scene.layout.HBox.setHgrow(buscar, javafx.scene.layout.Priority.ALWAYS);
         javafx.scene.layout.HBox barra = new javafx.scene.layout.HBox(4, buscar, todas, new Label("·"), ninguna);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barra.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         ScrollPane scroll = new ScrollPane(lista);
         scroll.setFitToWidth(true);

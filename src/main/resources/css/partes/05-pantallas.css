@@ -11,6 +11,15 @@
     -fx-cursor: hand;
 }
 .alert-banner .label { -fx-text-fill: sibim-slate-900; -fx-font-weight: bold; }
+/* Bienes: the número looked for was another bien's before. */
+.aviso-numero {
+    -fx-background-color: sibim-indigo-50;
+    -fx-border-color: sibim-indigo-200;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 8 12 8 12;
+}
+.aviso-numero .label { -fx-text-fill: sibim-slate-900; }
 
 /* ─── Charts — consolidated ─────────────────────────────────────── */
 .chart                   { -fx-background-color: transparent; -fx-padding: 4 0 0 0; }

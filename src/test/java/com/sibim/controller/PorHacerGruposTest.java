@@ -58,6 +58,19 @@ class PorHacerGruposTest {
         assertSame(List.of(), PorHacerPanel.conSeparaciones(0, List.of()));
     }
 
+    /** 14-dic-2026: a week after making the accounts, 52 of the 58 áreas had not entered, and «Por hacer» didn't say so. */
+    @Test
+    void lasAreasQueNoEntran_vanPrimeroEnParaSeguir_yAbrenElAvance() {
+        List<PorHacer> lista = PorHacerPanel.conAreas(52, PorHacerPanel.conSeparaciones(75, List.of(p("etiquetas"))));
+        PorHacer areas = lista.stream().filter(x -> "avance".equals(x.abrir())).findFirst().orElseThrow();
+        assertEquals(52, areas.cantidad());
+        assertEquals("organigrama", areas.vista());
+        assertEquals(PorHacerPanel.Grupo.SEGUIMIENTO, PorHacerPanel.grupo(areas));
+        assertEquals(List.of("avance", "por-recibir", "etiquetas"), lista.stream()
+            .sorted(Comparator.comparingInt(PorHacerPanel::orden)).map(PorHacer::abrir).toList());
+        assertSame(List.of(), PorHacerPanel.conAreas(0, List.of()));
+    }
+
     /** 12-dic-2026: folded, as it starts on a low screen, the line says what goes first. */
     @Test
     void plegado_diceLoPrimeroYCuantoMas() {

@@ -364,6 +364,9 @@ public class ComodatoRepository {
 
     public int updateVencidos() throws SQLException {
         if (DatabaseConfig.getLocalDataStore() != null) return 0;
+        // An administrator at a PC with the áreas' connection (13-dic-2026): that user can't write here, and
+        // the whole screen failed to load over it. The ones past their date are told by it when shown.
+        if (DatabaseConfig.esConexionDeAreas()) return 0;
         String sql = """
             UPDATE comodatos SET estado = 'VENCIDO', updated_at = NOW()
             WHERE estado = 'VIGENTE' AND fecha_fin IS NOT NULL AND fecha_fin < CURRENT_DATE

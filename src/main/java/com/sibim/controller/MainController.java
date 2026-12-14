@@ -932,17 +932,22 @@ public class MainController {
         javafx.stage.Stage stage = (javafx.stage.Stage) contentArea.getScene().getWindow();
         List<SearchPaletteDialog.NavEntry> navEntries = navRegistry.paletteEntries(SessionManager.isAdmin());
 
-        // Mutable lists: start empty so the dialog opens instantly showing nav entries,
-        // then data is appended via Platform.runLater while the dialog is open.
-        // rebuildList in SearchPaletteDialog reads these lazily on each keystroke.
-        List<Producto>  mProductos  = new ArrayList<>();
-        List<Resguardo> mResguardos = new ArrayList<>();
-        List<Prestamo>  mPrestamos  = new ArrayList<>();
+        // Lists that start empty, so the window opens at once with the screens to go to; the data
+        // arrives while it is open and what was already typed is searched again.
+        javafx.collections.ObservableList<Producto>  mProductos  = javafx.collections.FXCollections.observableArrayList();
+        javafx.collections.ObservableList<Resguardo> mResguardos = javafx.collections.FXCollections.observableArrayList();
+        javafx.collections.ObservableList<Prestamo>  mPrestamos  = javafx.collections.FXCollections.observableArrayList();
+        var cargando = new javafx.beans.property.SimpleBooleanProperty(true);
+        java.util.Map<String, java.util.Set<String>> antes = new java.util.HashMap<>();
 
         AppExecutor.submit(() -> {
             try { var d = alertProductoService.getAll();
                   javafx.application.Platform.runLater(() -> mProductos.addAll(d)); }
             catch (Exception e) { log.warn("Palette: no se pudieron cargar bienes", e); }
+            try { var d = alertProductoService.numerosAnteriores();
+                  javafx.application.Platform.runLater(() -> antes.putAll(d)); }
+            catch (Exception e) { log.warn("Palette: no se pudieron cargar los números de antes", e); }
+            javafx.application.Platform.runLater(() -> cargando.set(false));
             if (!SessionManager.isAdmin()) return;   // resguardos and préstamos are Patrimonio's screens
             try { var d = new ResguardoService().getAll();
                   javafx.application.Platform.runLater(() -> mResguardos.addAll(d)); }
@@ -952,16 +957,28 @@ public class MainController {
             catch (Exception e) { log.warn("Palette: no se pudieron cargar préstamos", e); }
         });
 
-        SearchPaletteDialog.show(stage, mProductos,
-            producto -> {
-                NavigationContext.setPendingProductId(producto.getId());
-                navigateTo("productos", btnProductos);
-            },
-            mResguardos,
-            rsg -> navigateToView("resguardos"),
-            mPrestamos,
-            prs -> navigateToView("prestamos"),
-            navEntries);
+        new SearchPaletteDialog(mProductos, mResguardos, mPrestamos, navEntries, cargando, antes,
+            new SearchPaletteDialog.Destinos(
+                producto -> {
+                    NavigationContext.setPendingProductId(producto.getId());
+                    navigateTo("productos", btnProductos);
+                },
+                busqueda -> {
+                    NavigationContext.setPendingBusqueda(busqueda);
+                    navigateTo("productos", btnProductos);
+                },
+                area -> {
+                    NavigationContext.setPendingAreaFilter(area);
+                    navigateTo("productos", btnProductos);
+                },
+                rsg -> {
+                    NavigationContext.setPendingBusqueda(rsg.getNumero());
+                    navigateToView("resguardos");
+                },
+                prs -> {
+                    NavigationContext.setPendingBusqueda(prs.getNumero());
+                    navigateToView("prestamos");
+                })).show(stage);
     }
 
     /** A nav entry still on screen: a visible button, or the StackPane that pairs one with its badge. */
@@ -1047,6 +1064,7 @@ public class MainController {
                     buscarEnBienes(leido);
                 } else if (hallados.size() == 1) {
                     Producto bien = hallados.get(0);
+                    avisarSiEraDeOtro(scene, leido, bien);
                     if (!leido.equalsIgnoreCase(bien.getCodigo()))
                         NotificacionUtil.info(scene, "Escaneado: " + leido + " — número anterior de " + bien.getCodigo());
                     MovimientoService movimientos = new MovimientoService();
@@ -1064,6 +1082,16 @@ public class MainController {
                 }
             },
             e -> buscarEnBienes(leido));
+    }
+
+    /** A paper or label printed before the números changed (9-dic-2026, or a transfer) says the
+     *  número of another bien: the ficha that opens is of who has it now. */
+    private void avisarSiEraDeOtro(javafx.scene.Scene scene, String leido, Producto bien) {
+        DialogUtil.runAsync(() -> alertProductoService.tuvieronElNumero(leido),
+            otros -> otros.stream().filter(o -> !o.getId().equals(bien.getId())).findFirst().ifPresent(o ->
+                NotificacionUtil.advertencia(scene, "Si la etiqueta es de antes, el " + leido.toUpperCase() + " de entonces es ahora el "
+                    + o.getCodigo() + ": " + (o.getNombre().length() > 60 ? o.getNombre().substring(0, 59).strip() + "…" : o.getNombre()))),
+            e -> log.debug("No se pudo ver quién tenía antes el {}", leido, e));
     }
 
     private void buscarEnBienes(String texto) {

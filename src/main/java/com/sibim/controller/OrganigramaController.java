@@ -172,6 +172,7 @@ public class OrganigramaController {
         soloAlertas = STICKY.getBoolean("soloAlertas", false);
         if (btnSoloAlertas != null) btnSoloAlertas.setSelected(soloAlertas);
 
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
         SearchUtils.debounce(searchField, 280, q -> { STICKY.put("search", q == null ? "" : q); rebuildCurrentView(); });
         if (btnClearSearch != null) {
             searchField.textProperty().addListener((obs, o, n) -> btnClearSearch.setVisible(!n.isBlank()));
@@ -246,18 +247,14 @@ public class OrganigramaController {
 
     private void buildCardView(String filter) {
         orgTree.getChildren().clear();
-        String q = filter == null ? "" : filter.toLowerCase();
+        com.sibim.util.Busqueda q = com.sibim.util.Busqueda.de(filter);
 
         List<VBox> tarjetas = new ArrayList<>();
         for (Map.Entry<String, List<Producto>> entry : rollupByTopLevelArea().entrySet()) {
             String areaName = entry.getKey();
             List<Producto> areaProds = entry.getValue();
 
-            if (!q.isBlank() && !areaName.toLowerCase().contains(q)
-                    && areaProds.stream().noneMatch(p ->
-                        p.getNombre().toLowerCase().contains(q)
-                        || (p.getCodigo() != null && p.getCodigo().toLowerCase().contains(q))))
-                continue;
+            if (!q.en(areaName) && areaProds.stream().noneMatch(p -> q.en(p.getNombre(), p.getCodigo()))) continue;
 
             int alertas = (int) areaProds.stream()
                 .filter(p -> p.getEstado() == com.sibim.model.enums.EstadoProducto.VENCIDO)
@@ -271,12 +268,12 @@ public class OrganigramaController {
             FontIcon icon = new FontIcon("mdi2o-office-building-outline");
             icon.setIconSize(44);
             icon.getStyleClass().add("empty-icon-lg");
-            Label msg = new Label(soloAlertas && q.isBlank() ? "Ninguna secretaría tiene alertas"
-                : q.isBlank() ? "No hay áreas con bienes registrados"
+            Label msg = new Label(soloAlertas && q.vacia() ? "Ninguna secretaría tiene alertas"
+                : q.vacia() ? "No hay áreas con bienes registrados"
                 : "No se encontraron áreas para \"" + filter + "\"");
             msg.getStyleClass().add("empty-state-msg");
-            Label hint = new Label(soloAlertas && q.isBlank() ? "Quita «Solo alertas» para verlas todas"
-                : q.isBlank() ? "Registra bienes con área asignada en la sección Bienes"
+            Label hint = new Label(soloAlertas && q.vacia() ? "Quita «Solo alertas» para verlas todas"
+                : q.vacia() ? "Registra bienes con área asignada en la sección Bienes"
                 : "Intenta con otro término de búsqueda");
             hint.getStyleClass().add("empty-state-hint");
             VBox empty = new VBox(10, icon, msg, hint);
@@ -718,7 +715,7 @@ public class OrganigramaController {
 
     private void buildTableView(String filter) {
         orgTree.getChildren().clear();
-        String q = filter == null ? "" : filter.toLowerCase();
+        com.sibim.util.Busqueda q = com.sibim.util.Busqueda.de(filter);
 
         Map<String, List<Producto>> rollup = rollupByTopLevelArea();
         List<AreaRow> rows = new ArrayList<>();
@@ -726,11 +723,7 @@ public class OrganigramaController {
         for (var entry : rollup.entrySet()) {
             String areaName = entry.getKey();
             List<Producto> areaProds = entry.getValue();
-            if (!q.isBlank() && !areaName.toLowerCase().contains(q)
-                    && areaProds.stream().noneMatch(p ->
-                        p.getNombre().toLowerCase().contains(q)
-                        || (p.getCodigo() != null && p.getCodigo().toLowerCase().contains(q))))
-                continue;
+            if (!q.en(areaName) && areaProds.stream().noneMatch(p -> q.en(p.getNombre(), p.getCodigo()))) continue;
 
             java.math.BigDecimal valor = OrganigramaTreeBuilder.valorPatrimonial(areaProds);
             int alertas = (int) areaProds.stream()
@@ -754,8 +747,8 @@ public class OrganigramaController {
         if (rows.isEmpty()) {
             orgTree.getChildren().add(com.sibim.util.EmptyStateUtil.build(
                 "mdi2o-office-building-outline",
-                q.isBlank() ? "No hay áreas con bienes registrados" : "Sin resultados para «" + filter + "»",
-                q.isBlank() ? "Registra bienes con área asignada en la sección Bienes" : "Prueba con otro término"));
+                q.vacia() ? "No hay áreas con bienes registrados" : "Sin resultados para «" + filter + "»",
+                q.vacia() ? "Registra bienes con área asignada en la sección Bienes" : "Prueba con otro término"));
             return;
         }
 

@@ -8,6 +8,7 @@ import java.time.LocalDate;
  * Reemplaza las firmas de 10+ parámetros en ProductoRepository y ProductoService.
  *
  * @param pendiente the tab of Bienes (3-dic-2026): only the bienes missing that; null is all
+ * @param siacor    only those with their clave SIACOR, or only those without it (14-dic-2026); null is all
  */
 public record ProductoFiltro(
         String busqueda,
@@ -19,7 +20,8 @@ public record ProductoFiltro(
         boolean soloSinEtiquetar,
         LocalDate desdeReg,
         LocalDate hastaReg,
-        Pendiente pendiente
+        Pendiente pendiente,
+        Siacor siacor
 ) {
     /** What a bien may be missing, one tab of Bienes each. */
     public enum Pendiente {
@@ -32,22 +34,32 @@ public record ProductoFiltro(
         MAL_ESTADO
     }
 
+    /** Whether the bien has its number of SIACOR, the accounting system. */
+    public enum Siacor { CON_CLAVE, SIN_CLAVE }
+
     public ProductoFiltro(String busqueda, String categoriaId, String area, String resguardante,
                           EstadoProducto estado, boolean incluirBaja, boolean soloSinEtiquetar,
                           LocalDate desdeReg, LocalDate hastaReg) {
-        this(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, null);
+        this(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, null, null);
+    }
+
+    public ProductoFiltro(String busqueda, String categoriaId, String area, String resguardante,
+                          EstadoProducto estado, boolean incluirBaja, boolean soloSinEtiquetar,
+                          LocalDate desdeReg, LocalDate hastaReg, Pendiente pendiente) {
+        this(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, null);
     }
 
     public static ProductoFiltro vacio() {
         return new ProductoFiltro(null, null, null, null, null, false, false, null, null);
     }
 
-    public ProductoFiltro conBusqueda(String b)           { return new ProductoFiltro(b, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente); }
-    public ProductoFiltro conCategoria(String c)          { return new ProductoFiltro(busqueda, c, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente); }
-    public ProductoFiltro conArea(String a)               { return new ProductoFiltro(busqueda, categoriaId, a, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente); }
-    public ProductoFiltro conResguardante(String r)       { return new ProductoFiltro(busqueda, categoriaId, area, r, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente); }
-    public ProductoFiltro conEstado(EstadoProducto e)     { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, e, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente); }
-    public ProductoFiltro conRango(LocalDate d, LocalDate h) { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, d, h, pendiente); }
-    public ProductoFiltro conSinEtiquetar(boolean v)      { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, v, desdeReg, hastaReg, pendiente); }
-    public ProductoFiltro conPendiente(Pendiente p)       { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, p); }
+    public ProductoFiltro conBusqueda(String b)           { return new ProductoFiltro(b, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, siacor); }
+    public ProductoFiltro conCategoria(String c)          { return new ProductoFiltro(busqueda, c, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, siacor); }
+    public ProductoFiltro conArea(String a)               { return new ProductoFiltro(busqueda, categoriaId, a, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, siacor); }
+    public ProductoFiltro conResguardante(String r)       { return new ProductoFiltro(busqueda, categoriaId, area, r, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, siacor); }
+    public ProductoFiltro conEstado(EstadoProducto e)     { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, e, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, siacor); }
+    public ProductoFiltro conRango(LocalDate d, LocalDate h) { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, d, h, pendiente, siacor); }
+    public ProductoFiltro conSinEtiquetar(boolean v)      { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, v, desdeReg, hastaReg, pendiente, siacor); }
+    public ProductoFiltro conPendiente(Pendiente p)       { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, p, siacor); }
+    public ProductoFiltro conSiacor(Siacor s)             { return new ProductoFiltro(busqueda, categoriaId, area, resguardante, estado, incluirBaja, soloSinEtiquetar, desdeReg, hastaReg, pendiente, s); }
 }

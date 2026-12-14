@@ -48,6 +48,8 @@ class ProductoTabInfoFields {
     /** Its photos; ProductoDialogFactory gives it the serie and resguardante of the other tab. */
     final GaleriaFotos galeria;
     final String[] facturaHolder;
+    /** Keeps this PDF as the bien's factura when it has none; whether it did (14-dic-2026). */
+    final java.util.function.Predicate<File> facturaSiFalta;
     /** «Elegir…» and «Quitar» of the factura: Patrimonio's, like the rest of the purchase (an área
      *  editing one of its bienes only sees it, with «Ver»). */
     final Button btnElegirFactura, btnQuitarFactura;
@@ -430,6 +432,14 @@ class ProductoTabInfoFields {
             loadFact.run();
             if (markDirtyRef[0] != null) markDirtyRef[0].run();
         });
+        facturaSiFalta = file -> {
+            if (facturaHolder[0] != null && !facturaHolder[0].isBlank()) return false;
+            if (com.sibim.util.FacturaDelBien.problema(file) != null) return false;
+            facturaHolder[0] = file.getAbsolutePath();
+            loadFact.run();
+            if (markDirtyRef[0] != null) markDirtyRef[0].run();
+            return true;
+        };
         btnQuitarFact.setOnAction(ev -> {
             facturaHolder[0] = null;
             loadFact.run();

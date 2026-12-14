@@ -544,6 +544,7 @@ public final class ConteoFisicoDialog {
             else NotificacionUtil.info(dialog.getDialogPane().getScene(), "Solo el administrador puede ver el historial de conteos");
         });
         HBox barra = new HBox(10, buscar, btnScan);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barra.setAlignment(Pos.CENTER_LEFT);
 
         // Which rows to show, as tabs with their count.
@@ -643,23 +644,11 @@ public final class ConteoFisicoDialog {
     }
 
     private void refiltrar() {
-        String q = buscar.getText() == null ? "" : buscar.getText().trim().toLowerCase();
-        visibles.setAll(alcance.stream().filter(f -> coincide(f, q)
+        com.sibim.util.Busqueda q = com.sibim.util.Busqueda.de(buscar.getText());
+        visibles.setAll(alcance.stream().filter(f -> q.enBien(f.producto)
             && (!fIncidencias.isSelected() || f.incidencia())
             && (!fPendientes.isSelected() || !f.vista())
             && (!fVistos.isSelected() || f.vista())).toList());
-    }
-
-    private static boolean coincide(Fila f, String q) {
-        if (q.isBlank()) return true;
-        Producto p = f.producto;
-        return contiene(p.getNombre(), q) || contiene(p.getCodigo(), q)
-            || contiene(p.getNumeroSerie(), q) || contiene(p.getResguardante(), q)
-            || com.sibim.util.ProductoUtils.anteriorContiene(p, q);
-    }
-
-    private static boolean contiene(String texto, String q) {
-        return texto != null && texto.toLowerCase().contains(q);
     }
 
     private void actualizarAvance() {

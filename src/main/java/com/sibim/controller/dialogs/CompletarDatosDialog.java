@@ -321,6 +321,7 @@ public final class CompletarDatosDialog {
         porFactura.setOnAction(e -> abrirPorFactura());
         HBox.setHgrow(buscar, Priority.ALWAYS);
         HBox barraBuscar = new HBox(10, buscar, porGrupos, porFactura);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barraBuscar.setAlignment(Pos.CENTER_LEFT);
 
         panel.getChildren().setAll(tituloArea, chips, barraConac, barraNombre, barraBuscar, barraTodos, ayuda, lista);

@@ -158,6 +158,7 @@ public final class RevisarBienesDialog {
         HBox.setHgrow(buscar, Priority.ALWAYS);
         buscar.textProperty().addListener((o, a, b) -> filtrar());
         HBox barraFiltros = new HBox(10, filtros, buscar);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barraFiltros.setAlignment(Pos.CENTER_LEFT);
 
         // ── Tabla ──
@@ -179,7 +180,7 @@ public final class RevisarBienesDialog {
         colCodigo = columna("Código", 96, p -> texto(p.getCodigo(), "revisar-codigo"));
         colBien = columna("Bien", 340, RevisarBienesDialog::celdaBien);
         colArea = columna("Área", 160, p -> texto(p.getArea(), null));
-        colResguardante = columna("Resguardante", 150, p -> texto(p.getResguardante(), null));
+        colResguardante = columna("Resguardante", 150, RevisarBienesDialog::celdaPersona);
         tabla.getColumns().addAll(List.of(colCodigo, colBien));
         if (area == null) tabla.getColumns().add(colArea);
         tabla.getColumns().add(colResguardante);
@@ -635,6 +636,14 @@ public final class RevisarBienesDialog {
         FontIcon i = new FontIcon(literal);
         i.getStyleClass().add("revisar-boton-icono");
         return i;
+    }
+
+    /** Who has it, whole: in one line «JUAN CARLOS PÉ…» said the same of two people (14-dic-2026), and
+     *  the row has room for two. */
+    static Label celdaPersona(Producto p) {
+        Label l = texto(p.getResguardante(), "revisar-persona");
+        l.setWrapText(true);
+        return l;
     }
 
     private static Label texto(String s, String estilo) {

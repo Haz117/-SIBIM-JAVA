@@ -200,7 +200,7 @@ public final class ProductoDialogFactory {
         if (com.sibim.session.Permisos.editaFichaCompleta()
                 || (isNewProduct && com.sibim.session.Permisos.daDeAltaBienes()))
             patrimonioTab.ofrecerAnterior(BienAnterior.get(), existing != null ? existing.getId() : null);
-        patrimonioTab.ofrecerXml(stockTab.fPrecioC, () -> infoTab.fNombre.getText());
+        patrimonioTab.ofrecerXml(stockTab.fPrecioC, () -> infoTab.fNombre.getText(), infoTab.facturaSiFalta);
         // The photo in large, with what the form says now of the bien, to read it against the photo.
         infoTab.galeria.conPie(() -> new FotoEnGrande.Pie(
             String.join(" · ", java.util.stream.Stream.of(infoTab.fCodigo.getText(), infoTab.fNombre.getText())

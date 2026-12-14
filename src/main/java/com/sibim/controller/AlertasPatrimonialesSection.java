@@ -201,13 +201,12 @@ class AlertasPatrimonialesSection {
 
     List<TableView<?>> tablas() { return List.of(tabla, tablaAreas); }
 
-    /** @param q the search text in lower case, blank when not searching
+    /** @param q the search text, blank when not searching
      *  @return how many pendientes match */
     int mostrar(List<Pendiente> todos, String q) {
+        com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(q);
         List<Pendiente> visibles = q.isBlank() ? todos : todos.stream()
-            .filter(x -> contiene(x.producto().getNombre(), q) || contiene(x.producto().getCodigo(), q)
-                      || contiene(x.producto().getArea(), q))
-            .toList();
+            .filter(x -> busca.enBien(x.producto()) || busca.en(x.producto().getArea())).toList();
         tabla.setPlaceholder(q.isBlank() || todos.isEmpty() ? okPlaceholder.get() : EmptyStateUtil.buildSearch(q));
         tabla.getItems().setAll(enOrden(visibles, com.sibim.session.Permisos.editaFichaCompleta()));
         tablaAreas.getItems().setAll(porArea(visibles));
@@ -222,10 +221,6 @@ class AlertasPatrimonialesSection {
         // Until the user picks a view, a long list opens grouped by área.
         else if (!vistaElegida) vistas.selectToggle(todos.size() > UMBRAL_POR_AREA ? porAreaBtn : porBienBtn);
         return visibles.size();
-    }
-
-    private static boolean contiene(String texto, String q) {
-        return texto != null && texto.toLowerCase().contains(q);
     }
 
     private static TableView<PorArea> buildTablaAreas(Consumer<String> abrirArea) {

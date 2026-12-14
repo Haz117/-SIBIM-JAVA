@@ -202,19 +202,14 @@ class OrganigramaDialogs {
         tbl.setContextMenu(cm);
 
         TextField dlgSearch = new TextField();
-        dlgSearch.setPromptText("Buscar por nombre o código…");
+        dlgSearch.setPromptText("Buscar por nombre, código, serie, placas o resguardante…");
         dlgSearch.getStyleClass().add("form-input");
         dlgSearch.textProperty().addListener((obs, o, q) -> {
-            String lower = q.toLowerCase();
-            List<Producto> filtrado = prods.stream()
-                .filter(p -> lower.isBlank()
-                    || p.getNombre().toLowerCase().contains(lower)
-                    || (p.getCodigo() != null && p.getCodigo().toLowerCase().contains(lower)))
-                .toList();
-            tbl.getItems().setAll(filtrado);
+            tbl.getItems().setAll(prods.stream().filter(com.sibim.util.Busqueda.de(q)::enBien).toList());
         });
 
         VBox bienesTab = new VBox(10, dlgSearch, tbl);
+        com.sibim.util.ConIconos.campo(dlgSearch, "mdi2m-magnify");
         bienesTab.setPadding(new Insets(14, 16, 14, 16));
 
         // ── Tab: Movimientos ─────────────────────────────────────────

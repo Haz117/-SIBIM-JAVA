@@ -753,6 +753,8 @@ public class ResguardosController extends BaseDocumentController<Resguardo> {
         return tabla;
     }
 
+    @Override protected void abrirDetalle(Resguardo r) { mostrarDetalle(r); }
+
     private void mostrarDetalle(Resguardo r) {
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);

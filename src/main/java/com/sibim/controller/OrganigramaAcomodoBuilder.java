@@ -86,7 +86,7 @@ class OrganigramaAcomodoBuilder {
         VBox fichas = new VBox(6);
         List<String> visibles = new ArrayList<>();
         for (String d : direcciones)
-            if (q.isEmpty() || d.toLowerCase().contains(q) || padre.toLowerCase().contains(q)) visibles.add(d);
+            if (com.sibim.util.DialogUtil.coincide(d, q) || com.sibim.util.DialogUtil.coincide(padre, q)) visibles.add(d);
         for (String d : visibles) fichas.getChildren().add(ficha(d, padre));
         if (visibles.isEmpty()) {
             Label vacio = new Label(!direcciones.isEmpty() ? "Ninguna coincide con la búsqueda"

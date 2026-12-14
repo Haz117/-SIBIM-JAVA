@@ -32,6 +32,8 @@ public final class EditarVarios {
         NOMBRE("Nombre", Producto::getNombre, (p, v) -> p.setNombre((String) v)),
         FACTURA("N° Factura", Producto::getNumeroFactura, (p, v) -> p.setNumeroFactura((String) v)),
         FOLIO_FISCAL("Folio fiscal", Producto::getFolioFiscal, (p, v) -> p.setFolioFiscal((String) v)),
+        // Not in «Cambiar datos» either: the PDF of its factura, from «Leer las facturas de una carpeta».
+        ARCHIVO_FACTURA("Archivo de la factura", Producto::getFacturaUrl, (p, v) -> p.setFacturaUrl((String) v)),
         PROVEEDOR("Proveedor", Producto::getProveedor, (p, v) -> p.setProveedor((String) v)),
         FECHA("Fecha de adquisición", Producto::getFechaAdquisicion, (p, v) -> p.setFechaAdquisicion((LocalDate) v)),
         // No sale price for a municipal bien: the form saves the costo in both (ProductoDialogFactory).

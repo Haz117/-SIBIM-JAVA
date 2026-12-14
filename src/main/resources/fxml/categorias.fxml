@@ -101,7 +101,7 @@
 
     <!-- ══ FILTER BAR (3-dic-2026, «A»: the count at its right, no «LISTADO DE CATEGORÍAS» row) ══ -->
     <HBox spacing="10" alignment="CENTER_LEFT" styleClass="filter-bar, filter-bar-teal">
-        <StackPane prefWidth="300" minWidth="140">
+        <StackPane prefWidth="350" minWidth="140">
             <TextField fx:id="searchField"
                        promptText="Buscar por nombre, partida o descripción…"
                        maxWidth="Infinity" styleClass="search-field"/>

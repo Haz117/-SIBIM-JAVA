@@ -235,6 +235,7 @@ public final class NuevoResguardoDialog {
 
         VBox panel = new VBox(8, TransferenciaArrastreDialog.paso(1, "¿Quién lo recibe?"), buscarPersona, listaPersonas,
             personaNueva, lblCargo, cargo, lblArea, area);
+        com.sibim.util.ConIconos.campo(buscarPersona, "mdi2m-magnify");
         panel.getStyleClass().add("trf-panel");
         panel.setPrefWidth(360);
         panel.setMinWidth(300);
@@ -390,6 +391,7 @@ public final class NuevoResguardoDialog {
         VBox.setVgrow(listaBienes, Priority.ALWAYS);
 
         panelBienes.getChildren().setAll(encabezado, filaAviso, pestanas, buscarBien, listaBienes);
+        com.sibim.util.ConIconos.campo(buscarBien, "mdi2m-magnify");
         VBox.setVgrow(panelBienes, Priority.ALWAYS);
 
         HBox paso2 = TransferenciaArrastreDialog.paso(2, "Marca los bienes que recibe");

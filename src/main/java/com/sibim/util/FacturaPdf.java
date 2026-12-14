@@ -27,7 +27,7 @@ public final class FacturaPdf {
 
     private static final String UUID_RE = "[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}";
     /** The SAT's string of the timbre: «||1.1|UUID|2024-07-19T10:16:41|RFC del PAC|…». */
-    private static final Pattern CADENA = Pattern.compile("\\|\\|1\\.[01]\\|(" + UUID_RE + ")\\|(\\d{4}-\\d{2}-\\d{2})T[\\d:]{8}\\|([A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3})?");
+    private static final Pattern CADENA = Pattern.compile("\\|\\s?\\|1\\.[01]\\|(" + UUID_RE + ")\\|(\\d{4}-\\d{2}-\\d{2})T[\\d:]{8}\\|([A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3})?");
     private static final Pattern UUID = Pattern.compile("(?<![0-9A-Fa-f-])(" + UUID_RE + ")(?![0-9A-Fa-f-])");
     private static final Pattern RFC = Pattern.compile("(?<![A-ZÑ&0-9])([A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3})(?![A-Z0-9])");
     private static final Pattern ISO = Pattern.compile("(\\d{4}-\\d{2}-\\d{2})T\\d{2}:\\d{2}(:\\d{2})?");
@@ -37,6 +37,12 @@ public final class FacturaPdf {
     /** «Nombre emisor: X», «Razón social: X», «Emisor: X». */
     private static final Pattern NOMBRE = Pattern.compile(
         "(?im)^[ \\t]*(?:nombre\\s+(?:del\\s+)?emisor|raz[oó]n\\s+social(?:\\s+del\\s+emisor)?|emisor)\\s*:?[ \\t]*(.*)$");
+    /** «No. Comprobante: 1376», «Número de factura: A 667», alone on its line. */
+    private static final Pattern NUMERO = Pattern.compile(
+        "(?im)^[ \\t]*(?:no\\.?|n[uú]m(?:ero)?\\.?)\\s*(?:de\\s+)?(?:comprobante|factura)[ \\t]*:[ \\t]*([A-Z]{0,4}[ -]?\\d{1,10})[ \\t]*$");
+    /** The sheet's own title, which many print right above the emisor's RFC: never its name. */
+    private static final Pattern TITULO = Pattern.compile(
+        "(?:FACTURA|CFDI|COMPROBANTE FISCAL(?: DIGITAL)?(?: POR INTERNET)?|REPRESENTACION IMPRESA.*|INGRESO|DATOS (?:DEL|FISCALES).*)(?: ELECTRONICA)?(?: (?:NO\\.?|[A-Z]{0,4}) ?\\d+)?");
     /** «<cfdi:Emisor Rfc="…" Nombre="…" …/>» in a PDF that prints the XML. */
     private static final Pattern XML_EMISOR = Pattern.compile("(?i)<\\s*cfdi:Emisor\\b([^>]*)>");
     private static final Pattern XML_COMPROBANTE = Pattern.compile("(?i)<\\s*cfdi:Comprobante\\b([^>]*)>");
@@ -112,7 +118,8 @@ public final class FacturaPdf {
             throw new FacturaXml.NoEsFactura("Dice un folio fiscal pero no el total ni el timbre del SAT: no parece la factura");
         String rfc = rfcEmisor(t, ajenos);
         String emisor = nombreEmisor(t, rfc, propios);
-        return new FacturaXml.Factura(uuid, null, fechaDeEmision(t, timbrado), emisor, rfc, moneda(t), total, List.of());
+        Matcher n = NUMERO.matcher(t);
+        return new FacturaXml.Factura(uuid, n.find() ? n.group(1).trim() : null, fechaDeEmision(t, timbrado), emisor, rfc, moneda(t), total, List.of());
     }
 
     /** The first RFC after the word «Emisor» (and before «Receptor» when both columns are on one
@@ -150,7 +157,32 @@ public final class FacturaPdf {
                 if (!mayus(lineas[i]).contains(rfc)) continue;
                 String enLinea = limpiarNombre(mayus(lineas[i]).replace(rfc, " ").replaceAll("(?i)\\bRFC\\b\\s*:?", " "), propios);
                 if (enLinea != null) return enLinea;
-                if (i > 0 && limpiarNombre(lineas[i - 1], propios) != null) return limpiarNombre(lineas[i - 1], propios);
+                // Above it, over the title of the sheet («PROVEEDOR / Factura / RFC», 14-dic-2026).
+                int arriba = i - 1;
+                while (arriba > 0 && i - arriba < 3 && (lineas[arriba].isBlank() || esTitulo(lineas[arriba]))) arriba--;
+                if (arriba >= 0 && limpiarNombre(lineas[arriba], propios) != null) return limpiarNombre(lineas[arriba], propios);
+            }
+        }
+        return null;
+    }
+
+    private static boolean esTitulo(String linea) {
+        return TITULO.matcher(mayus(linea.replace('\u00a0', ' ')).trim().replaceAll("\\s+", " ")).matches();
+    }
+
+    /** The RFC printed with the receptor's name («MUNICIPIO DE IXMIQUILPAN»), on its line or on the
+     *  two after it (the last one when both columns are on it); null when the PDF doesn't say it so. */
+    public static String rfcReceptor(String texto, String municipio) {
+        if (texto == null || municipio == null || municipio.isBlank()) return null;
+        String[] lineas = mayus(texto.replace('\u00a0', ' ')).split("\\R");
+        Pattern nombre = Pattern.compile("(?:MUNICIPIO|AYUNTAMIENTO|PRESIDENCIA MUNICIPAL|GOBIERNO MUNICIPAL)(?: DE| MUNICIPAL DE)? " + Pattern.quote(mayus(municipio.trim())));
+        for (int i = 0; i < lineas.length; i++) {
+            if (!nombre.matcher(lineas[i].replaceAll("\\s+", " ")).find()) continue;
+            for (int k = i; k < Math.min(lineas.length, i + 3); k++) {
+                String ultimo = null;
+                Matcher m = RFC.matcher(lineas[k]);
+                while (m.find()) ultimo = m.group(1);
+                if (ultimo != null) return ultimo;
             }
         }
         return null;
@@ -183,6 +215,8 @@ public final class FacturaPdf {
         s = sinRfc.toString();
         if (s.matches(".*[<>=\"].*")) return null;
         s = s.replaceAll("[\\s:;,·|-]+$", "").replaceAll("^[\\s:;,·|-]+", "").replaceAll("\\s{2,}", " ");
+        s = s.replaceAll("(?i)\\s+factura(\\s+electr[oó]nica)?$", "");
+        if (esTitulo(s)) return null;
         if (s.replaceAll("[^A-Za-zÁÉÍÓÚÑáéíóúñ]", "").length() < 3) return null;
         if (RFC.matcher(mayus(s)).matches() || UUID.matcher(s).find()) return null;
         return s;

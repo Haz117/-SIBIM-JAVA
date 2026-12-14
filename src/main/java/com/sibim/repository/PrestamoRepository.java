@@ -296,6 +296,9 @@ public class PrestamoRepository {
 
     public int updateVencidos() throws SQLException {
         if (DatabaseConfig.getLocalDataStore() != null) return 0;   // offline: decided by date on read
+        // An administrator at a PC with the áreas' connection (13-dic-2026): that user can't write here, and
+        // the whole screen failed to load over it. The ones past their date are told by it when shown.
+        if (DatabaseConfig.esConexionDeAreas()) return 0;
         String sql = """
             UPDATE prestamos SET estado = 'VENCIDO'
             WHERE estado = 'ACTIVO' AND fecha_devolucion_prevista < CURRENT_DATE

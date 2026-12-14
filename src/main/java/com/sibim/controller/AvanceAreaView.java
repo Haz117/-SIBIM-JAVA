@@ -3,6 +3,7 @@ package com.sibim.controller;
 import com.sibim.config.Areas;
 import com.sibim.controller.dialogs.RevisarBienesDialog;
 import com.sibim.service.AvanceAreasService.Avance;
+import com.sibim.service.MensajeAvance;
 import com.sibim.session.SessionManager;
 import com.sibim.util.AccessibilityUtils;
 import com.sibim.util.AppColors;
@@ -109,6 +110,9 @@ final class AvanceAreaView {
             AppColors.PRIMARY, AppColors.PRIMARY_D);
         boolean puede = SessionManager.isAreaAccessible(a.area());
         boolean crearCuenta = a.sinCuenta() && SessionManager.isAdmin();
+        // 14-dic-2026: with its account made and nobody entering, this window had nothing to do about it.
+        Runnable avisar = SessionManager.isAdmin() && MensajeAvance.hayQueAvisar(a)
+            ? () -> escribirle(dlg.getDialogPane().getScene(), a) : null;
         String observados = a.observados() > 0
             ? "El área dice que " + (a.observados() == 1 ? "1 no es suyo" : a.observados() + " no son suyos") : null;
         VBox pasos = new VBox(
@@ -117,14 +121,14 @@ final class AvanceAreaView {
                     javafx.scene.Scene escena = dlg.getDialogPane().getScene();
                     dlg.close();
                     com.sibim.controller.dialogs.CuentasAreaDialog.abrir(escena, java.util.Set.of(a.area()), alCambiar);
-                }),
+                }, avisar),
             pasoDetalle(a, 2, a.bienes() == 0 ? "No tiene bienes que revisar"
                     : a.revisados() + " de " + a.bienes() + " revisados · " + a.conDatos() + " con foto, ubicación y estado físico",
                 observados, puede && a.bienes() > 0
                     ? (observados != null && SessionManager.isAdmin() ? "Ver los que no son suyos" : "Revisar sus bienes") : null,
                 () -> { dlg.close(); RevisarBienesDialog.show(a.area(),
                     a.observados() > 0 && SessionManager.isAdmin() ? RevisarBienesDialog.Vista.OBSERVADOS
-                        : RevisarBienesDialog.Vista.POR_REVISAR, alCambiar); }),
+                        : RevisarBienesDialog.Vista.POR_REVISAR, alCambiar); }, avisar),
             // Patrimonio prints the labels before the área can stick them: its step 3 opens
             // «Etiquetas por área» on this área (print, and mark the ones already stuck).
             pasoDetalle(a, 3, a.bienes() == 0 ? "No tiene bienes que etiquetar" : mayuscula(paso3(a)), null,
@@ -140,10 +144,12 @@ final class AvanceAreaView {
                         bienes -> com.sibim.controller.dialogs.EtiquetasAreaDialog.show(bienes, a.area(), alCambiar),
                         e -> com.sibim.util.NotificacionUtil.error(escena, "No se pudieron cargar los bienes: "
                             + com.sibim.util.MensajeError.de(e)));
-                }));
+                }, avisar));
         pasos.getStyleClass().add("avance-detalle");
-        Label ayuda = new Label(a.entro() == null
+        Label ayuda = new Label(crearCuenta
             ? "Cada área entra a SIBIM con su propia cuenta; «Crear su cuenta» abre «Cuentas de las áreas» con esta ya marcada."
+            : avisar != null
+            ? "Los pasos 2 y 3 los hace el área desde su Inicio. «Avisarle» escribe el mensaje con lo que le toca, para WhatsApp."
             : "Los pasos 2 y 3 los hace el área desde su Inicio («Tu avance»); Patrimonio puede verlos y corregirlos aquí.");
         ayuda.getStyleClass().add("muted-sm");
         ayuda.setWrapText(true);
@@ -157,7 +163,7 @@ final class AvanceAreaView {
 
     /** One step of the detail: a badge joined to the next one by a line, then its name,
      *  its bar, where it is, and its button (the primary one when it is the current step). */
-    private static Node pasoDetalle(Avance a, int fase, String estado, String nota, String accion, Runnable alAccion) {
+    private static Node pasoDetalle(Avance a, int fase, String estado, String nota, String accion, Runnable alAccion, Runnable avisar) {
         boolean nada = fase > 1 && a.bienes() == 0;
         boolean hecho = !nada && (fase == 1 ? a.fase1() : fase == 2 ? a.fase2() : a.fase3());
         boolean actual = a.faseActual() == fase;
@@ -192,12 +198,18 @@ final class AvanceAreaView {
             n.getStyleClass().add("avance-observados");
             derecha.getChildren().add(n);
         }
+        HBox botones = new HBox(8);
         if (accion != null) {
             Button b = new Button(accion);
             b.getStyleClass().addAll(actual ? "btn-primary" : "btn-secondary", "btn-sm");
             b.setOnAction(e -> alAccion.run());
-            VBox.setMargin(b, new Insets(2, 0, 0, 0));
-            derecha.getChildren().add(b);
+            botones.getChildren().add(b);
+        }
+        if (avisar != null && actual) botones.getChildren().add(botonAvisar("Avisarle", accion == null, avisar,
+            "Escribe el mensaje con lo que le toca a " + a.area() + ", para copiarlo y pegarlo en WhatsApp"));
+        if (!botones.getChildren().isEmpty()) {
+            VBox.setMargin(botones, new Insets(2, 0, 0, 0));
+            derecha.getChildren().add(botones);
         }
         derecha.setPadding(new Insets(4, 0, fase < 3 ? 18 : 0, 0));
         HBox.setHgrow(derecha, Priority.ALWAYS);
@@ -206,6 +218,30 @@ final class AvanceAreaView {
         h.getStyleClass().add(estilo == null ? "avance-pendiente" : "avance-" + estilo.clave);
         if (hecho) h.getStyleClass().add("avance-paso-terminado");
         return h;
+    }
+
+    private static Button botonAvisar(String texto, boolean principal, Runnable accion, String ayuda) {
+        FontIcon i = new FontIcon("mdi2w-whatsapp");
+        i.getStyleClass().add(principal ? "avance-aviso-boton-icono" : "btn-icon");
+        Button b = new Button(texto, i);
+        b.getStyleClass().addAll(principal ? "btn-primary" : "btn-secondary", "btn-sm");
+        b.setMinWidth(Region.USE_PREF_SIZE);
+        b.setTooltip(new Tooltip(ayuda));
+        b.setOnAction(e -> accion.run());
+        return b;
+    }
+
+    /** The reminder for one área, with the user name it enters with when it can be read. */
+    private static void escribirle(javafx.scene.Scene escena, Avance a) {
+        record Suyo(String usuario, int porRecibir) {}
+        DialogUtil.runAsync(() -> new Suyo(new com.sibim.service.AvanceAreasService().usuarioDe(a.area()),
+                // Not those of a separación de área: nobody hands them over, Patrimonio closes them.
+                (int) new com.sibim.service.MovimientoService().getPorRecibir().stream()
+                    .filter(m -> a.area().equals(m.getAreaDestino()) && !com.sibim.service.MovimientoService.esSeparacion(m)).count()),
+            s -> com.sibim.controller.dialogs.MensajeAreasDialog.show(escena, a.area(),
+                MensajeAvance.para(a, s.usuario(), java.time.LocalTime.now(), s.porRecibir())),
+            e -> com.sibim.controller.dialogs.MensajeAreasDialog.show(escena, a.area(),
+                MensajeAvance.para(a, null, java.time.LocalTime.now())));
     }
 
     private static String mayuscula(String s) {
@@ -389,8 +425,17 @@ final class AvanceAreaView {
         cuantas.getStyleClass().add("muted-sm");
         Region hueco = new Region();
         HBox.setHgrow(hueco, Priority.ALWAYS);
+        // One message for the áreas in the list now: «Falta entrar» and a search choose them.
+        List<Avance> enLista = new ArrayList<>();
+        Button avisarles = botonAvisar("Avisarles", false, () -> com.sibim.controller.dialogs.MensajeAreasDialog.show(
+            dlg.getDialogPane().getScene(), FormatUtils.plural(enLista.size(), "área", "áreas"),
+            MensajeAvance.paraVarias(enLista, java.time.LocalTime.now())),
+            "Un solo mensaje para las áreas de la lista que todavía no terminan, con lo que le falta a cada una; para pegarlo en WhatsApp");
+        avisarles.setId("avisarles");
         HBox barra = new HBox(10, buscar, cuantas, hueco, ordenLbl, orden);
+        if (SessionManager.isAdmin()) barra.getChildren().add(3, avisarles);
         barra.setAlignment(Pos.CENTER_LEFT);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
 
         // The list: a header with the columns, then the áreas (in groups by dependencia).
         VBox lista = new VBox();
@@ -434,6 +479,10 @@ final class AvanceAreaView {
                 lista.getChildren().add(caja);
             }
             cuantas.setText(visibles.size() == total ? "" : "Mostrando " + visibles.size() + " de " + total);
+            enLista.clear();
+            enLista.addAll(visibles.stream().filter(MensajeAvance::hayQueAvisar).toList());
+            avisarles.setDisable(enLista.isEmpty());
+            avisarles.setText(enLista.isEmpty() ? "Avisarles" : "Avisarles (" + enLista.size() + ")");
             scroll.setVvalue(0);
         };
         grupo.selectedToggleProperty().addListener((o, a, b) -> { if (b != null) pintar.run(); });

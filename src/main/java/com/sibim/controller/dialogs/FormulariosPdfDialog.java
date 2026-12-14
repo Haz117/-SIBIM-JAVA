@@ -327,6 +327,7 @@ public final class FormulariosPdfDialog {
         ToggleButton soloLlena = new ToggleButton("Solo los que llena SIBIM");
         soloLlena.getStyleClass().add("filter-chip");
         HBox barra = new HBox(10, buscar, soloLlena);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barra.setAlignment(Pos.CENTER_LEFT);
 
         Map<Campo, Node> filas = new LinkedHashMap<>();

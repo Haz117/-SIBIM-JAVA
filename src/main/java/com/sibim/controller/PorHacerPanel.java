@@ -31,7 +31,7 @@ import java.util.Set;
 final class PorHacerPanel {
 
     private record Datos(List<Producto> bienes, List<Resguardo> resguardos, Set<String> distintas, Map<String, String> config,
-                         int solicitudesBaja, int altas, int pcsAtrasadas, int separaciones) {}
+                         int solicitudesBaja, int altas, int pcsAtrasadas, int separaciones, int areasSinEntrar) {}
 
     private final VBox seccion;
 
@@ -42,11 +42,13 @@ final class PorHacerPanel {
         // (24-nov-2026) it takes some 2 s over 2,962 bienes, and on the FX thread Inicio froze that long.
         DialogUtil.runAsync(
             () -> {
-                Datos d = new Datos(new ProductoService().getAll(), new ResguardoService().getAll(),
+                List<Producto> bienes = new ProductoService().getAll();
+                Datos d = new Datos(bienes, new ResguardoService().getAll(),
                     calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), altas(), pcsAtrasadas(),
-                    separacionesPorCerrar());
-                return conEquipos(d.pcsAtrasadas(), conSeparaciones(d.separaciones(), conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(),
-                    CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config())))));
+                    separacionesPorCerrar(), areasSinEntrar(bienes));
+                return conEquipos(d.pcsAtrasadas(), conAreas(d.areasSinEntrar(), conSeparaciones(d.separaciones(),
+                    conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(),
+                        CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config()))))));
             },
             this::pintar,
             e -> { /* It is a shortcut: without it, Inicio is what it was. */ });
@@ -90,6 +92,24 @@ final class PorHacerPanel {
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    /** The áreas with bienes that have never entered; 0 offline or if they can't be counted. */
+    private static int areasSinEntrar(List<Producto> bienes) {
+        try {
+            return new com.sibim.service.AvanceAreasService().areasSinEntrar(bienes);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Opens «Avance de las áreas», where «Avisarles» writes the message for them. */
+    static List<PorHacer> conAreas(int n, List<PorHacer> resto) {
+        if (n <= 0) return resto;
+        List<PorHacer> todo = new java.util.ArrayList<>(resto);
+        todo.add(new PorHacer(n, n == 1 ? "área que todavía no entra a SIBIM a revisar sus bienes" : "áreas que todavía no entran a SIBIM a revisar sus bienes",
+            "Avisarles", "organigrama", "avance"));
+        return todo;
     }
 
     static List<PorHacer> conSeparaciones(int n, List<PorHacer> resto) {
@@ -342,15 +362,15 @@ final class PorHacerPanel {
         String a = p.abrir();
         // The late backup, an área waiting for an answer, bienes an área says aren't its own.
         if (a == null || "solicitudes".equals(a) || "altas".equals(a) || "observados".equals(a)) return Grupo.PRIMERO;
-        if (a.startsWith("completar:") || Set.of("formatos", "porfactura", "grupos", "fotoscarpeta").contains(a)) return Grupo.CAPTURA;
-        if (Set.of("lote", "juntar", "etiquetas", "vehiculos", "por-recibir", "equipos").contains(a)) return Grupo.SEGUIMIENTO;
+        if (a.startsWith("completar:") || Set.of("formatos", "facturascarpeta", "porfactura", "grupos", "fotoscarpeta").contains(a)) return Grupo.CAPTURA;
+        if (Set.of("lote", "juntar", "etiquetas", "vehiculos", "por-recibir", "equipos", "avance").contains(a)) return Grupo.SEGUIMIENTO;
         return Grupo.RAPIDO;
     }
 
     /** Inside a kind: what SIBIM does without a doubt first (the folio fiscal to its place among it,
      *  because then «misma factura» copies more), then what is reviewed. */
     private static final List<String> ORDEN = List.of("solicitudes", "altas", "observados", "seguro", "proveedores", "mismonombre", "factura",
-        "costos", "residual", "unir", "titulos", "series", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
+        "costos", "vidaiguales", "residual", "unir", "titulos", "series", "facturascarpeta", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "avance", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
 
     static int orden(PorHacer p) {
         int i = p.abrir() == null ? -1 : ORDEN.indexOf(p.abrir());

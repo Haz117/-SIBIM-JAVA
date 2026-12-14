@@ -114,6 +114,21 @@ class FolioYXmlEnFormularioTest extends ApplicationTest {
         assertTrue(f.lblXml.getText().endsWith("El costo por pieza va a mano (el total de la factura es $1,160.00)."), f.lblXml.getText());
     }
 
+    /** 14-dic-2026: the PDF was chosen twice, to read it and again in «Factura» to keep it. */
+    @Test
+    void elPdfLeido_quedaComoFacturaDelBien_yLoDice() throws Exception {
+        String texto = "Nombre emisor: PAPELERIA FICTICIA SA DE CV\nRFC emisor: PFI010101AB1\n"
+            + "Folio fiscal: A0000000-0000-4000-8000-0000000000C1\nFecha de emisión: 2025-03-14T11:20:05\nTotal $1,160.00\n";
+        FacturaXml.Factura pdf = com.sibim.util.FacturaPdf.leerTexto(texto, List.of(), List.of("PRUEBA"));
+        ProductoTabPatrimonioFields f = campos(null);
+
+        interact(() -> f.aplicarPdf(pdf, new TextField("580"), "SILLA", false, true));
+        assertTrue(f.lblXml.getText().endsWith("El PDF queda guardado en el bien."), f.lblXml.getText());
+
+        interact(() -> f.aplicarPdf(pdf, new TextField("580"), "SILLA", false, false));
+        assertFalse(f.lblXml.getText().contains("guardado"), "el bien ya tenía su factura: se queda la que tenía");
+    }
+
     /** 6 to 18-nov-2026: 246 folios fiscales moved by hand from «Factura» to «Folio fiscal». */
     @Test
     void elFolioEnFactura_sePasaASuLugarConUnClic() {

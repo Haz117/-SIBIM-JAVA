@@ -161,6 +161,8 @@ public final class ReacomodoDialog {
         scroll.getStyleClass().add("dialog-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
         VBox derecha = new VBox(8, TransferenciaArrastreDialog.paso(3, "Da clic en quien se queda con ellos"), buscarPersona, scroll);
+        com.sibim.util.ConIconos.campo(buscarPersona, "mdi2m-magnify");
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         HBox.setHgrow(derecha, Priority.ALWAYS);
         HBox cuerpo = new HBox(16, izquierda, derecha);
         VBox.setVgrow(cuerpo, Priority.ALWAYS);

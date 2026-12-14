@@ -154,6 +154,9 @@ public class MovimientoRepository {
         }).toList();
     }
 
+    private static final String BUSCA_EN = Like.unidos("p.nombre", "p.codigo", "p.numero_serie", "p.resguardante",
+        "m.motivo", "m.referencia");
+
     private static final String BASE_SELECT = """
         SELECT m.*, m.recibido_en AT TIME ZONE current_setting('TimeZone') AS recibido_instante,
                p.nombre AS producto_nombre, c.color AS categoria_color, c.nombre AS categoria_nombre
@@ -350,11 +353,10 @@ public class MovimientoRepository {
             params.add(categoriaNombre);
         }
         if (query != null && !query.isBlank()) {
-            conditions.add("(p.nombre ILIKE ? OR m.motivo ILIKE ? OR m.referencia ILIKE ?)");
-            String likeVal = Like.contiene(query);
-            params.add(likeVal);
-            params.add(likeVal);
-            params.add(likeVal);
+            // The bien by its código, serie or resguardante too, and without accents (14-dic-2026: only
+            // by its nombre, and a movement is remembered by its número).
+            com.sibim.util.Busqueda b = com.sibim.util.Busqueda.de(query);
+            conditions.add(Like.busca(b, BUSCA_EN, Like.unidos(BUSCA_EN, "m.area_origen", "m.area_destino"), params));
         }
 
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
@@ -470,11 +472,9 @@ public class MovimientoRepository {
         if (categoriaNombre != null) {
             log.warn("applyClientFilters: categoria filter not supported in offline mode, ignored");
         }
+        com.sibim.util.Busqueda b = com.sibim.util.Busqueda.de(query);
         return all.stream()
-            .filter(m -> query == null || query.isBlank()
-                || (m.getProductoNombre() != null && m.getProductoNombre().toLowerCase().contains(query.toLowerCase()))
-                || (m.getMotivo() != null && m.getMotivo().toLowerCase().contains(query.toLowerCase()))
-                || (m.getReferencia() != null && m.getReferencia().toLowerCase().contains(query.toLowerCase())))
+            .filter(m -> b.en(m.getProductoNombre(), m.getMotivo(), m.getReferencia()))
             .filter(m -> tipo == null || "Todos".equals(tipo)
                 || m.getTipo().getEtiqueta().equals(tipo))
             // Offline a movement doesn't carry its bien's área: only a transfer's ends are known.

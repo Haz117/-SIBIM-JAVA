@@ -349,6 +349,7 @@ public final class DatosFormatosDialog {
         soloFaltan.setSelected(sinTitular > 0 && sinTitular < areas.size());
         Tooltip.install(soloFaltan, new Tooltip("Muestra solo las áreas sin titular (se actualiza al buscar o al volver a pulsarlo)"));
         HBox barra = new HBox(10, buscar, soloFaltan);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barra.setAlignment(Pos.CENTER_LEFT);
         Button usarSugerencias = botonUsarSugerencias();
         if (usarSugerencias != null) {

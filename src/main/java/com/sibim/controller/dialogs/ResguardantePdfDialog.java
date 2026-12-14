@@ -202,6 +202,7 @@ public final class ResguardantePdfDialog {
         cuantas.getStyleClass().add("table-count-label");
 
         VBox panel = new VBox(8, TransferenciaArrastreDialog.paso(1, "Busca a la persona"), buscar, lista, cuantas);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         panel.getStyleClass().add("trf-panel");
         panel.setPrefWidth(370);
         panel.setMinWidth(300);

@@ -106,6 +106,7 @@ public final class ElegirPersonaDialog {
         List<String> nombres = personas.stream().map(Resguardante::nombre).toList();
         AvisoNombreParecido parecido = new AvisoNombreParecido(buscar, () -> nombres);
         VBox cuerpo = new VBox(8, buscar, parecido, lista, nueva, resumen);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         cuerpo.setPadding(new Insets(0, 22, 14, 22));
         VBox.setVgrow(cuerpo, Priority.ALWAYS);
         dialog.getDialogPane().setContent(new VBox(12, header, cuerpo));

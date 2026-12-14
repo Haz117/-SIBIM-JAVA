@@ -51,7 +51,7 @@ public class ReporteExcelService extends ReporteService {
     private File exportInventarioExcel(List<Producto> productos, LocalDate desde, LocalDate hasta) throws Exception {
         String[] headers = {"Nombre", "Codigo", "Categoria", "Area", "Resguardante", "Cantidad",
                             "Valor Unitario", "Valor Total", "Estado", "Proveedor", "Marca", "Modelo",
-                            "N° de Serie", "Ubicacion", "Fecha Registro", "Estado Físico", "N° Factura", "Folio fiscal (UUID)"};
+                            "N° de Serie", "Ubicacion", "Fecha Registro", "Estado Físico", "N° Factura", "Folio fiscal (UUID)", "Clave SIACOR"};
         File file = tempFile("inventario", ".xlsx");
         try (Workbook wb = new XSSFWorkbook()) {
             Sheet sheet = createSheet(wb, "Inventario");
@@ -77,6 +77,7 @@ public class ReporteExcelService extends ReporteService {
                 r.createCell(15).setCellValue(p.getEstadoFisico() != null ? p.getEstadoFisico() : "");
                 r.createCell(16).setCellValue(p.getNumeroFactura() != null ? p.getNumeroFactura() : "");
                 r.createCell(17).setCellValue(p.getFolioFiscal() != null ? p.getFolioFiscal() : "");
+                r.createCell(18).setCellValue(p.getClaveSiacor() != null ? p.getClaveSiacor() : "");
             }
             autosizeColumns(sheet, headers.length);
             addExcelInfoSheet(wb, "Inventario General", desde, hasta);

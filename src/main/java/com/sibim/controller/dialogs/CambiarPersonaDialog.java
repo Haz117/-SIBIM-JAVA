@@ -165,6 +165,7 @@ public final class CambiarPersonaDialog {
         });
         List<String> nombres = personas.stream().map(Resguardante::nombre).toList();
         VBox panelPersona = new VBox(8, buscar, new AvisoNombreParecido(buscar, () -> nombres), lista, nueva);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
 
         // ── Intercambiar ──
         buscarOtro.setId("buscarOtroBien");

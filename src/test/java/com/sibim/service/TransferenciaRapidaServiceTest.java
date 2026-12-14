@@ -70,7 +70,7 @@ class TransferenciaRapidaServiceTest {
     void conResguardo_loQuitaPrimero_loTransfiere_yLeCreaResguardoAlNuevo() throws Exception {
         Producto p = bien("p-1", "PARQ/12");
         when(resguardos.getByProductoId("p-1")).thenReturn(List.of(vigente()));
-        when(movimientos.registrar("p-1", TipoMovimiento.TRANSFERENCIA, 1, "reasignación", null, "Comunicación Social"))
+        when(movimientos.registrar("p-1", TipoMovimiento.TRANSFERENCIA, 1, "REASIGNACIÓN", null, "Comunicación Social"))
             .thenReturn(movidoA("COMS/07"));
         Resguardo nuevo = new Resguardo();
         when(resguardos.crear(eq("Ana López"), eq("Auxiliar"), eq("Comunicación Social"), anyList(), anyString())).thenReturn(nuevo);
@@ -79,8 +79,8 @@ class TransferenciaRapidaServiceTest {
 
         var orden = inOrder(resguardos, movimientos);
         orden.verify(resguardos).quitarBien(any(), argThat(it -> "p-1".equals(it.getProductoId())),
-            eq("transferencia a Comunicación Social: reasignación"));
-        orden.verify(movimientos).registrar("p-1", TipoMovimiento.TRANSFERENCIA, 1, "reasignación", null, "Comunicación Social");
+            eq("transferencia a Comunicación Social: REASIGNACIÓN"));
+        orden.verify(movimientos).registrar("p-1", TipoMovimiento.TRANSFERENCIA, 1, "REASIGNACIÓN", null, "Comunicación Social");
         @SuppressWarnings("unchecked") ArgumentCaptor<List<ResguardoItem>> items = ArgumentCaptor.forClass(List.class);
         orden.verify(resguardos).crear(eq("Ana López"), eq("Auxiliar"), eq("Comunicación Social"), items.capture(), anyString());
         assertEquals("COMS/07", items.getValue().get(0).getProductoCodigo(), "el resguardo nuevo lleva el código nuevo");
@@ -233,7 +233,7 @@ class TransferenciaRapidaServiceTest {
         verify(resguardos, never()).crear(any(), any(), any(), anyList(), any());
         @SuppressWarnings("unchecked") ArgumentCaptor<ResguardoItem> items = ArgumentCaptor.forClass(ResguardoItem.class);
         verify(resguardos, times(2)).agregarBien(same(suyo), items.capture(),
-            eq("recibido por transferencia de Parque Municipal: reasignación"));
+            eq("recibido por transferencia de Parque Municipal: REASIGNACIÓN"));
         assertEquals(List.of("COMS/07", "COMS/08"), items.getAllValues().stream().map(ResguardoItem::getProductoCodigo).toList());
         assertSame(suyo, r.resguardo());
         assertTrue(r.agregado());

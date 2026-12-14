@@ -110,6 +110,9 @@
                 <MenuItem fx:id="btnCostosDistintos" text="Costos distintos en la misma compra" onAction="#onCostosDistintos">
                     <graphic><FontIcon iconLiteral="mdi2s-scale-balance"/></graphic>
                 </MenuItem>
+                <MenuItem fx:id="btnVidaIguales" text="Vida útil distinta en bienes iguales" onAction="#onVidaUtilDeIguales">
+                    <graphic><FontIcon iconLiteral="mdi2t-timer-sand"/></graphic>
+                </MenuItem>
                 <MenuItem fx:id="btnResidual" text="Valor residual: el 15 % del costo" onAction="#onPonerResidual">
                     <graphic><FontIcon iconLiteral="mdi2c-cash-check"/></graphic>
                 </MenuItem>
@@ -234,7 +237,7 @@
     <HBox alignment="CENTER_LEFT" spacing="10">
         <StackPane prefWidth="330" minWidth="170" maxWidth="460" HBox.hgrow="SOMETIMES">
             <TextField fx:id="searchField"
-                       promptText="Nombre, número, serie, factura o persona…"
+                       promptText="Nombre, número, serie, placas, factura…"
                        maxWidth="Infinity" styleClass="search-field, campo-con-icono"/>
             <FontIcon iconLiteral="mdi2m-magnify" styleClass="campo-icono" mouseTransparent="true" StackPane.alignment="CENTER_LEFT">
                 <StackPane.margin><Insets left="13"/></StackPane.margin>
@@ -335,6 +338,15 @@
     <!-- ══ PESTAÑAS: what needs attending to, each with its drawing and its number (4-dic-2026,
          «A»); filled by the controller. ══ -->
     <HBox fx:id="pestanas" spacing="8" alignment="CENTER_LEFT"/>
+
+    <!-- ══ A número of before (14-dic-2026): which bien it is now. ══ -->
+    <HBox fx:id="avisoNumero" spacing="10" alignment="CENTER_LEFT" styleClass="aviso-numero" visible="false" managed="false">
+        <FontIcon iconLiteral="mdi2h-history" styleClass="campo-icono"/>
+        <Label fx:id="avisoNumeroTexto" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="0"/>
+        <Button fx:id="avisoNumeroVer" styleClass="btn-secondary, btn-sm" minWidth="-Infinity">
+            <graphic><FontIcon iconLiteral="mdi2e-eye-outline" styleClass="btn-icon"/></graphic>
+        </Button>
+    </HBox>
 
     <!-- ══ DATA TABLE ════════════════════════════════════════════════ -->
     <!-- 4-dic-2026, «A»: the bien with its photo and the icon of its categoría, the categoría as a

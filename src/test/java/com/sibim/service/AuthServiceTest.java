@@ -249,11 +249,14 @@ class AuthServiceTest {
     @Test
     void sinConexion_yNuncaEntroAqui_reintentaYEntraEnLinea() throws Exception {
         String hash = BCrypt.withDefaults().hashToString(4, "buena".toCharArray());
+        // Another one each run: a successful login is cached in target/test-home, and without a
+        // «clean» the next run found it there and had no need to connect (14-dic-2026).
+        String nuevo = "nuevoaqui" + System.nanoTime();
         Usuario u = usuario(hash);
         u.setId("u-nuevo-aqui");
-        u.setUsername("nuevoaqui");
+        u.setUsername(nuevo);
         UsuarioRepository repo = mock(UsuarioRepository.class);
-        when(repo.findByUsername("nuevoaqui")).thenReturn(Optional.of(u));
+        when(repo.findByUsername(nuevo)).thenReturn(Optional.of(u));
         int[] intentos = {0};
         DatabaseConfig.setOfflineMode(true);
         try {
@@ -262,7 +265,7 @@ class AuthServiceTest {
                 DatabaseConfig.setOfflineMode(false);
                 return true;
             });
-            assertEquals("u-nuevo-aqui", svc.login("NuevoAqui", "buena").user().getId());
+            assertEquals("u-nuevo-aqui", svc.login(nuevo.toUpperCase(), "buena").user().getId());
             assertEquals(1, intentos[0], "intentó conectarse una vez");
             assertFalse(DatabaseConfig.isOfflineMode(), "entró en línea");
         } finally {

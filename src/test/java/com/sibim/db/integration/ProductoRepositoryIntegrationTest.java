@@ -347,7 +347,7 @@ class ProductoRepositoryIntegrationTest extends IntegrationTestBase {
         assertEquals(List.of("SGM/02"), buscar.apply("PR-A.B-07"), "con el punto de en medio");
         assertEquals(List.of("SGM/03"), buscar.apply("PR-CDE-31"), "escrito sin el espacio");
         assertEquals(List.of(), buscar.apply("OTRA PERSONA"), "el resto de la descripción no cuenta");
-        assertEquals(List.of(), buscar.apply("XX0000X"));
+        assertEquals(List.of("SGM/02"), buscar.apply("xx-0000x"), "las placas sí, desde el 14-dic-2026");
         assertEquals(1, repo.countFiltrado(com.sibim.repository.ProductoFiltro.vacio().conBusqueda("adm-012")));
     }
 

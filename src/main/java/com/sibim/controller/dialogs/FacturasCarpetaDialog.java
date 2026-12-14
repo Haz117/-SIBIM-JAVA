@@ -21,8 +21,8 @@ public final class FacturasCarpetaDialog {
 
     private FacturasCarpetaDialog() {}
 
-    /** The ticked facturas and their proveedor as left, or empty if declined. */
-    public record Eleccion(List<Propuesta> elegidas, Map<Propuesta, String> proveedor) {}
+    /** The ticked facturas, their proveedor as left, and whether their PDF is kept; empty if declined. */
+    public record Eleccion(List<Propuesta> elegidas, Map<Propuesta, String> proveedor, boolean guardarPdf) {}
 
     public static Optional<Eleccion> show(String carpeta, FacturasDeCarpeta.Lectura lectura, List<Propuesta> propuestas) {
         Dialog<ButtonType> dialog = new Dialog<>();
@@ -44,7 +44,9 @@ public final class FacturasCarpetaDialog {
             ? "Ninguna factura de la carpeta es de un bien del inventario (se buscan por su folio fiscal)."
             : FormatUtils.plural(propuestas.size(), "factura es", "facturas son") + " de bienes del inventario"
                 + (sinBienes > 0 ? "; " + FormatUtils.plural(sinBienes, "no es", "no son") + " de ninguno" : "")
-                + ". Solo se llena lo que les falta. Revisa el proveedor: si no se leyó o salió mal, escríbelo.");
+                + ". Solo se llena lo que les falta"
+                + (propuestas.stream().anyMatch(p -> p.sinArchivo() > 0) ? ", y cada una se guarda en sus bienes" : "") + "."
+                + (propuestas.stream().anyMatch(p -> p.sinProveedor() > 0) ? " Revisa el proveedor: si no se leyó o salió mal, escríbelo." : ""));
         aviso.getStyleClass().add("cnt-aviso");
         aviso.setWrapText(true);
         aviso.setMaxWidth(Double.MAX_VALUE);
@@ -62,20 +64,32 @@ public final class FacturasCarpetaDialog {
         c1.setPrefWidth(320);
         lista.getColumnConstraints().addAll(c0, c1);
         Label total = new Label();
+        long conPdf = propuestas.stream().filter(p -> p.sinArchivo() > 0).count();
+        CheckBox guardarPdf = new CheckBox("Guardar el PDF de cada factura en sus bienes");
+        guardarPdf.setId("guardarPdf");
+        guardarPdf.setSelected(conPdf > 0);
+        guardarPdf.setVisible(conPdf > 0);
+        guardarPdf.setManaged(conPdf > 0);
+        guardarPdf.setTooltip(new Tooltip("Se ve desde la ficha del bien, en «Factura». Los que ya tienen su factura no cambian."));
         Button boton = (Button) dialog.getDialogPane().lookupButton(ok);
         Runnable contar = () -> {
             Map<Propuesta, String> prov = new HashMap<>();
             proveedores.forEach((p, tf) -> prov.put(p, tf.getText()));
             List<Propuesta> el = marcas.entrySet().stream().filter(e -> e.getValue().isSelected()).map(Map.Entry::getKey).toList();
-            long n = FacturasDeCarpeta.renglones(el, prov).size();
-            total.setText(FormatUtils.plural(n, "bien se llena", "bienes se llenan") + " de " + FormatUtils.plural(el.size(), "factura", "facturas"));
+            Map<Propuesta, String> pdfs = new HashMap<>();
+            if (guardarPdf.isSelected()) for (Propuesta p : el) if (p.sinArchivo() > 0) pdfs.put(p, "su PDF");
+            long n = FacturasDeCarpeta.renglones(el, prov, pdfs).size();
+            total.setText(FormatUtils.plural(n, "bien se llena", "bienes se llenan") + " de " + FormatUtils.plural(el.size(), "factura", "facturas")
+                + (pdfs.isEmpty() ? "" : " · " + FormatUtils.plural(pdfs.size(), "PDF se guarda", "PDF se guardan")));
             boton.setText("Llenar " + FormatUtils.plural(n, "bien", "bienes"));
             boton.setDisable(n == 0);
         };
+        guardarPdf.selectedProperty().addListener((o, a, b) -> contar.run());
         int fila = 0;
         for (Propuesta p : propuestas) {
             var f = p.leida().factura();
             CheckBox cb = new CheckBox(p.leida().archivo().getFileName().toString());
+            cb.setMnemonicParsing(false);   // «SSP_116.pdf» lost its «_»
             cb.setSelected(p.llenaAlgo());
             cb.setWrapText(true);
             cb.setMaxWidth(Double.MAX_VALUE);
@@ -90,6 +104,7 @@ public final class FacturasCarpetaDialog {
             // Only the ones that lack something (a factura of 30 bienes, 5 without proveedor).
             List<String> faltan = p.bienes().stream().filter(b -> b.getProveedor() == null || b.getProveedor().isBlank()
                     || (f.fecha() != null && b.getFechaAdquisicion() == null)
+                    || (p.sinArchivo() > 0 && (b.getFacturaUrl() == null || b.getFacturaUrl().isBlank()))
                     || (com.sibim.service.MismaFactura.uuid(b.getFolioFiscal()) == null && com.sibim.service.MismaFactura.uuid(b.getNumeroFactura()) == null))
                 .map(b -> Objects.requireNonNullElse(b.getCodigo(), "?")).toList();
             Label bienes = new Label(faltan.isEmpty()
@@ -102,6 +117,7 @@ public final class FacturasCarpetaDialog {
             if (p.sinProveedor() > 0) llena.add("proveedor en " + p.sinProveedor() + (p.proveedor() == null ? " (si lo escribes)" : ""));
             if (p.sinFecha() > 0) llena.add("fecha en " + p.sinFecha());
             if (p.folioIncompleto() > 0) llena.add("folio completo en " + p.folioIncompleto());
+            if (p.sinArchivo() > 0) llena.add("su PDF en " + p.sinArchivo());
             Label queLlena = new Label(llena.isEmpty() ? "Ya tienen todo lo que dice la factura" : "Llena " + String.join(", ", llena));
             queLlena.getStyleClass().add(llena.isEmpty() ? "muted-sm" : "field-hint");
             VBox texto = new VBox(2, cb, dato, bienes, queLlena);
@@ -118,6 +134,8 @@ public final class FacturasCarpetaDialog {
             Label etiqueta = new Label(p.proveedor() == null ? "Proveedor (no se leyó)" : "Proveedor");
             etiqueta.getStyleClass().add(p.proveedor() == null ? "field-hint-warn" : "muted-sm");
             VBox provBox = new VBox(2, etiqueta, prov);
+            // Its bienes already have proveedor: nothing to ask.
+            provBox.setVisible(p.sinProveedor() > 0);
             cb.selectedProperty().addListener((o, a, b) -> contar.run());
             lista.add(texto, 0, fila);
             lista.add(provBox, 1, fila);
@@ -134,7 +152,7 @@ public final class FacturasCarpetaDialog {
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         total.getStyleClass().add("table-count-label");
-        VBox cuerpo = new VBox(10, aviso, scroll, total);
+        VBox cuerpo = new VBox(10, aviso, scroll, guardarPdf, total);
         if (!lectura.noLeidas().isEmpty()) {
             Label noLeidas = new Label(lectura.noLeidas().stream().limit(40)
                 .map(n -> "• " + n.archivo().getFileName() + ": " + n.motivo()).collect(Collectors.joining("\n"))
@@ -160,6 +178,6 @@ public final class FacturasCarpetaDialog {
         Map<Propuesta, String> prov = new HashMap<>();
         proveedores.forEach((p, tf) -> prov.put(p, tf.getText()));
         List<Propuesta> el = marcas.entrySet().stream().filter(e -> e.getValue().isSelected()).map(Map.Entry::getKey).toList();
-        return el.isEmpty() ? Optional.empty() : Optional.of(new Eleccion(el, prov));
+        return el.isEmpty() ? Optional.empty() : Optional.of(new Eleccion(el, prov, guardarPdf.isSelected()));
     }
 }

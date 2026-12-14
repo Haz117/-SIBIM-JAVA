@@ -151,8 +151,9 @@ class ProductosControllerSmokeTest extends ControllerSmokeTestBase {
         TableView<Producto> t = tabla();
         HBox pestanas = lookup("#pestanas").queryAs(HBox.class);
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> pestanas.getChildren().stream()
-            .anyMatch(n -> n.isVisible() && !numero((javafx.scene.control.ToggleButton) n).isEmpty()));
+            .anyMatch(n -> n instanceof javafx.scene.control.ToggleButton b && b.isVisible() && !numero(b).isEmpty()));
         java.util.List<javafx.scene.control.ToggleButton> vistas = pestanas.getChildren().stream().filter(Node::isVisible)
+            .filter(javafx.scene.control.ToggleButton.class::isInstance)   // the list of SIACOR is at the end
             .map(javafx.scene.control.ToggleButton.class::cast).toList();
         assertEquals(java.util.List.of("Todos", "Sin foto", "Sin costo", "En mal estado"),
             vistas.stream().map(javafx.scene.control.ToggleButton::getText).toList());
@@ -230,5 +231,37 @@ class ProductosControllerSmokeTest extends ControllerSmokeTestBase {
         assertEquals(java.util.List.of("Completar y corregir, con la factura", "Lo escrito de varias formas", "Repetidos"),
             titulos.stream().map(javafx.scene.control.MenuItem::getText).toList());
         assertTrue(titulos.stream().allMatch(javafx.scene.control.MenuItem::isDisable), "un título no se elige");
+    }
+
+    /** 14-dic-2026: «agrega un filtro para filtrar por los que tienen los de SIACOR». */
+    @Test
+    void filtroDeSiacor_conSinYLimpiar() throws Exception {
+        TableView<Producto> t = tabla();
+        Producto uno = t.getItems().get(0);
+        Producto conClave = DemoDataStore.findProductoById(uno.getId()).orElseThrow();
+        conClave.setClaveSiacor("5110010049I");
+        DemoDataStore.saveProducto(conClave);
+        int todos = (int) DemoDataStore.findAllProductos(null).stream().filter(p -> !p.isDadoDeBaja()).count();
+        @SuppressWarnings("unchecked")
+        javafx.scene.control.ComboBox<String> siacor = lookup("#siacorFilter").queryAs(javafx.scene.control.ComboBox.class);
+        assertEquals(ProductosController.SIACOR_TODOS, siacor.getValue());
+
+        interact(() -> siacor.setValue(ProductosController.SIACOR_CON));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> t.getItems().size() == 1);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(uno.getId(), t.getItems().get(0).getId());
+        assertTrue(lookup(n -> n instanceof javafx.scene.control.Label l && l.getText() != null
+            && l.getText().contains("SIACOR 5110010049I")).tryQuery().isPresent(), "el renglón dice su clave");
+        assertTrue(lookup(n -> n instanceof javafx.scene.control.Label l && "Con clave SIACOR".equals(l.getText())
+            && l.getStyleClass().contains("active-chip-label")).tryQuery().isPresent());
+
+        interact(() -> siacor.setValue(ProductosController.SIACOR_SIN));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> !t.getItems().isEmpty()
+            && t.getItems().stream().noneMatch(p -> p.getId().equals(uno.getId())));
+
+        interact(() -> lookup("#btnClearFilters").queryButton().fire());
+        assertEquals(ProductosController.SIACOR_TODOS, siacor.getValue());
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> t.getItems().size() == Math.min(todos,
+            (Integer) lookup("#pageSizeBox").queryAs(javafx.scene.control.ComboBox.class).getValue()));
     }
 }

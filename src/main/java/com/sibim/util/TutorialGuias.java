@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.60";
+    public static final String VERSION_NOVEDADES = "1.0.62";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -145,6 +145,12 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 14-dic-2026: 1.0.62.
+            p.add(probar(buscarMasFacil(true), "Abrir Bienes", ir("productos")));
+            p.add(probar(conOSinSiacor(), "Abrir Bienes", ir("productos")));
+            p.add(probar(avisarALasAreas(), "Abrir el Organigrama", abrir("organigrama", "avance")));
+            p.add(probar(facturasConSuPdf(), "Leer las facturas", abrir("productos", "facturascarpeta")));
+            int deEstaVersion = p.size();
             // 12-dic-2026: 1.0.60.
             p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
             p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
@@ -153,19 +159,14 @@ final class TutorialGuias {
             p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
-            p.add(pdfSinFotos());
-            int deEstaVersion = p.size();
             // 10-dic-2026: 1.0.51, «agrega PDF con campos AcroForms… el objetivo es llenar los PDF desde el sistema».
             p.add(probar(formulariosPdfNuevos(true), "Abrir los formularios", abrir("reportes", "formularios")));
             // «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden».
             p.add(probar(borrarPorError(), "Abrir Bienes", ir("productos")));
-            // «los PDF, algunos se pierden: la parte de Ixmiquilpan».
-            p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));
             // 9-dic-2026: 1.0.50, «un apartado para agregar la factura en formato PDF en los bienes» and the clave SIACOR.
             p.add(probar(facturaEnPdfNueva(true), "Abrir Bienes", ir("productos")));
             p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
-            p.add(cuandoVuelveElInternet());
-            // What is new (1.0.53 to 1.0.57) and what came in 1.0.50 and 1.0.51; 1.0.43 to 1.0.48 are in their guides (F2).
+            // What is new (1.0.62) and what came from 1.0.50 to 1.0.60; the rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -174,21 +175,20 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 14-dic-2026: 1.0.62.
+            p.add(probar(buscarMasFacil(false), "Abrir Bienes", ir("productos")));
+            int deEstaVersionArea = p.size();
             // 12-dic-2026: 1.0.60.
             p.add(probar(contestarAlActualizar(false), "Abrir Bienes", ir("productos")));
             p.add(probar(inicioYAlertas(false), "Abrir Alertas", ir("alertas")));
             // 11-dic-2026: 1.0.55 to 1.0.57.
             p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
             p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
-            p.add(pdfSinFotos());
-            int deEstaVersionArea = p.size();
             // 10-dic-2026: 1.0.51 (erasing a bien registered by mistake is only Patrimonio's).
             p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
-            p.add(probar(logoEnLosPdf(false), "Abrir Reportes", ir("reportes")));
             // 9-dic-2026: 1.0.50.
             p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
             p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
-            p.add(cuandoVuelveElInternet());
             // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
             if (com.sibim.session.Permisos.daDeAltaBienes())
                 p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Das de alta los bienes de tu secretaría", "productos", "#btnNuevoBien",
@@ -207,6 +207,10 @@ final class TutorialGuias {
      *  Patrimonio's screens: «Abrir Movimientos» did nothing (12-dic-2026). */
     private static Guia pantallasDeLasAreas() {
         List<Paso> p = new ArrayList<>();
+        // In their Novedades until 1.0.61.
+        p.add(pdfSinFotos());
+        p.add(probar(logoEnLosPdf(false), "Abrir Reportes", ir("reportes")));
+        p.add(cuandoVuelveElInternet());
         // 7-dic-2026: 1.0.43.
         p.add(probar(ventanaDelPdf(
             "«Imprimir» abre la ventana de impresión de Windows (impresora, copias, qué hojas) y lo manda directo",
@@ -282,6 +286,45 @@ final class TutorialGuias {
                 "Abajo, «Quién tiene los bienes»: cada persona con cuántos tiene; un clic en su nombre abre los suyos",
                 "«En mal estado» cuenta los que dicen Malo o Deficiente; un clic te los enseña, para repararlos o pedir su baja",
                 "En Alertas, «Pendientes» cuenta las etiquetas que te falta confirmar y «Confirmar etiquetas» te lleva a hacerlo");
+    }
+
+    // ── 1.0.62 (14-dic-2026) ─────────────────────────────────────────────────
+
+    /** One rule for every search field (util.Busqueda), Ctrl+K with photos, and the números of before 9-dic. */
+    private static Paso buscarMasFacil(boolean patrimonio) {
+        List<String> b = new ArrayList<>(List.of(
+            "Escribe como te acuerdes: sin acentos y en cualquier orden («negra silla»). «sop 5» encuentra el SOP/05",
+            "Un vehículo, también por sus placas, completas o una parte",
+            "Ctrl+K busca desde cualquier pantalla: cada bien sale con su foto y con el dato por el que lo encontró; un clic lo abre"));
+        b.add(patrimonio
+            ? "¿Traes un papel de antes del 9 de diciembre? Escribe su número en Bienes: arriba de la lista te dice cuál es ahora. Con el lector, también te avisa"
+            : "¿Traes un papel de antes del 9 de diciembre? Escribe su número en Bienes: arriba de la lista te dice cuál es ahora");
+        return paso("mdi2m-magnify", GUINDA, GUINDA_D, "Busca como te acuerdes", "productos", "#searchField", b.toArray(new String[0]));
+    }
+
+    /** «agrega un filtro para filtrar por los que tienen los de SIACOR». */
+    private static Paso conOSinSiacor() {
+        return paso("mdi2p-pound", GUINDA, GUINDA_D, "Los bienes con o sin clave SIACOR", "productos", "#pestanas",
+            "En Bienes, al final de las pestañas: «SIACOR: todos», «Con clave SIACOR» o «Sin clave SIACOR»",
+            "Con clave, cada renglón dice la suya junto a su número; sin clave, ves a cuáles les falta",
+            "Se junta con los demás filtros (los de un área sin clave) y con las pestañas",
+            "El Excel del inventario trae la clave SIACOR en la última columna");
+    }
+
+    /** 52 of the 58 áreas had not signed in yet. */
+    private static Paso avisarALasAreas() {
+        return paso("mdi2m-message-text-outline", VERDE, VERDE_D, "Avísales a las áreas lo que les toca", "organigrama", null,
+            "Organigrama › Avance: «Avisarles» escribe un mensaje para cada área con lo que le falta; «Avisarle», para una sola",
+            "Lo corriges si quieres y lo copias para mandarlo por WhatsApp. No lleva contraseñas",
+            "Dice también lo que tienen por recibir. La tarea sale en Inicio › «Por hacer»");
+    }
+
+    private static Paso facturasConSuPdf() {
+        return paso("mdi2f-file-document-multiple-outline", GUINDA, GUINDA_D, "Las facturas de una carpeta, con su PDF", "productos", "#btnMasBienes",
+            "Bienes › Más › «Leer las facturas de una carpeta…» ahora también guarda el PDF de cada factura en todos sus bienes",
+            "Lee mejor quién vendió y el número de la factura, también en las de los vehículos",
+            "En el mismo menú, «Vida útil distinta en bienes iguales»: escoges cuántos años van y quedan parejos",
+            "Al transferir, el motivo se pone con un clic y queda escrito siempre igual");
     }
 
     // ── 1.0.53 a 1.0.57 (11-dic-2026) ────────────────────────────────────────
@@ -453,6 +496,7 @@ final class TutorialGuias {
         if (patrimonio) {
             b.add("Ya la tienen los bienes que se reconocieron sin duda en el reporte de SIACOR, por su serie, su factura o su número anterior; a los demás se les pone a mano");
             b.add("Para ponerla o corregirla: clic derecho en el bien › «Cambiar la clave SIACOR…», o «Cambiar» junto a ella en su detalle; si otro bien ya la tiene, te dice cuál. También está en el formulario. Solo Patrimonio la cambia");
+            b.add("Para ver solo los que ya la tienen, o los que faltan: en Bienes, la lista «SIACOR: todos» al final de las pestañas; con «Con clave SIACOR» cada renglón dice la suya junto a su número. El Excel de «Exportar» también la lleva");
         } else {
             b.add("La pone Patrimonio");
         }
@@ -695,6 +739,10 @@ final class TutorialGuias {
 
     private static Guia pantallasMasClaras() {
         List<Paso> p = new ArrayList<>();
+            // In the Novedades until 1.0.61 («los PDF, algunos se pierden: la parte de Ixmiquilpan»).
+            p.add(pdfSinFotos());
+            p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));
+            p.add(cuandoVuelveElInternet());
             // 1-dic-2026: the windows and the PDF no round had looked at.
             p.add(paso("mdi2e-eye-settings-outline", GUINDA, GUINDA_D, "El detalle, más claro", "depreciacion", "#table",
                 "El historial de un bien dice «Actualización», «Cambio de precio» y qué cambió; una transferencia, de qué número a cuál. El detalle de un movimiento es el mismo en Movimientos y en Inicio",
@@ -848,13 +896,15 @@ final class TutorialGuias {
                 "Al poner el costo, el valor residual se escribe solo con el 15 % (como 285 de los 295 que ya lo tienen); si es otro, escríbelo encima",
                 "Si le sumas el IVA al costo, el valor residual del 15 % se recalcula; uno distinto que escribiste no se toca",
                 "Bienes › Más › «Valor residual: el 15 % del costo»: a todos los que tienen costo y el residual en $0, por categoría; antes ves cuánto cambia el valor en libros, y se deshace desde el aviso",
-                "Bienes › Más › «Costos distintos en la misma compra»: bienes iguales de una factura con otro costo; donde a unos les falta el IVA ya va marcado, y los demás los revisas con la factura"),
+                "Bienes › Más › «Costos distintos en la misma compra»: bienes iguales de una factura con otro costo; donde a unos les falta el IVA ya va marcado, y los demás los revisas con la factura",
+                "Bienes › Más › «Vida útil distinta en bienes iguales»: eliges cuántos años deben tener todos los del mismo nombre, o «Están bien así» y no se vuelve a preguntar"),
                 "Ver el valor residual", abrir("productos", "residual")));
             p.add(paso("mdi2f-file-document-multiple-outline", GUINDA, GUINDA_D, "Las facturas en PDF", "productos", "#btnMasBienes",
                 "En el formulario, bajo el folio fiscal, «Leer la factura (XML o PDF)…» también lee el PDF: pone el folio fiscal, la fecha y el proveedor que falten",
                 "Del PDF no se lee el costo de cada pieza: lo escribes tú, y abajo dice el total de la factura para compararlo",
                 "Bienes › Más › «Leer las facturas de una carpeta…»: eliges la carpeta con los PDF (o XML) y cada factura se junta con sus bienes por el folio fiscal; un folio que quedó solo con su final («5BA08») se completa",
                 "Antes de guardar ves cada factura con lo que llena; si el proveedor no se leyó o salió mal, lo escribes ahí. Solo llena lo vacío y se deshace desde el aviso",
+                "También guarda el PDF de cada factura en todos sus bienes, de una sola vez; después se abre desde la ficha del bien",
                 "Un PDF escaneado (una foto de la factura) no tiene texto y no se puede leer: la lista lo dice"));
             p.add(probar(paso("mdi2c-calendar-check-outline", DORADO, DORADO_D, "La vida útil, con el criterio del municipio", "productos", "#btnMasBienes",
                 "SIBIM propone la vida útil que tiene la mayoría de los bienes de cada clave CONAC: muebles 5 años, cómputo 3, vehículos 5, defensa 10",
@@ -1522,9 +1572,9 @@ final class TutorialGuias {
         List<Paso> p = new ArrayList<>();
             p.add(paso("mdi2t-tag-text-outline", VERDE, VERDE_D, "Buscar por el número anterior", "productos", "#searchField",
                 "En Bienes y con Ctrl+K encuentras un bien por el número que trae pegado, el del inventario anterior",
-                "En el Conteo físico, escanéalo o escríbelo y queda como visto",
-                "En Transferir, el número anterior y Enter también lo marca",
-                "Con el lector, en cualquier pantalla, abre su ficha"));
+                "Un número de SIBIM de antes del 9 de diciembre también: arriba de la lista dice cuál es ahora",
+                "Sin acentos y en cualquier orden («silla negro tesoreria»); también por placas, serie o factura",
+                "En el Conteo físico, en Transferir y con el lector, el número anterior también sirve"));
             p.add(paso("mdi2m-magnify", VERDE, VERDE_D, "Escribe en los filtros", "productos", "#resguardanteFilter",
                 "En los filtros de área, persona y categoría ya puedes escribir para encontrarla rápido",
                 "Cada palabra cuenta, sin acentos; Enter toma la primera",

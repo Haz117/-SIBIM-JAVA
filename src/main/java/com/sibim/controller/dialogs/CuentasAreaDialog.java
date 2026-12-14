@@ -124,6 +124,7 @@ public final class CuentasAreaDialog {
         Region hueco = new Region();
         HBox.setHgrow(hueco, Priority.ALWAYS);
         HBox barra = new HBox(10, buscar, hueco, marcarFaltantes);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barra.setAlignment(Pos.CENTER_LEFT);
 
         lista.getStyleClass().add("avance-lista");

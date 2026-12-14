@@ -194,6 +194,7 @@ public final class EtiquetasAreaDialog {
         VBox.setVgrow(lista, Priority.ALWAYS);
 
         panel.getChildren().setAll(arriba, pestanas, buscar, lista);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         VBox.setVgrow(panel, Priority.ALWAYS);
 
         resumen.getStyleClass().add("table-count-label");

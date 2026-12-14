@@ -64,8 +64,10 @@ public final class ProductosCeldas {
 
     // ── Bien: photo, name, número · marca · modelo · serie ─────────────────────────────────
 
-    /** @param conPiezas the pieces of a lot under its name: when there is no Costo column, where they go */
-    static void bien(TableColumn<Producto, String> col, Map<String, Image> cache, Logger log, boolean conPiezas) {
+    /** @param conPiezas the pieces of a lot under its name: when there is no Costo column, where they go
+     *  @param conSiacor whether its clave SIACOR goes after the número (the list is of those that have it) */
+    static void bien(TableColumn<Producto, String> col, Map<String, Image> cache, Logger log, boolean conPiezas,
+                     java.util.function.BooleanSupplier conSiacor) {
         col.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
         col.setCellFactory(c -> new TableCell<>() {
             private final Foto foto = new Foto(cache, log);
@@ -109,6 +111,8 @@ public final class ProductosCeldas {
                 codigo.setText(hayCodigo ? p.getCodigo().trim() : "");
                 for (javafx.scene.Node x : new javafx.scene.Node[]{barras, codigo}) { x.setVisible(hayCodigo); x.setManaged(hayCodigo); }
                 String d = detalle(p, conPiezas);
+                if (conSiacor.getAsBoolean() && p.getClaveSiacor() != null && !p.getClaveSiacor().isBlank())
+                    d = "SIACOR " + p.getClaveSiacor().trim() + (d.isEmpty() ? "" : " · " + d);
                 detalle.setText(d.isEmpty() ? "" : (hayCodigo ? "· " : "") + d);
                 boolean dos = hayCodigo || !d.isEmpty();
                 linea2.setVisible(dos);

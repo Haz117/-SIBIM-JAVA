@@ -49,6 +49,22 @@ class FilterPresetPanel {
         this.onApply           = onApply;
     }
 
+    private java.util.function.Supplier<com.sibim.repository.ProductoFiltro.Siacor> siacor = () -> null;
+    private java.util.function.Consumer<com.sibim.repository.ProductoFiltro.Siacor> ponerSiacor = s -> {};
+
+    /** «Con / Sin clave SIACOR» is kept too (14-dic-2026). */
+    void conSiacor(java.util.function.Supplier<com.sibim.repository.ProductoFiltro.Siacor> cual,
+                   java.util.function.Consumer<com.sibim.repository.ProductoFiltro.Siacor> poner) {
+        siacor = cual;
+        ponerSiacor = poner;
+    }
+
+    /** The one a filtro was saved with, or null (none, or one this version doesn't know). */
+    static com.sibim.repository.ProductoFiltro.Siacor siacorDe(FilterPreset fp) {
+        for (var s : com.sibim.repository.ProductoFiltro.Siacor.values()) if (s.name().equals(fp.siacor())) return s;
+        return null;
+    }
+
     void load() {
         presets = FilterPresetStore.load();
         refresh();
@@ -112,6 +128,7 @@ class FilterPresetPanel {
             sb.append("  Registrado").append(d != null ? " desde " + com.sibim.util.FormatUtils.formatDate(d) : "")
               .append(h != null ? " hasta " + com.sibim.util.FormatUtils.formatDate(h) : "").append("\n");
         if (Boolean.TRUE.equals(fp.sinEtiquetar())) sb.append("  Sin etiquetar\n");
+        if (siacorDe(fp) != null) sb.append("  ").append(ProductosChipsManager.clave(siacorDe(fp))).append("\n");
         return sb.toString().stripTrailing();
     }
 
@@ -137,6 +154,7 @@ class FilterPresetPanel {
         if (desde != null) desde.setValue(fecha(fp.desde()));
         if (hasta != null) hasta.setValue(fecha(fp.hasta()));
         if (ponerSinEtiquetar != null) ponerSinEtiquetar.accept(Boolean.TRUE.equals(fp.sinEtiquetar()));
+        ponerSiacor.accept(siacorDe(fp));
         onApply.run();
     }
 
@@ -156,7 +174,8 @@ class FilterPresetPanel {
         presets.add(new FilterPreset(name, search,
             cat != null ? cat.getId() : null, area, res, estado,
             d != null ? d.toString() : null, h != null ? h.toString() : null,
-            sinEtiquetar != null && sinEtiquetar.getAsBoolean() ? Boolean.TRUE : null));
+            sinEtiquetar != null && sinEtiquetar.getAsBoolean() ? Boolean.TRUE : null,
+            siacor.get() != null ? siacor.get().name() : null));
         FilterPresetStore.save(presets);
         refresh();
         NotificacionUtil.exito(scene, "Filtro \"" + name + "\" guardado");

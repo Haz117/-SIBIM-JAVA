@@ -79,6 +79,7 @@ public final class CostoDeSuCompraDialog {
         int fila = 0;
         for (Grupo g : grupos) {
             CheckBox cb = new CheckBox(g.nombre());
+            cb.setMnemonicParsing(false);
             cb.setSelected(g.faltaIva());
             cb.setWrapText(true);
             cb.setMaxWidth(Double.MAX_VALUE);

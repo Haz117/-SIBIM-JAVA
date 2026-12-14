@@ -104,6 +104,7 @@ public final class ElegirBienesDialog {
         resumen.setWrapText(true);
 
         VBox cuerpo = new VBox(8, buscar, lista, resumen);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         cuerpo.setPadding(new Insets(0, 22, 14, 22));
         VBox.setVgrow(cuerpo, Priority.ALWAYS);
         dialog.getDialogPane().setContent(new VBox(12, header, cuerpo));

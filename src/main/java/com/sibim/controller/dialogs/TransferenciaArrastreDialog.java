@@ -79,8 +79,6 @@ public final class TransferenciaArrastreDialog {
     private List<Resguardo> vigentes = List.of();
     /** What the last batch said: the next one to the same área usually says the same. */
     private String ultimoDestino, ultimoMotivo, ultimoQuien, ultimoCargo;
-    /** The motivos written so far in the transfers, offered as one types. */
-    static final List<String> MOTIVOS = List.of("Reasignación", "Cambio de oficina", "Comodato");
     private final TextField buscarArea = new TextField();
     private final VBox tablero = new VBox(14);
     private final List<HBox> tarjetas = new ArrayList<>();
@@ -247,6 +245,8 @@ public final class TransferenciaArrastreDialog {
         VBox.setVgrow(scroll, Priority.ALWAYS);
         ayudaDestino.getStyleClass().add("table-count-label");
         VBox derecha = new VBox(8, paso(3, "Llévalos al área que los recibe"), ayudaDestino, buscarArea, scroll);
+        com.sibim.util.ConIconos.campo(buscarArea, "mdi2m-magnify");
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         HBox.setHgrow(derecha, Priority.ALWAYS);
 
         HBox cuerpo = new HBox(16, izquierda, derecha);
@@ -476,14 +476,14 @@ public final class TransferenciaArrastreDialog {
     }
 
     private void construirTablero() {
-        String q = buscarArea.getText() == null ? "" : buscarArea.getText().trim().toLowerCase();
+        com.sibim.util.Busqueda q = com.sibim.util.Busqueda.de(buscarArea.getText());
         tablero.getChildren().clear();
         tarjetas.clear();
         for (Map.Entry<String, List<String>> grupo : grupos()) {
-            boolean grupoCoincide = grupo.getKey().toLowerCase().contains(q);
+            boolean grupoCoincide = q.en(grupo.getKey());
             List<String> areas = grupo.getValue().stream()
                 .filter(a -> !a.equals(origen.getValue()))
-                .filter(a -> q.isEmpty() || grupoCoincide || a.toLowerCase().contains(q))
+                .filter(a -> grupoCoincide || q.en(a))
                 .toList();
             if (areas.isEmpty()) continue;
             Label titulo = new Label(grupo.getKey().toUpperCase());
@@ -620,7 +620,21 @@ public final class TransferenciaArrastreDialog {
         motivo.setPromptText("Ej. reasignación, cambio de oficina");
         motivo.getStyleClass().add("form-input");
         // Typed by hand it came "REASIGNACION" and "REASIGNACIÓN" (3-nov-2026): the ones in use.
-        com.sibim.util.AutocompleteUtil.attach(motivo, MOTIVOS);
+        com.sibim.util.AutocompleteUtil.attach(motivo, com.sibim.service.MovimientoService.MOTIVOS);
+        // And one click for each: even so it was typed in four ways (14-dic-2026).
+        javafx.scene.layout.FlowPane motivos = new javafx.scene.layout.FlowPane(6, 4);
+        for (String m : com.sibim.service.MovimientoService.MOTIVOS) {
+            Button b = new Button(m.charAt(0) + m.substring(1).toLowerCase(java.util.Locale.forLanguageTag("es-MX")));
+            b.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(switch (m) {
+                case "COMODATO" -> "mdi2h-handshake-outline";
+                case "CAMBIO DE OFICINA" -> "mdi2d-door-open";
+                default -> "mdi2a-account-switch-outline";
+            }));
+            b.getStyleClass().add("formatos-sugerencia");
+            b.setAccessibleText("Motivo: " + m);
+            b.setOnAction(e -> motivo.setText(m));
+            motivos.getChildren().add(b);
+        }
         ComboBox<String> resguardante = new ComboBox<>(FXCollections.observableArrayList(
             porArea.getOrDefault(destino, List.of()).stream().map(Producto::getResguardante)
                 .filter(r -> r != null && !r.isBlank()).distinct().sorted().toList()));
@@ -643,7 +657,7 @@ public final class TransferenciaArrastreDialog {
         agregar.setSelected(true);
         Resguardo[] suyo = {null};
         int row = 0;
-        form.add(DialogUtil.fieldLabel("Motivo *"), 0, row);              form.add(motivo, 1, row++);
+        form.add(DialogUtil.fieldLabel("Motivo *"), 0, row);              form.add(new VBox(5, motivo, motivos), 1, row++);
         form.add(DialogUtil.fieldLabel("Nuevo resguardante"), 0, row);    form.add(new VBox(2, resguardante, parecido), 1, row++);
         form.add(DialogUtil.fieldLabel("Cargo"), 0, row);                 form.add(cargo, 1, row++);
         form.add(agregar, 1, row++);

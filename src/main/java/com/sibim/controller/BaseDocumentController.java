@@ -355,6 +355,7 @@ public abstract class BaseDocumentController<T> {
                     onDataLoaded(list);
                     AnimationUtils.staggerTableRows(table);
                     if (spinner != null) { spinner.setVisible(false); spinner.setManaged(false); }
+                    abrirElPedido();
                 });
             } catch (Exception e) {
                 log.error("Error al cargar datos en {}", getClass().getSimpleName(), e);
@@ -368,6 +369,36 @@ public abstract class BaseDocumentController<T> {
     }
 
     @FXML protected void onRefresh() { loadData(); }
+
+    /** The folio chosen in Ctrl+K: the screen opens on it, and its detail once the data is in
+     *  (14-dic-2026: choosing a resguardo there only brought the whole list). */
+    private String pedido;
+    private boolean porAbrir;
+
+    private void abrirElPedido() {
+        if (!porAbrir) return;
+        porAbrir = false;
+        // A cancelled one is in its own tab, not in the one the screen opens on.
+        if (tabs != null && table.getItems().isEmpty()) {
+            restaurando = true;   // the tab it opens on isn't one the user chose
+            try {
+                for (String clave : cumplePestana.keySet()) {
+                    tabs.elegir(clave);
+                    alCambiarPestana(clave);
+                    if (!table.getItems().isEmpty()) break;
+                }
+            } finally {
+                restaurando = false;
+            }
+        }
+        if (table.getItems().size() != 1) return;
+        T suyo = table.getItems().get(0);
+        table.getSelectionModel().select(suyo);
+        Platform.runLater(() -> abrirDetalle(suyo));
+    }
+
+    /** The detail of one, for the screens that Ctrl+K opens on it. */
+    protected void abrirDetalle(T item) { }
 
     @FXML
     protected void onExportarPdf() {
@@ -557,7 +588,7 @@ public abstract class BaseDocumentController<T> {
             + getClass().getSimpleName().toLowerCase().replace("controller", "");
         SearchUtils.setupSearchHistory(key, searchField, this::applyFilter);
         SearchUtils.debounce(searchField, 260, q -> {
-            getFilterPrefsNode().put("search", q != null ? q : "");
+            if (pedido == null || !pedido.equals(q)) getFilterPrefsNode().put("search", q != null ? q : "");
             applyFilter();
         });
         searchField.addEventFilter(KeyEvent.KEY_PRESSED, ev -> {
@@ -574,6 +605,14 @@ public abstract class BaseDocumentController<T> {
     }
 
     protected void restoreFilterPrefs() {
+        pedido = com.sibim.session.NavigationContext.consumePendingBusqueda();
+        if (pedido != null && searchField != null) {
+            // Only that one: the filters left from last time would hide it, and stay for next time.
+            searchField.setText(pedido);
+            porAbrir = true;
+            applyFilter();
+            return;
+        }
         restaurando = true;
         poniendoFechas = true;
         Preferences p = getFilterPrefsNode();
@@ -619,6 +658,7 @@ public abstract class BaseDocumentController<T> {
     static final String TODOS_LOS_ESTADOS = "Todos los estados";
 
     protected void saveFilterPrefs(String q, LocalDate desde, LocalDate hasta) {
+        if (pedido != null && pedido.equals(q)) return;   // not a search of the user's to come back to
         if (restaurando) return;   // half put back: the search would be saved empty
         Preferences p = getFilterPrefsNode();
         p.put("search", q     != null ? q               : "");
@@ -628,6 +668,7 @@ public abstract class BaseDocumentController<T> {
 
     protected void saveFilterPrefs(String q, String estado,
                                     LocalDate desde, LocalDate hasta) {
+        if (pedido != null && pedido.equals(q)) return;
         if (restaurando) return;
         Preferences p = getFilterPrefsNode();
         p.put("search", q      != null ? q               : "");

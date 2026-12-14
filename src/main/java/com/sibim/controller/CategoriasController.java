@@ -110,6 +110,7 @@ public class CategoriasController {
             btnClearSearch.setOnAction(e -> { searchField.clear(); searchField.requestFocus(); });
         }
         SearchUtils.setupSearchHistory("sibim/search-history/categorias", searchField, () -> applyFilter(searchField.getText()));
+        com.sibim.util.ConIconos.campo(searchField, "mdi2m-magnify");
         SearchUtils.debounce(searchField, 250, q -> { STICKY.put("search", q != null ? q : ""); applyFilter(q); });
         table.getSelectionModel().selectedItemProperty().addListener((obs, o, sel) -> {
             boolean s = sel != null;
@@ -394,12 +395,10 @@ public class CategoriasController {
     }
 
     private void applyFilter(String query) {
-        String q = query == null ? "" : query.toLowerCase().trim();
+        String q = query == null ? "" : query.trim();
+        com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(q);
         List<Categoria> filtered = allData.stream()
-            .filter(c -> q.isBlank()
-                || c.getNombre().toLowerCase().contains(q)
-                || partida(c.getCodigoConac()).toLowerCase().contains(q)
-                || (c.getDescripcion() != null && c.getDescripcion().toLowerCase().contains(q)))
+            .filter(c -> busca.en(c.getNombre(), partida(c.getCodigoConac()), c.getDescripcion()))
             .toList();
         if (!q.isBlank() && filtered.isEmpty() && !allData.isEmpty()) {
             table.setPlaceholder(EmptyStateUtil.buildSearch(q));

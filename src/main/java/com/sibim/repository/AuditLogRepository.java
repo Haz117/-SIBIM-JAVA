@@ -314,11 +314,9 @@ public class AuditLogRepository {
      *  making every filter on the Auditoría screen a no-op whenever the
      *  app runs in demo mode. */
     private static List<AuditLog> applyClientFilters(List<AuditLog> all, Filtro f) {
+        com.sibim.util.Busqueda busca = com.sibim.util.Busqueda.de(f.busqueda());
         return all.stream()
-            .filter(a -> vacio(f.busqueda())
-                || containsIgnoreCase(a.getEntidadNombre(), f.busqueda())
-                || containsIgnoreCase(a.getDetalle(), f.busqueda())
-                || containsIgnoreCase(a.getAccion(), f.busqueda()))
+            .filter(a -> busca.en(a.getEntidadNombre(), a.getDetalle(), a.getAccion()))
             .filter(a -> vacio(f.entidad()) || f.entidad().equals(a.getEntidad()))
             .filter(a -> vacio(f.accion()) || f.accion().equals(a.getAccion()))
             .filter(a -> vacio(f.usuario()) || containsIgnoreCase(a.getUsuarioNombre(), f.usuario()))
@@ -339,9 +337,7 @@ public class AuditLogRepository {
     private static String buildAuditWhere(Filtro f, List<Object> params) {
         List<String> conds = new ArrayList<>();
         if (!vacio(f.busqueda())) {
-            String like = Like.contiene(f.busqueda());
-            conds.add("(entidad_nombre ILIKE ? OR detalle ILIKE ? OR accion ILIKE ?)");
-            params.add(like); params.add(like); params.add(like);
+            conds.add(Like.busca(com.sibim.util.Busqueda.de(f.busqueda()), Like.unidos("entidad_nombre", "detalle", "accion"), params));
         }
         if (!vacio(f.entidad())) { conds.add("entidad = ?"); params.add(f.entidad()); }
         if (!vacio(f.accion())) { conds.add("accion = ?"); params.add(f.accion()); }

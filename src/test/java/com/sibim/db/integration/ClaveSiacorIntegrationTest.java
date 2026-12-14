@@ -100,4 +100,25 @@ class ClaveSiacorIntegrationTest extends IntegrationTestBase {
         assertEquals(List.of("s3"), hallados.stream().map(Producto::getId).toList());
         assertEquals(1, productos.countFiltrado(ProductoFiltro.vacio().conBusqueda("0010088")));
     }
+
+    /** 14-dic-2026: «agrega un filtro para filtrar por los que tienen los de SIACOR». */
+    @Test
+    void filtrarLosQueTienenSuClaveYLosQueNo() throws Exception {
+        bien("f1", "TES/990", "5110010091I");
+        bien("f2", "TES/991", null);
+        bien("f3", "TES/992", "  ");   // a blank one is none
+        ProductoFiltro con = ProductoFiltro.vacio().conSiacor(ProductoFiltro.Siacor.CON_CLAVE);
+        ProductoFiltro sin = ProductoFiltro.vacio().conSiacor(ProductoFiltro.Siacor.SIN_CLAVE);
+        assertEquals(List.of("f1"), productos.findAllFiltrado(con).stream().map(Producto::getId).toList());
+        assertEquals(List.of("f2", "f3"), productos.findAllFiltrado(sin).stream().map(Producto::getId).sorted().toList());
+        assertEquals(1, productos.countFiltrado(con));
+        assertEquals(2, productos.countFiltrado(sin));
+        assertEquals(3, productos.countFiltrado(ProductoFiltro.vacio()));
+        // With the other filters, and the numbers of the tabs are of those on screen.
+        assertEquals(0, productos.countFiltrado(con.conBusqueda("TES/991")));
+        assertEquals(1, productos.countFiltrado(sin.conBusqueda("TES/991").conArea("Tesorería Municipal")));
+        assertEquals(1, productos.contarPendientes(con).de(null));
+        assertEquals(1, productos.contarPendientes(con).de(ProductoFiltro.Pendiente.SIN_FOTO));
+        assertEquals(2, productos.contarPendientes(sin).de(null));
+    }
 }

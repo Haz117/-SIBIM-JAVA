@@ -91,6 +91,24 @@ class FacturaPdfTest {
         assertEquals(0, new BigDecimal("580.00").compareTo(f.total()));
     }
 
+    /** 14-dic-2026: the facturas of the vehicles print the sheet's title between the name and the RFC,
+     *  and «Factura» was read as the proveedor. */
+    @Test
+    void elTituloDeLaHoja_noEsElProveedor_yElNumeroSeLee() throws Exception {
+        String texto = "AUTOS FICTICIOS\nFactura\nAFI010101AB1\nNo. Comprobante:          1376\n Calle Uno 303\u00a0\n"
+            + "Nom bre: MUNICIPIO DE PRUEBA\nRFC: MPR850101XY2 Régimen fiscal: 603\n"
+            + "Folio fiscal: " + UUID + "\nTotal 1,069,100.00\n| |1.1|" + UUID + "|2025-07-23T16:25:24|PAC010101AA1|sello==|0001| |\n"
+            + "Sello Digital del Emisor:\nabc==\n";
+        FacturaXml.Factura f = FacturaPdf.leerTexto(texto, List.of(), PROPIOS);
+        assertEquals("AUTOS FICTICIOS", f.emisor());
+        assertEquals("AFI010101AB1", f.rfcEmisor());
+        assertEquals("1376", f.numero());
+        assertEquals(LocalDate.of(2025, 7, 23), f.fecha());
+        assertEquals("AUTOS FICTICIOS", FacturaPdf.limpiarNombre("AUTOS FICTICIOS Factura", PROPIOS));
+        assertNull(FacturaPdf.limpiarNombre("Factura electrónica", PROPIOS));
+        assertEquals("MPR850101XY2", FacturaPdf.rfcReceptor(texto, "Prueba"));
+    }
+
     /** A real PDF, written with the same library the reports use. */
     @Test
     void unPdfDeVerdad(@TempDir Path dir) throws Exception {

@@ -78,6 +78,17 @@ class FacturasDeCarpetaTest {
         assertTrue(FacturasDeCarpeta.repetidos(textos.subList(0, 3)).isEmpty(), "con menos de 4 no se sabe");
     }
 
+    /** 14-dic-2026: ten facturas of one proveedor; its RFC is on all of them, like the municipio's. */
+    @Test
+    void unaCarpetaDeUnSoloProveedor_elReceptorEsElQueDiceElMunicipio() {
+        String t = "AUTOS FICTICIOS\nFactura\nAFI010101AB1\nNombre: MUNICIPIO DE PRUEBA\nRFC: MPR850101XY2\n";
+        var textos = List.of(t, t, t, t);
+        var repetidos = FacturasDeCarpeta.repetidos(textos);
+        assertEquals(java.util.Set.of("AFI010101AB1", "MPR850101XY2"), repetidos);
+        assertEquals(java.util.Set.of("MPR850101XY2"), FacturasDeCarpeta.delReceptor(repetidos, textos, "Prueba"));
+        assertEquals(repetidos, FacturasDeCarpeta.delReceptor(repetidos, textos, "Otro lugar"), "sin su nombre no se adivina");
+    }
+
     @Test
     void unaPorFolio_elXmlAntesQueSuPdf_yElNombreDeOtraDelMismoRfc() {
         var l = FacturasDeCarpeta.sinRepetir(List.of(
@@ -105,5 +116,40 @@ class FacturasDeCarpetaTest {
         assertEquals(1, lectura.leidas().size());
         assertEquals("PAPELERIA FICTICIA SA DE CV", lectura.leidas().get(0).factura().emisor());
         assertEquals(1, lectura.noLeidas().size(), "el PDF dañado se dice, el .txt no cuenta");
+    }
+
+    /** 14-dic-2026: ten facturas were put that morning a vehicle at a time. The folder's PDF is kept once
+     *  and all the bienes of its factura get it; the ones that already had theirs stay. */
+    @Test
+    void guardaElPdfDeCadaFacturaEnSusBienes_unaSolaVez(@TempDir Path dir) throws Exception {
+        Path uno = dir.resolve("uno.pdf"), dos = dir.resolve("dos.pdf");
+        Files.writeString(uno, "%PDF-1.4 prueba");
+        Files.writeString(dos, "%PDF-1.4 prueba");
+        LocalDate dia = LocalDate.of(2025, 7, 23);
+        Producto conPdf = bien("PRUE/02", U1, "P", dia);
+        conPdf.setFacturaUrl("https://ejemplo/ya.pdf");
+        List<Producto> inventario = List.of(bien("PRUE/01", U1, "P", dia), conPdf, bien("PRUE/03", U1, "P", dia), bien("PRUE/04", U2, "P", dia));
+        var lectura = new FacturasDeCarpeta.Lectura(FacturasDeCarpeta.sinRepetir(List.of(
+            leida(dir.resolve("uno.xml").toString(), U1, "P", null, dia), leida(uno.toString(), U1, "P", null, dia),
+            leida(dos.toString(), U2, "P", null, dia))), List.of());
+
+        assertFalse(FacturasDeCarpeta.proponer(lectura, inventario).get(0).llenaAlgo(), "sin dónde guardarlos, nada que hacer");
+        assertEquals(2, FacturasDeCarpeta.sinPdf(inventario));
+        var ps = FacturasDeCarpeta.proponer(lectura, inventario, true);
+        assertEquals(List.of(2L, 1L), ps.stream().map(FacturasDeCarpeta.Propuesta::sinArchivo).toList(), "leída del XML, se guarda su PDF");
+
+        List<String> subidos = new java.util.ArrayList<>();
+        var subidas = FacturasDeCarpeta.subir(ps, (f, nombre) -> {
+            if (f.getName().equals("dos.pdf")) throw new java.io.IOException("sin internet");
+            subidos.add(f.getName());
+            assertTrue(nombre.startsWith("PRUE/01_factura_") && nombre.endsWith(".pdf"), nombre);
+            return "https://ejemplo/nuevo.pdf";
+        }, x -> { });
+        assertEquals(List.of("uno.pdf"), subidos, "una sola vez para sus dos bienes");
+        assertEquals(List.of("dos.pdf: sin internet"), subidas.fallas());
+
+        var renglones = FacturasDeCarpeta.renglones(ps, Map.of(), subidas.archivos());
+        assertEquals(List.of("PRUE/01", "PRUE/03"), renglones.stream().map(r -> r.bien().getCodigo()).toList());
+        renglones.forEach(r -> assertEquals("https://ejemplo/nuevo.pdf", r.nuevo().getFacturaUrl()));
     }
 }

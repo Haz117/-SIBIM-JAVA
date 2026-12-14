@@ -301,6 +301,17 @@ class MovimientoServiceTest {
         verify(mockMovimientoRepo).addMovimientoAtomic(any(), any());
     }
 
+    /** 14-dic-2026: 35 «REASIGNACIÓN», 4 «REASIGNACION», 3 «REASIGNACIÒN» and 1 «reasignacion». */
+    @Test void elMotivoDeUnaTransferencia_quedaEscritoSiempreIgual() throws Exception {
+        SessionManager.setCurrentUser(admin);
+        when(mockMovimientoRepo.findPendientesTransferencias()).thenReturn(java.util.List.of());
+        service.registrar("p-01", TipoMovimiento.TRANSFERENCIA, 18, "reasignacion", null, DESTINO);
+        verify(mockMovimientoRepo).addMovimientoAtomic(argThat(m -> "REASIGNACIÓN".equals(m.getMotivo())), any());
+        assertEquals("REASIGNACIÓN", MovimientoService.motivoComoSiempre(" REASIGNACIÒN "));
+        assertEquals("Por remodelación", MovimientoService.motivoComoSiempre("Por remodelación"), "otro motivo, como se escribió");
+        assertNull(MovimientoService.motivoComoSiempre(null));
+    }
+
     @Test void ajuste_alMismoValor_seRechaza() {
         SessionManager.setCurrentUser(admin);
         assertTrue(mensaje(() -> service.registrar("p-01", TipoMovimiento.AJUSTE, 18, "x", null))

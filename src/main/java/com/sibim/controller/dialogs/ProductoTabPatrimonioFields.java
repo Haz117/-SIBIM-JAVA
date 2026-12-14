@@ -426,8 +426,11 @@ class ProductoTabPatrimonioFields {
     /** «Leer la factura (XML o PDF)…»: picks the CFDI, or its PDF (19-nov-2026: Patrimonio has
      *  the facturas in PDF), and fills the purchase from it.
      *  @param costo the costo field (the other tab builds it)
-     *  @param nombreBien the bien's name as typed, to pick its concepto among several */
-    void ofrecerXml(TextField costo, java.util.function.Supplier<String> nombreBien) {
+     *  @param nombreBien the bien's name as typed, to pick its concepto among several
+     *  @param guardarPdf keeps the PDF read as the bien's factura when it has none (it was chosen
+     *                    twice: to read it, and again in «Factura»); says whether it did */
+    void ofrecerXml(TextField costo, java.util.function.Supplier<String> nombreBien,
+                    java.util.function.Predicate<java.io.File> guardarPdf) {
         lnkXml.setOnAction(e -> {
             javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
             fc.setTitle("Factura (XML o PDF)");
@@ -447,7 +450,7 @@ class ProductoTabPatrimonioFields {
                         return com.sibim.util.FacturaPdf.leer(archivo.toPath(),
                             receptor[0].isBlank() ? List.of() : List.of(receptor[0]), List.of(receptor[1]));
                     },
-                    f -> aplicarFactura(f, costo, nombreBien.get(), true, "PDF"),
+                    f -> aplicarPdf(f, costo, nombreBien.get(), true, guardarPdf.test(archivo)),
                     ex -> mostrarXml(ex instanceof com.sibim.util.FacturaXml.NoEsFactura ? ex.getMessage()
                         : "No se pudo leer el archivo: " + com.sibim.util.MensajeError.de(ex), true));
                 return;
@@ -467,6 +470,12 @@ class ProductoTabPatrimonioFields {
      *  @param preguntar whether to ask which concepto when the name doesn't tell (not in tests) */
     void aplicarFactura(com.sibim.util.FacturaXml.Factura f, TextField costo, String nombreBien, boolean preguntar) {
         aplicarFactura(f, costo, nombreBien, preguntar, "XML");
+    }
+
+    /** @param guardado whether the PDF just read stays as the bien's factura: the note says it */
+    void aplicarPdf(com.sibim.util.FacturaXml.Factura f, TextField costo, String nombreBien, boolean preguntar, boolean guardado) {
+        aplicarFactura(f, costo, nombreBien, preguntar, "PDF");
+        if (guardado) mostrarXml(lblXml.getText() + " El PDF queda guardado en el bien.", false);
     }
 
     /** @param de «XML» or «PDF»: what the note under the link says it was read from */

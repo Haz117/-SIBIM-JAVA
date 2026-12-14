@@ -8,7 +8,8 @@ import javafx.scene.control.TextField;
 import java.util.List;
 
 /** Attaches a live-filter suggestion dropdown to a TextField.
- *  Matches on substring (case-insensitive). Empty suggestion list is a no-op. */
+ *  Matches every word typed, in any order and without accents ("hernandez" offers "HERNÁNDEZ",
+ *  so a person isn't written a second way). Empty suggestion list is a no-op. */
 public final class AutocompleteUtil {
 
     private AutocompleteUtil() {}
@@ -24,12 +25,13 @@ public final class AutocompleteUtil {
             // Only for what is being typed: a value filled in by the program (a bien
             // opened to edit, the motivo of the last batch) opened it out of place.
             if (newVal == null || newVal.isBlank() || !tf.isFocused()) return;
-            String q = newVal.toLowerCase();
+            String q = Busqueda.plana(newVal).trim();
+            Busqueda busca = Busqueda.de(newVal);
             // Values that start with what was typed first, then the ones that
             // contain it; each group keeps the given order (most used first).
             List<MenuItem> items = suggestions.stream()
-                .filter(s -> s.toLowerCase().contains(q) && !s.equalsIgnoreCase(newVal))
-                .sorted(java.util.Comparator.comparing((String s) -> !s.toLowerCase().startsWith(q)))
+                .filter(s -> (Busqueda.plana(s).contains(q) || busca.en(s)) && !s.equalsIgnoreCase(newVal))
+                .sorted(java.util.Comparator.comparing((String s) -> !Busqueda.plana(s).startsWith(q)))
                 .limit(8)
                 .map(s -> {
                     MenuItem mi = new MenuItem(s);

@@ -124,6 +124,29 @@ public class AvanceAreasService {
         return out;
     }
 
+    /** The user name of the área's shared account, for the reminder; null when it has none or it
+     *  can't be known (offline, demo). Another account with the área is somebody's own. */
+    public String usuarioDe(String area) throws SQLException {
+        if (DatabaseConfig.isDemoMode() || DatabaseConfig.isOfflineMode()) return null;
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT username FROM users WHERE area = ? AND cargo = ? AND activo IS NOT FALSE ORDER BY username LIMIT 1")) {
+            ps.setString(1, area);
+            ps.setString(2, CuentasAreaService.CARGO_COMPARTIDA);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getString(1) : null; }
+        }
+    }
+
+    /** The áreas with bienes that have never entered SIBIM (14-dic-2026: 52 of 58, a week after their
+     *  accounts were made). 0 offline, where it can't be known. */
+    public int areasSinEntrar(Collection<Producto> bienes) throws SQLException {
+        if (DatabaseConfig.isOfflineMode()) return 0;
+        Set<String> con = new HashSet<>();
+        for (Producto p : bienes) if (!p.isDadoDeBaja() && p.getArea() != null) con.add(p.getArea());
+        con.removeAll(accesosPorArea().keySet());
+        return con.size();
+    }
+
     /** When an account of each área last entered SIBIM with a connection. Empty
      *  offline (it can't be known there); in demo, the áreas of the demo accounts. */
     public Map<String, LocalDateTime> accesosPorArea() throws SQLException {

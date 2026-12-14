@@ -143,6 +143,10 @@ public class ProductosController {
     @FXML private HBox pestanas;
     /** «Revisar mis bienes · faltan 34», only for the áreas; null for Patrimonio. */
     private Button btnRevisarMisBienes;
+    /** «Con clave SIACOR / Sin clave SIACOR», at the end of the tabs (14-dic-2026); only for
+     *  Patrimonio, who puts the clave: null for the áreas. */
+    private ComboBox<String> siacorFilter;
+    static final String SIACOR_TODOS = "SIACOR: todos", SIACOR_CON = "Con clave SIACOR", SIACOR_SIN = "Sin clave SIACOR";
     /** Bottom bar: which bien the buttons act on. */
     @FXML private Label lblPista;
 
@@ -227,9 +231,11 @@ public class ProductosController {
             searchField, categoriaFilter, areaFilter, resguardanteFilter,
             this::applyFilters, this::onCardSinEtiquetar
         );
+        chipsManager.conSiacor(this::siacorElegido, () -> ponerSiacor(null));
         presetPanel = new FilterPresetPanel(presetsBar, presetsHeader, categoriaFilter,
             searchField, areaFilter, resguardanteFilter, estadoChipGroup, desdeRegFilter, hastaRegFilter,
             () -> filterSinEtiquetar, this::ponerSinEtiquetar, () -> { currentPage = 0; applyFilters(); });
+        presetPanel.conSiacor(this::siacorElegido, this::ponerSiacor);
         presetPanel.load();
         // What the bienes are worth is not shown to a dirección.
         if (!com.sibim.session.Permisos.veValores()) {
@@ -286,7 +292,7 @@ public class ProductosController {
             });
         // Patrimonio's: they change the accounting values and whose name a bien is in.
         boolean revisa = com.sibim.session.Permisos.editaFichaCompleta();
-        for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnCostosDistintos, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, btnEtiquetasArea, sepRevisarDatos,
+        for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnCostosDistintos, btnVidaIguales, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, btnEtiquetasArea, sepRevisarDatos,
                 secFactura, sepEscrito, secEscrito, sepRepetidos, secRepetidos})
             if (m != null) m.setVisible(revisa);
         if (btnImportar     != null) btnImportar.setVisible(canManage);
@@ -370,6 +376,7 @@ public class ProductosController {
             () -> { pageSize = pageSizeBox.getValue(); currentPage = 0; loadPage(false); },
             reporteService, movimientoService);
         tableManager.setOnClearFilters(this::onClearFilters);
+        tableManager.setVerSiacor(() -> siacorElegido() == ProductoFiltro.Siacor.CON_CLAVE);
         var sinSeleccion = javafx.beans.binding.Bindings.isEmpty(table.getSelectionModel().getSelectedItems());
         if (btnFicha != null) btnFicha.disableProperty().bind(sinSeleccion);
         if (btnEtiqueta != null) btnEtiqueta.disableProperty().bind(sinSeleccion);
@@ -465,6 +472,7 @@ public class ProductosController {
             case "porfactura" -> Platform.runLater(this::onCompletarFactura);
             case "seguro"    -> Platform.runLater(this::onLoSeguro);
             case "fotoscarpeta" -> Platform.runLater(this::onFotosCarpeta);
+            case "facturascarpeta" -> Platform.runLater(this::onFacturasCarpeta);
             // 24-nov-2026: 691 bienes without color said it in their name; straight to the review.
             case "colores"   -> Platform.runLater(() -> conInventario(bienes -> com.sibim.controller.dialogs.CompletarDatosDialog.showTomarColores(bienes, this::alCorregirDatos)));
             case "unir"      -> Platform.runLater(this::onUnirPersonas);
@@ -481,6 +489,7 @@ public class ProductosController {
             case "tipo"      -> Platform.runLater(this::onPonerMueble);
             case "residual"  -> Platform.runLater(this::onPonerResidual);
             case "costos"    -> Platform.runLater(this::onCostosDistintos);
+            case "vidaiguales" -> Platform.runLater(this::onVidaUtilDeIguales);
             // Completar datos on the dato the most bienes can take from their name's twins.
             case "mismonombre" -> Platform.runLater(() -> conInventario(bienes -> com.sibim.controller.dialogs.CompletarDatosDialog.show(bienes,
                 java.util.Objects.requireNonNullElse(com.sibim.service.DelMismoNombre.conMas(bienes),
@@ -596,9 +605,45 @@ public class ProductosController {
     private void despuesDeCargar(ProductosFilterState snap) {
         chipsManager.refresh(snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
             snap.estado(), snap.desdeReg(), snap.hastaReg());
+        // A bien that was already on screen keeps its row as it was drawn: without its clave.
+        boolean conClave = snap.siacor() == ProductoFiltro.Siacor.CON_CLAVE;
+        if (conClave != diciendoSiacor) { diciendoSiacor = conClave; table.refresh(); }
         vacioDeLaPestana(snap);
         textoMasFiltros();
         actualizarPista();
+        avisarNumeroDeAntes(snap.busqueda());
+    }
+
+    @FXML private HBox avisoNumero;
+    @FXML private Label avisoNumeroTexto;
+    @FXML private Button avisoNumeroVer;
+
+    /** Someone looks for a número read on a paper of before they changed (9-dic-2026: of 1,403, 942
+     *  are another bien's now and 461 nobody's): over the list, which bien it was. */
+    private void avisarNumeroDeAntes(String escrito) {
+        if (avisoNumero == null) return;
+        if (com.sibim.util.ProductoUtils.claveCodigo(escrito) == null) { verAvisoNumero(false); return; }
+        DialogUtil.runAsync(() -> productoService.tuvieronElNumero(escrito), antes -> {
+            if (!escrito.equals(snapshotFilters().busqueda())) return;   // another search since
+            verAvisoNumero(!antes.isEmpty());
+            if (antes.isEmpty()) return;
+            Producto p = antes.get(0);
+            avisoNumeroTexto.setText(textoNumeroDeAntes(escrito, antes));
+            avisoNumeroVer.setText("Ver el " + p.getCodigo());
+            avisoNumeroVer.setOnAction(e -> showProductDialog(p));
+        }, e -> log.debug("No se pudo ver quién tenía antes el {}", escrito, e));
+    }
+
+    static String textoNumeroDeAntes(String escrito, List<Producto> antes) {
+        Producto p = antes.get(0);
+        return "¿Lo lees en un papel de antes? El " + com.sibim.util.ProductoUtils.claveCodigo(escrito) + " de entonces es ahora el " + p.getCodigo() + ": " + p.getNombre()
+            + (antes.size() == 1 ? "" : " (y " + antes.stream().skip(1).map(Producto::getCodigo).limit(3)
+                .collect(java.util.stream.Collectors.joining(", ")) + ")");
+    }
+
+    private void verAvisoNumero(boolean ver) {
+        avisoNumero.setVisible(ver);
+        avisoNumero.setManaged(ver);
     }
 
     // ── The tabs: what needs attending to (4-dic-2026, «A») ───────────────────────────────
@@ -631,7 +676,42 @@ public class ProductosController {
             currentPage = 0;
             loadPage(false);
         });
+        setupSiacor();
         setupRevisarMisBienes();
+    }
+
+    /** At the end of the tabs, so it goes together with any of them: «Sin costo» of those with clave. */
+    private void setupSiacor() {
+        if (!canManage) return;
+        javafx.scene.layout.Region espacio = new javafx.scene.layout.Region();
+        HBox.setHgrow(espacio, javafx.scene.layout.Priority.ALWAYS);
+        siacorFilter = new ComboBox<>(FXCollections.observableArrayList(SIACOR_TODOS, SIACOR_CON, SIACOR_SIN));
+        siacorFilter.setId("siacorFilter");
+        siacorFilter.setValue(SIACOR_TODOS);
+        siacorFilter.setPrefWidth(196);
+        siacorFilter.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        siacorFilter.setAccessibleText("Clave SIACOR");
+        Tooltip ayuda = new Tooltip("Los bienes que ya tienen su clave de SIACOR (contabilidad) o los que todavía no. "
+            + "Con clave, se lee junto al número de cada bien");
+        ayuda.setWrapText(true);
+        ayuda.setMaxWidth(280);
+        siacorFilter.setTooltip(ayuda);
+        siacorFilter.valueProperty().addListener((o, antes, ahora) -> { currentPage = 0; applyFilters(); });
+        pestanas.getChildren().addAll(espacio, siacorFilter);
+        com.sibim.util.ConIconos.campo(siacorFilter, "mdi2p-pound");
+    }
+
+    /** Whether the rows on screen were drawn with their clave SIACOR. */
+    private boolean diciendoSiacor = false;
+
+    private ProductoFiltro.Siacor siacorElegido() {
+        String v = siacorFilter == null ? null : siacorFilter.getValue();
+        return SIACOR_CON.equals(v) ? ProductoFiltro.Siacor.CON_CLAVE : SIACOR_SIN.equals(v) ? ProductoFiltro.Siacor.SIN_CLAVE : null;
+    }
+
+    private void ponerSiacor(ProductoFiltro.Siacor cual) {
+        if (siacorFilter != null)
+            siacorFilter.setValue(cual == null ? SIACOR_TODOS : cual == ProductoFiltro.Siacor.CON_CLAVE ? SIACOR_CON : SIACOR_SIN);
     }
 
     /** For the áreas, at the end of the tabs: how many of its bienes still wait for its answer,
@@ -785,7 +865,7 @@ public class ProductosController {
         LocalDate desdeReg = desdeRegFilter != null ? desdeRegFilter.getValue() : null;
         LocalDate hastaReg = hastaRegFilter != null ? hastaRegFilter.getValue() : null;
         return new ProductosFilterState(busqueda, catId, area, resguardante, estado,
-                filterSinEtiquetar, desdeReg, hastaReg, currentPage, pageSize, pendiente);
+                filterSinEtiquetar, desdeReg, hastaReg, currentPage, pageSize, pendiente, siacorElegido());
     }
 
     private void applyFilters() {
@@ -816,6 +896,7 @@ public class ProductosController {
     @FXML private MenuItem btnFolioFiscal;
     @FXML private MenuItem btnResidual;
     @FXML private MenuItem btnCostosDistintos;
+    @FXML private MenuItem btnVidaIguales;
     @FXML private MenuItem btnFacturasCarpeta;
     @FXML private MenuItem btnUnirProveedores;
     @FXML private MenuItem btnFotosRepetidas;
@@ -971,7 +1052,8 @@ public class ProductosController {
             () -> {
                 String[] receptor = com.sibim.service.FacturasDeCarpeta.receptor();
                 var lectura = com.sibim.service.FacturasDeCarpeta.leer(carpeta.toPath(), receptor[0], receptor[1], x -> { });
-                return java.util.Map.entry(lectura, com.sibim.service.FacturasDeCarpeta.proponer(lectura, bienes));
+                return java.util.Map.entry(lectura, com.sibim.service.FacturasDeCarpeta.proponer(lectura, bienes,
+                    com.sibim.util.SupabaseStorage.isAvailable()));
             },
             leido -> {
                 var lectura = leido.getKey();
@@ -983,11 +1065,18 @@ public class ProductosController {
                 }
                 var eleccion = com.sibim.controller.dialogs.FacturasCarpetaDialog.show(carpeta.getName(), lectura, leido.getValue());
                 if (eleccion.isEmpty()) return;
-                List<com.sibim.service.EditarVarios.Renglon> renglones =
-                    com.sibim.service.FacturasDeCarpeta.renglones(eleccion.get().elegidas(), eleccion.get().proveedor());
-                if (renglones.isEmpty()) return;
-                DialogUtil.runAsyncWithProgress(scene, "Llenando los datos de las facturas…",
-                    () -> com.sibim.service.EditarVarios.aplicar(productoService, renglones),
+                var elegidas = eleccion.get().elegidas();
+                DialogUtil.runAsyncWithProgress(scene, "Guardando las facturas…",
+                    (DialogUtil.TareaConAvance<com.sibim.service.EditarVarios.Resultado>) avance -> {
+                        // Each PDF once, for all the bienes of its factura; then the bienes one by one.
+                        var subidas = !eleccion.get().guardarPdf() ? null : com.sibim.service.FacturasDeCarpeta.subir(elegidas,
+                            (f, nombre) -> com.sibim.util.SupabaseStorage.subirNuevo(f, nombre, "application/pdf"), x -> avance.accept(0.6 * x));
+                        double desde = subidas == null || subidas.archivos().isEmpty() ? 0 : 0.6;
+                        var r = com.sibim.service.EditarVarios.aplicar(productoService, com.sibim.service.FacturasDeCarpeta.renglones(elegidas,
+                            eleccion.get().proveedor(), subidas == null ? java.util.Map.of() : subidas.archivos()), x -> avance.accept(desde + (1 - desde) * x));
+                        if (subidas != null) r.fallas().addAll(subidas.fallas());
+                        return r;
+                    },
                     r -> {
                         alCorregirDatos();
                         r.fallas().forEach(f -> log.warn("Facturas de carpeta: {}", f));
@@ -1041,6 +1130,46 @@ public class ProductosController {
                 },
                 ex -> NotificacionUtil.error(scene, "No se igualaron los costos: " + com.sibim.util.MensajeError.de(ex)));
         });
+    }
+
+    /** Bienes › Más and Inicio › Por hacer: bienes with the same name and different vida útil, equalled
+     *  bien by bien or left as they are for good; undone from the notice (14-dic-2026: 27 names). */
+    @FXML
+    private void onVidaUtilDeIguales() {
+        javafx.scene.Scene scene = table.getScene();
+        conInventario(bienes -> DialogUtil.runAsync(
+            () -> com.sibim.service.VidaUtilDeIguales.grupos(bienes, new com.sibim.repository.ConfiguracionRepository().findAll()),
+            grupos -> {
+                if (grupos.isEmpty()) {
+                    NotificacionUtil.info(scene, "Los bienes que se llaman igual tienen la misma vida útil");
+                    return;
+                }
+                var elegidos = com.sibim.controller.dialogs.VidaUtilDeIgualesDialog.show(grupos, g -> DialogUtil.runAsync(
+                    () -> { new com.sibim.service.CalidadDatosService().dejarVidasUtiles(g); },
+                    () -> NotificacionUtil.info(scene, "Se quedan así: " + (g.nombre().length() > 60 ? g.nombre().substring(0, 59).trim() + "…" : g.nombre())),
+                    ex -> NotificacionUtil.error(scene, "No se pudo guardar: " + com.sibim.util.MensajeError.de(ex))));
+                if (elegidos.isEmpty()) return;
+                var renglones = com.sibim.service.VidaUtilDeIguales.renglones(elegidos.get());
+                if (renglones.isEmpty()) return;
+                DialogUtil.runAsyncWithProgress(scene, "Igualando la vida útil…",
+                    () -> com.sibim.service.EditarVarios.aplicar(productoService, renglones),
+                    r -> {
+                        alCorregirDatos();
+                        r.fallas().forEach(f -> log.warn("Vida útil de iguales: {}", f));
+                        String fallas = r.fallas().isEmpty() ? "" : "; " + FormatUtils.plural(r.fallas().size(), "no se pudo", "no se pudieron")
+                            + " (" + r.fallas().get(0) + (r.fallas().size() > 1 ? "…" : "") + ")";
+                        if (r.guardados().isEmpty()) {
+                            NotificacionUtil.error(scene, "No se cambió ninguna vida útil" + fallas);
+                            return;
+                        }
+                        NotificacionUtil.exitoConAccion(scene, "Misma vida útil que sus iguales en " + FormatUtils.plural(r.guardados().size(), "bien", "bienes") + fallas,
+                            "Deshacer", () -> DialogUtil.runAsync(() -> com.sibim.service.EditarVarios.deshacer(productoService, r),
+                                m -> { alCorregirDatos(); NotificacionUtil.info(scene, FormatUtils.plural(m, "bien regresó", "bienes regresaron") + " a su vida útil de antes"); },
+                                ex -> NotificacionUtil.error(scene, "No se pudo deshacer: " + com.sibim.util.MensajeError.de(ex))));
+                    },
+                    ex -> NotificacionUtil.error(scene, "No se igualó la vida útil: " + com.sibim.util.MensajeError.de(ex)));
+            },
+            ex -> NotificacionUtil.error(scene, "No se pudo revisar: " + com.sibim.util.MensajeError.de(ex))));
     }
 
     /** Bienes › Más and Inicio › Por hacer › «Poner el 15 %»: the valor residual of the bienes in
@@ -1175,6 +1304,7 @@ public class ProductosController {
                 .filter(t -> "Todos".equals(((ToggleButton) t).getText()))
                 .findFirst().ifPresent(t -> t.setSelected(true));
         ponerSinEtiquetar(false);
+        ponerSiacor(null);
         // Back to «Todos» without a load of its own: the one below brings it.
         pendiente = null;
         if (tabs != null) tabs.elegir(null);

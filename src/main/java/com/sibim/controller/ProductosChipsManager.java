@@ -79,13 +79,26 @@ class ProductosChipsManager {
         this.onCardSinEtiquetar = onCardSinEtiquetar;
     }
 
+    private java.util.function.Supplier<com.sibim.repository.ProductoFiltro.Siacor> siacor = () -> null;
+    private Runnable quitarSiacor = () -> {};
+
+    /** «Con / Sin clave SIACOR», of the list at the end of the tabs (14-dic-2026). */
+    void conSiacor(java.util.function.Supplier<com.sibim.repository.ProductoFiltro.Siacor> cual, Runnable quitar) {
+        siacor = cual;
+        quitarSiacor = quitar;
+    }
+
+    static String clave(com.sibim.repository.ProductoFiltro.Siacor s) {
+        return s == com.sibim.repository.ProductoFiltro.Siacor.CON_CLAVE ? "Con clave SIACOR" : "Sin clave SIACOR";
+    }
+
     void refresh(String busqueda, String catId, String area,
                  String resguardante, EstadoProducto estado,
                  LocalDate desdeReg, LocalDate hastaReg) {
         boolean sinEtiquetar = filterSinEtiquetar.getAsBoolean();
         boolean hasFilters = !busqueda.isBlank() || catId != null || area != null
                 || resguardante != null || estado != null
-                || desdeReg != null || hastaReg != null || sinEtiquetar;
+                || desdeReg != null || hastaReg != null || sinEtiquetar || siacor.get() != null;
         btnClearFilters.setVisible(hasFilters);
         btnClearFilters.setManaged(hasFilters);
         if (btnGuardarPreset != null) {
@@ -107,6 +120,7 @@ class ProductosChipsManager {
                 if (desdeReg != null) activeFilters.add("desde " + desdeReg.format(DateTimeFormatter.ofPattern("dd/MM/yy")));
                 if (hastaReg != null) activeFilters.add("hasta " + hastaReg.format(DateTimeFormatter.ofPattern("dd/MM/yy")));
                 if (sinEtiquetar) activeFilters.add("sin etiquetar");
+                if (siacor.get() != null) activeFilters.add(clave(siacor.get()).replaceFirst("^C", "c").replaceFirst("^S", "s"));
                 String filterDesc = activeFilters.isEmpty() ? "" : " (" + String.join(", ", activeFilters) + ")";
                 emptyStateMsg.setText("No se encontraron bienes" + filterDesc);
             } else {
@@ -157,6 +171,7 @@ class ProductosChipsManager {
                 () -> { if (hastaRegFilter != null) hastaRegFilter.setValue(null); applyFilters.run(); }));
         if (sinEtiquetar)
             chips.add(buildChip("Sin etiquetar", onCardSinEtiquetar));
+        if (siacor.get() != null) chips.add(buildChip(clave(siacor.get()), quitarSiacor));
 
         activeChipsBar.getChildren().addAll(chips);
         boolean show = !chips.isEmpty();

@@ -77,9 +77,8 @@ public final class CostoLotesDialog {
         buscar.getStyleClass().add("search-field");
         FilteredList<Producto> visibles = new FilteredList<>(FXCollections.observableArrayList(lotes));
         buscar.textProperty().addListener((o, a, q) -> {
-            String t = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
-            visibles.setPredicate(p -> t.isEmpty() || (Objects.toString(p.getCodigo(), "") + " " + Objects.toString(p.getNombre(), "")
-                + " " + Objects.toString(p.getArea(), "")).toLowerCase(Locale.ROOT).contains(t));
+            com.sibim.util.Busqueda t = com.sibim.util.Busqueda.de(q);
+            visibles.setPredicate(p -> t.enBien(p) || t.en(p.getArea()));
         });
 
         tabla = new TableView<>(visibles);
@@ -108,6 +107,7 @@ public final class CostoLotesDialog {
         Label pie = new Label("Al dividir, el costo por pieza se redondea a centavos; el total puede variar unos centavos.");
         pie.getStyleClass().add("muted-sm");
         VBox cuerpo = new VBox(10, cajaAviso, buscar, tabla, pie);
+        com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         cuerpo.setPadding(new Insets(0, 22, 14, 22));
         VBox.setVgrow(cuerpo, Priority.ALWAYS);
         dlg.getDialogPane().setContent(new VBox(12, header, cuerpo));

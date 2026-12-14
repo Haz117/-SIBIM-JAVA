@@ -708,6 +708,8 @@ public class PrestamosController extends BaseDocumentController<Prestamo> {
         return "Prestado · se devuelve en " + FormatUtils.plural(dias, "día", "días");
     }
 
+    @Override protected void abrirDetalle(Prestamo p) { mostrarDetalle(p); }
+
     private void mostrarDetalle(Prestamo p) {
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
