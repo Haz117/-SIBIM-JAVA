@@ -283,7 +283,8 @@ public class DashboardController implements Refreshable {
             mostrar(cardPersonas, cuantas > 0);
             mostrar(tituloAnalisis, cuantas > 0 || com.sibim.session.Permisos.veValores());   // nothing left under it
             if (cuantas > 0)
-                PersonasDelArea.pintar(cardPersonas, personas, quien -> { NavigationContext.setPendingBusqueda(quien); navigarA("Productos"); });
+                PersonasDelArea.pintar(cardPersonas, personas, quien -> { NavigationContext.setPendingBusqueda(quien); navigarA("Productos"); },
+                    quien -> FichaPersona.imprimirResguardo(quien, cardPersonas.getScene()));
         }
     }
 

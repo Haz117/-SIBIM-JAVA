@@ -91,6 +91,12 @@ public final class ArchivoListo {
     private ArchivoListo() {}
 
     public static void mostrar(Scene scene, File file) {
+        mostrar(scene, file, false);
+    }
+
+    /** @param paraImprimir «Imprimir» goes first and is the main button: the área's resguardo from
+     *                      its Inicio, made to be printed (15-dic-2026: «solo imprimir») */
+    public static void mostrar(Scene scene, File file, boolean paraImprimir) {
         if (file == null || !file.exists()) {
             NotificacionUtil.error(scene, "El archivo no pudo generarse. Intenta de nuevo.");
             return;
@@ -104,7 +110,7 @@ public final class ArchivoListo {
         DialogUtil.applyStylesheet(pane);
         Vista v = new Vista(scene, file,
             () -> { dialog.setResult(ButtonType.CLOSE); dialog.close(); },
-            () -> pane.getScene() == null ? null : pane.getScene().getWindow());
+            () -> pane.getScene() == null ? null : pane.getScene().getWindow(), paraImprimir);
         dialog.setTitle("Listo: " + v.titulo);
         // A photo the internet didn't let through (FotosPdf already tried twice): said here,
         // before it's printed or saved, in the line that says what happened.
@@ -190,6 +196,10 @@ public final class ArchivoListo {
         private volatile boolean cerrada = false;
 
         Vista(Scene scene, File file, Runnable cerrarVentana, Supplier<Window> ventana) {
+            this(scene, file, cerrarVentana, ventana, false);
+        }
+
+        Vista(Scene scene, File file, Runnable cerrarVentana, Supplier<Window> ventana, boolean paraImprimir) {
             this.scene = scene;
             this.file = file;
             this.cerrarVentana = cerrarVentana;
@@ -314,7 +324,13 @@ public final class ArchivoListo {
             acciones.setPadding(new Insets(16, 22, 18, 22));
             Region resorte = new Region();
             HBox.setHgrow(resorte, Priority.ALWAYS);
-            if (esPdf) {
+            if (esPdf && paraImprimir) {
+                btnImprimir.getStyleClass().add("btn-primary");
+                btnImprimir.setDefaultButton(true);
+                btnGuardar.getStyleClass().add("btn-secondary");
+                btnAbrir.getStyleClass().add("btn-secondary");
+                acciones.getChildren().addAll(btnImprimir, btnGuardar, btnAbrir, btnMas, resorte, btnCerrar);
+            } else if (esPdf) {
                 btnGuardar.getStyleClass().add("btn-primary");
                 btnGuardar.setDefaultButton(true);
                 btnImprimir.getStyleClass().add("btn-secondary");

@@ -75,16 +75,22 @@ final class ProductosExporter {
 
     // ── QR label export ─────────────────────────────────────────────────────
 
-    /** {@code despues} runs once the user closes the "PDF generado" dialog. */
+    /** {@code despues} runs once the user closes the "PDF generado" dialog. If the last sheet
+     *  of QR labels printed on this PC has free places, asks first where to start. */
     static void exportEtiquetasQr(
             Scene scene, List<Producto> productos, ReporteService reporteService, Runnable despues) {
+        java.util.OptionalInt donde = com.sibim.controller.dialogs.DondeEmpezarDialog.preguntar(
+            com.sibim.util.HojaDeEtiquetas.Tipo.QR, productos.size());
+        if (donde.isEmpty()) return;
+        int desde = donde.getAsInt();
         DialogUtil.runAsyncWithProgress(scene, "Generando etiquetas QR…",
-            () -> reporteService.exportEtiquetasQrPdf(productos),
+            () -> reporteService.exportEtiquetasQrPdf(productos, desde),
             file -> {
                 if (file == null) {
                     NotificacionUtil.advertencia(scene, "No se generaron etiquetas");
                     return;
                 }
+                com.sibim.util.HojaDeEtiquetas.recordar(com.sibim.util.HojaDeEtiquetas.Tipo.QR, desde, productos.size());
                 DialogUtil.showExportResultDialog(scene, file);
                 despues.run();
             },
@@ -94,16 +100,22 @@ final class ProductosExporter {
 
     // ── Physical label export ────────────────────────────────────────────────
 
-    /** {@code despues} runs once the user closes the "PDF generado" dialog. */
+    /** {@code despues} runs once the user closes the "PDF generado" dialog. If the last sheet
+     *  of labels printed on this PC has free places, asks first where to start. */
     static void exportEtiquetaFisica(
             Scene scene, List<Producto> productos, ReporteService reporteService, Runnable despues) {
-        DialogUtil.runAsyncWithProgress(scene, "Generando etiquetas físicas…",
-            () -> reporteService.exportEtiquetaFisicaPdf(productos),
+        java.util.OptionalInt donde = com.sibim.controller.dialogs.DondeEmpezarDialog.preguntar(
+            com.sibim.util.HojaDeEtiquetas.Tipo.OFICIAL, productos.size());
+        if (donde.isEmpty()) return;
+        int desde = donde.getAsInt();
+        DialogUtil.runAsyncWithProgress(scene, "Generando etiquetas…",
+            () -> reporteService.exportEtiquetaFisicaPdf(productos, desde),
             file -> {
                 if (file == null) {
                     NotificacionUtil.advertencia(scene, "No se generaron etiquetas");
                     return;
                 }
+                com.sibim.util.HojaDeEtiquetas.recordar(com.sibim.util.HojaDeEtiquetas.Tipo.OFICIAL, desde, productos.size());
                 DialogUtil.showExportResultDialog(scene, file);
                 despues.run();
             },

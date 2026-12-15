@@ -28,7 +28,8 @@ import java.util.function.Consumer;
 
 /**
  * «Quién tiene los bienes», in the Inicio of an área account: each person with how many bienes
- * are in their name; a click opens them in Bienes.
+ * are in their name; a click opens them in Bienes, and the printer prints their resguardo
+ * (15-dic-2026: «que las personas puedan imprimir sus resguardos, solo imprimir»).
  *
  * <p>12-dic-2026: in that place an área had the movimientos of the week, which are Patrimonio's:
  * a line flat on zero, under a table that said «Sin movimientos recientes».
@@ -69,12 +70,13 @@ final class PersonasDelArea {
         return (int) personas.stream().filter(p -> p.nombre() != null).count();
     }
 
-    /** @param abrir what to do with the name clicked */
-    static void pintar(VBox caja, List<Persona> personas, Consumer<String> abrir) {
-        pintar(caja, personas, abrir, personas.size() <= VISIBLES + 2);
+    /** @param abrir    what to do with the name clicked
+     *  @param imprimir prints that person's resguardo; null for no printer */
+    static void pintar(VBox caja, List<Persona> personas, Consumer<String> abrir, Consumer<String> imprimir) {
+        pintar(caja, personas, abrir, imprimir, personas.size() <= VISIBLES + 2);
     }
 
-    private static void pintar(VBox caja, List<Persona> personas, Consumer<String> abrir, boolean todas) {
+    private static void pintar(VBox caja, List<Persona> personas, Consumer<String> abrir, Consumer<String> imprimir, boolean todas) {
         FontIcon icono = new FontIcon("mdi2a-account-group-outline");
         icono.getStyleClass().add("card-icon");
         Label titulo = new Label("Quién tiene los bienes");
@@ -95,19 +97,21 @@ final class PersonasDelArea {
         List<Persona> se = todas ? personas : personas.subList(0, VISIBLES);
         // Down one column and then the other: the order is by how many each one has.
         int filas = (se.size() + 1) / 2;
-        for (int i = 0; i < se.size(); i++) lista.add(renglon(se.get(i), max, abrir), i / filas, i % filas);
+        for (int i = 0; i < se.size(); i++) lista.add(renglon(se.get(i), max, abrir, imprimir), i / filas, i % filas);
 
         caja.getChildren().setAll(encabezado, lista);
         if (!todas) {
             Button mas = new Button("Ver las " + FormatUtils.plural(cuantas(personas), "persona", "personas"),
                 new FontIcon("mdi2c-chevron-down"));
             mas.getStyleClass().addAll("btn-ghost", "btn-sm");
-            mas.setOnAction(e -> pintar(caja, personas, abrir, true));
+            mas.setOnAction(e -> pintar(caja, personas, abrir, imprimir, true));
             caja.getChildren().add(mas);
         }
     }
 
-    private static HBox renglon(Persona p, int max, Consumer<String> abrir) {
+    static final String CLASE_IMPRIMIR = "persona-imprimir";
+
+    private static HBox renglon(Persona p, int max, Consumer<String> abrir, Consumer<String> imprimir) {
         boolean alguien = p.nombre() != null;
         ConIconos.Chip chip = new ConIconos.Chip();
         if (alguien) chip.iniciales(p.nombre(), false);
@@ -142,6 +146,18 @@ final class PersonasDelArea {
             fila.setOnMouseClicked(e -> abrir.accept(p.nombre()));
             AccessibilityUtils.asButton(fila, p.nombre() + ": " + cuantos + " — ver en Bienes");
             Tooltip.install(fila, new Tooltip("Ver los bienes de " + p.nombre()));
+            if (imprimir != null) {
+                // With its word: a grey printer alone went unseen beside the bar.
+                Button boton = new Button("Resguardo", new FontIcon("mdi2p-printer"));
+                boton.getStyleClass().addAll("btn-secondary", "btn-sm", CLASE_IMPRIMIR);
+                boton.setMinWidth(Region.USE_PREF_SIZE);
+                boton.setTooltip(new Tooltip("Imprimir el resguardo de " + p.nombre()));
+                boton.setAccessibleText("Imprimir el resguardo de " + p.nombre());
+                boton.setOnAction(e -> imprimir.accept(p.nombre()));
+                // The row opens Bienes on a click: the printer's click stays its own.
+                boton.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_CLICKED, javafx.event.Event::consume);
+                fila.getChildren().add(boton);
+            }
         }
         return fila;
     }

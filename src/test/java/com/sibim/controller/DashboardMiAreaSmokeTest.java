@@ -88,20 +88,27 @@ class DashboardMiAreaSmokeTest extends ControllerSmokeTestBase {
         for (int i = 0; i < 14; i++) muchas.add(new PersonasDelArea.Persona("PERSONA FICTICIA " + (char) ('A' + i), 20 - i));
         muchas.add(new PersonasDelArea.Persona(null, 3));
         VBox caja = new VBox();
-        java.util.List<String> abiertas = new java.util.ArrayList<>();
-        interact(() -> PersonasDelArea.pintar(caja, muchas, abiertas::add));
+        java.util.List<String> abiertas = new java.util.ArrayList<>(), impresas = new java.util.ArrayList<>();
+        interact(() -> PersonasDelArea.pintar(caja, muchas, abiertas::add, impresas::add));
         javafx.scene.layout.GridPane lista = (javafx.scene.layout.GridPane) caja.getChildren().get(1);
         assertEquals(PersonasDelArea.VISIBLES, lista.getChildren().size());
         var mas = (javafx.scene.control.Button) caja.getChildren().get(2);
         assertEquals("Ver las 14 personas", mas.getText());
         interact(() -> lista.getChildren().get(0).getOnMouseClicked().handle(null));
         assertEquals(java.util.List.of("PERSONA FICTICIA A"), abiertas);
+        // 15-dic-2026: each person's resguardo, printed from the same row without opening Bienes.
+        var impresora = lista.getChildren().get(0).lookup("." + PersonasDelArea.CLASE_IMPRIMIR);
+        assertNotNull(impresora, "cada persona trae su impresora");
+        interact(((javafx.scene.control.Button) impresora)::fire);
+        assertEquals(java.util.List.of("PERSONA FICTICIA A"), impresas);
+        assertEquals(java.util.List.of("PERSONA FICTICIA A"), abiertas, "imprimir no abre Bienes");
 
         interact(mas::fire);
         var todas = ((javafx.scene.layout.GridPane) caja.getChildren().get(1)).getChildren();
         assertEquals(15, todas.size());
         assertEquals(2, caja.getChildren().size(), "ya no queda qué pedir");
         assertNull(todas.get(14).getOnMouseClicked(), "«Sin resguardante» no es nadie que abrir");
+        assertNull(todas.get(14).lookup("." + PersonasDelArea.CLASE_IMPRIMIR), "ni de quién imprimir un resguardo");
     }
 
     @Test

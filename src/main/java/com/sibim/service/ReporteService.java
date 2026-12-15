@@ -1010,6 +1010,16 @@ public class ReporteService {
         return new ReporteEtiquetasService().exportEtiquetaFisicaPdf(productos);
     }
 
+    /** @param desde the first free place of the sheet in the printer (0: a new sheet) */
+    public File exportEtiquetasQrPdf(List<Producto> productos, int desde) throws Exception {
+        return new ReporteEtiquetasService().exportEtiquetasQrPdf(productos, desde);
+    }
+
+    /** @param desde the first free place of the sheet in the printer (0: a new sheet) */
+    public File exportEtiquetaFisicaPdf(List<Producto> productos, int desde) throws Exception {
+        return new ReporteEtiquetasService().exportEtiquetaFisicaPdf(productos, desde);
+    }
+
     /** Wraps plain text in a Cell+Paragraph for Table.addCell — itext7's Table
      *  has no addCell(String) overload, unlike itext5's PdfPTable. Fully
      *  qualified: "Cell" bare would resolve to POI's org.apache.poi.ss.

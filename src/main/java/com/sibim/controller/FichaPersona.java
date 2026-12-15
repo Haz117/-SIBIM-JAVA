@@ -118,6 +118,36 @@ public final class FichaPersona {
         });
     }
 
+    /**
+     * Only printing, from the Inicio of an área (15-dic-2026: «que las personas puedan imprimir sus
+     * resguardos, solo imprimir»): the resguardos in force of {@code nombre} and the bienes in their
+     * name that no resguardo covers, in one PDF with «Imprimir». Nothing is created or changed.
+     */
+    public static void imprimirResguardo(String nombre, Scene scene) {
+        if (nombre == null || nombre.isBlank() || scene == null) return;
+        DialogUtil.runAsyncWithProgress(scene, "Preparando el resguardo de " + nombre + "…",
+            () -> {
+                ResguardoService servicio = new ResguardoService();
+                ResguardoService.Resguardante p = deQuien(nombre,
+                    ResguardoService.porResguardante(servicio.getAll(), new ProductoService().getAll()));
+                if (p == null) return null;
+                List<Resguardo> vigentes = p.resguardos().stream().filter(Resguardo::isActivo).toList();
+                if (vigentes.isEmpty() && p.sinResguardo().isEmpty()) return null;
+                return servicio.exportarDePersona(p, vigentes, true);
+            },
+            file -> {
+                if (file == null) NotificacionUtil.advertencia(scene, nombre + " ya no tiene bienes a su nombre");
+                else com.sibim.util.ArchivoListo.mostrar(scene, file, true);
+            },
+            e -> NotificacionUtil.error(scene, "No se pudo generar el resguardo: " + com.sibim.util.MensajeError.de(e)));
+    }
+
+    /** The person written as {@code nombre}, however the accents and spaces go; null if none. */
+    static ResguardoService.Resguardante deQuien(String nombre, List<ResguardoService.Resguardante> personas) {
+        String clave = ResguardoService.clavePersona(nombre);
+        return personas.stream().filter(x -> ResguardoService.clavePersona(x.nombre()).equals(clave)).findFirst().orElse(null);
+    }
+
     private static void generar(ResguardoService.Resguardante persona, List<Resguardo> elegidos, boolean sueltos, Scene scene) {
         DialogUtil.runAsyncWithProgress(scene, "Generando reporte…",
             () -> new ResguardoService().exportarDePersona(persona, elegidos, sueltos),

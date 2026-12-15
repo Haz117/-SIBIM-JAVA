@@ -8,6 +8,7 @@ import com.sibim.service.ReporteService;
 import com.sibim.util.AppColors;
 import com.sibim.util.ConfirmacionUtil;
 import com.sibim.util.DialogUtil;
+import com.sibim.util.HojaDeEtiquetas;
 import com.sibim.util.FormatUtils;
 import com.sibim.util.NotificacionUtil;
 import javafx.application.Platform;
@@ -31,7 +32,7 @@ import java.util.stream.Collectors;
 public final class EtiquetasAreaDialog {
 
     @FunctionalInterface
-    private interface Exportar { File generar(List<Producto> bienes) throws Exception; }
+    private interface Exportar { File generar(List<Producto> bienes, int desde) throws Exception; }
 
     private final ProductoService service = new ProductoService();
     private final List<Producto> bienes;
@@ -203,10 +204,10 @@ public final class EtiquetasAreaDialog {
         HBox.setHgrow(resumen, Priority.ALWAYS);
         MenuItem fisicas = new MenuItem("Etiquetas para pegar");
         fisicas.setGraphic(new FontIcon("mdi2t-tag-outline"));
-        fisicas.setOnAction(e -> imprimir("Generando etiquetas…", ReporteService.getInstance()::exportEtiquetaFisicaPdf));
+        fisicas.setOnAction(e -> imprimir("Generando etiquetas…", HojaDeEtiquetas.Tipo.OFICIAL, ReporteService.getInstance()::exportEtiquetaFisicaPdf));
         MenuItem qr = new MenuItem("Solo códigos QR");
         qr.setGraphic(new FontIcon("mdi2q-qrcode"));
-        qr.setOnAction(e -> imprimir("Generando códigos QR…", ReporteService.getInstance()::exportEtiquetasQrPdf));
+        qr.setOnAction(e -> imprimir("Generando códigos QR…", HojaDeEtiquetas.Tipo.QR, ReporteService.getInstance()::exportEtiquetasQrPdf));
         imprimir.getItems().setAll(fisicas, qr);
         imprimir.setGraphic(new FontIcon("mdi2p-printer"));
         imprimir.getStyleClass().add("btn-secondary");
@@ -274,12 +275,16 @@ public final class EtiquetasAreaDialog {
         lista.refresh();
     }
 
-    private void imprimir(String aviso, Exportar exportar) {
+    private void imprimir(String aviso, HojaDeEtiquetas.Tipo tipo, Exportar exportar) {
         List<Producto> hoja = elegidos();
         Scene scene = dialog.getDialogPane().getScene();
-        DialogUtil.runAsyncWithProgress(scene, aviso, () -> exportar.generar(hoja),
+        java.util.OptionalInt donde = DondeEmpezarDialog.preguntar(tipo, hoja.size());
+        if (donde.isEmpty()) return;
+        int desde = donde.getAsInt();
+        DialogUtil.runAsyncWithProgress(scene, aviso, () -> exportar.generar(hoja, desde),
             file -> {
                 if (file == null) { NotificacionUtil.advertencia(scene, "No se generaron etiquetas"); return; }
+                HojaDeEtiquetas.recordar(tipo, desde, hoja.size());
                 DialogUtil.showExportResultDialog(scene, file);
                 preguntarYMarcar(hoja);
             },

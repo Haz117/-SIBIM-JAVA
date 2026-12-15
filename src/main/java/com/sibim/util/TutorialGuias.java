@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.63";
+    public static final String VERSION_NOVEDADES = "1.0.64";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -145,11 +145,14 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 15-dic-2026 (tarde): 1.0.64, «se desperdicia mucho espacio» and «que las personas puedan imprimir sus resguardos».
+            p.add(probar(masEtiquetasPorHoja(), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
+            p.add(lasAreasImprimenSuResguardo(true));
+            int deEstaVersion = p.size();
             // 15-dic-2026: 1.0.63.
             p.add(versionNuevaALaVista(true));
             p.add(probar(unaClaveUnBien(), "Abrir Bienes", ir("productos")));
             p.add(probar(versionDeCadaArea(), "Abrir el Organigrama", abrir("organigrama", "avance")));
-            int deEstaVersion = p.size();
             // 14-dic-2026: 1.0.62.
             p.add(probar(buscarMasFacil(true), "Abrir Bienes", ir("productos")));
             p.add(probar(conOSinSiacor(), "Abrir Bienes", ir("productos")));
@@ -163,12 +166,9 @@ final class TutorialGuias {
             p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
-            // 10-dic-2026: 1.0.51, «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden».
-            // (The forms and the factura in PDF of 1.0.50 and 1.0.51 went to the guides, F2: at most 16 steps.)
-            p.add(probar(borrarPorError(), "Abrir Bienes", ir("productos")));
-            // 9-dic-2026: 1.0.50, the clave SIACOR.
-            p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
-            // What is new (1.0.63) and what came from 1.0.50 to 1.0.62; the rest is in the guides (F2).
+            // 1.0.50 and 1.0.51 (the forms, the factura in PDF, erasing a bien registered by mistake and the
+            // clave SIACOR) went to the guides, F2: at most 16 steps.
+            // What is new (1.0.64) and what came from 1.0.53 to 1.0.63; the rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -177,10 +177,12 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 15-dic-2026 (tarde): 1.0.64.
+            p.add(probar(lasAreasImprimenSuResguardo(false), "Abrir Inicio", ir("dashboard")));
+            int deEstaVersionArea = p.size();
             // 15-dic-2026: 1.0.63.
             p.add(versionNuevaALaVista(false));
             p.add(tuNombreYaEscrito());
-            int deEstaVersionArea = p.size();
             // 14-dic-2026: 1.0.62.
             p.add(probar(buscarMasFacil(false), "Abrir Bienes", ir("productos")));
             // 12-dic-2026: 1.0.60.
@@ -191,8 +193,7 @@ final class TutorialGuias {
             p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
             // 10-dic-2026: 1.0.51 (erasing a bien registered by mistake is only Patrimonio's).
             p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
-            // 9-dic-2026: 1.0.50.
-            p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
+            // 9-dic-2026: 1.0.50 (the factura in PDF went to «Las pantallas, más claras», F2: at most 12 steps).
             p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
             // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
             if (com.sibim.session.Permisos.daDeAltaBienes())
@@ -212,6 +213,8 @@ final class TutorialGuias {
      *  Patrimonio's screens: «Abrir Movimientos» did nothing (12-dic-2026). */
     private static Guia pantallasDeLasAreas() {
         List<Paso> p = new ArrayList<>();
+        // 9-dic-2026: 1.0.50; in their Novedades until 1.0.63.
+        p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
         // In their Novedades until 1.0.61.
         p.add(pdfSinFotos());
         p.add(probar(logoEnLosPdf(false), "Abrir Reportes", ir("reportes")));
@@ -320,6 +323,31 @@ final class TutorialGuias {
             "Organigrama › Avance: junto al último acceso de cada área, la versión con la que entró",
             "En ámbar, «anterior»: esa computadora aún no se actualiza. Pídeles que den «Actualizar ahora»",
             "Las de antes de la 1.0.60 no preguntan «¿Es de tu área?» al actualizar un bien: por eso no avanzan aunque ya capturen");
+    }
+
+    // ── 1.0.64 (15-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** «Se desperdicia mucho espacio»: eight official labels per sheet and a strip left empty. */
+    private static Paso masEtiquetasPorHoja() {
+        return paso("mdi2t-tag-multiple-outline", GUINDA, GUINDA_D, "Más etiquetas en cada hoja", "productos", "#btnMasBienes",
+            "Las etiquetas oficiales salen 12 por hoja carta, en tres columnas (antes 8); las de solo QR, 20 por hoja (antes 12)",
+            "Si a la última hoja le sobraron lugares, antes de imprimir te pregunta «¿Dónde empiezo?» con el dibujo de la hoja",
+            "Toca el lugar donde va la primera y «Seguir en esa hoja»; o «Hoja nueva». Las que no quepan salen en hojas nuevas",
+            "En Bienes, al seleccionar varios, el menú «Etiquetas» ya trae «Imprimir etiquetas oficiales (PDF)»; también en Bienes › Más › «Etiquetas por área»");
+    }
+
+    /** «Que las personas puedan imprimir sus resguardos, solo imprimir». */
+    private static Paso lasAreasImprimenSuResguardo(boolean patrimonio) {
+        return patrimonio
+            ? paso("mdi2p-printer", VERDE, VERDE_D, "Las áreas imprimen sus resguardos", null, null,
+                "En el Inicio de cada área, «Quién tiene los bienes» trae el botón «Resguardo» junto a cada persona",
+                "Sale el PDF con sus resguardos vigentes y los bienes a su nombre sin resguardo; «Imprimir» es el botón principal",
+                "Solo imprimen: no hacen ni cambian resguardos; eso sigue siendo de Patrimonio")
+            : paso("mdi2p-printer", VERDE, VERDE_D, "Imprime el resguardo de cada persona", "dashboard", "#cardPersonas",
+                "En tu Inicio, abajo, «Quién tiene los bienes»: junto a cada persona está el botón «Resguardo»",
+                "Un clic y sale el PDF con sus resguardos y los bienes a su nombre que aún no tienen uno",
+                "Pulsa «Imprimir», elige la impresora y listo. Solo se imprime: no cambia nada",
+                "Si no ves la lista, en la tarjeta «Personas con bienes» pulsa «Ver quiénes»");
     }
 
     /** The same person wrote their name with and without its accent in four shared accounts in a row. */
@@ -776,6 +804,8 @@ final class TutorialGuias {
                 "«Costos distintos en la misma compra» también encuentra el que no trae el IVA aunque su nombre cambie una palabra",
                 "Si quien tiene el bien ya tiene un resguardo en esa área, al guardar te pregunta si lo agregas; se deshace desde el aviso, y luego se imprime otra vez para firma",
                 "Resguardos › Más › «Resguardos en lote» › «Con bienes sueltos»: entran al resguardo que su persona ya tiene en esa área, en vez de hacerle otro; si no lo quieres así, quita la casilla. Los vehículos llevan el suyo aparte"));
+        // 9-dic-2026: 1.0.50; in Novedades until 1.0.63.
+        p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
         return new Guia("fotos-facturas", "Fotos, facturas y datos de una vez", "Completar muchos bienes sin abrirlos uno por uno", "mdi2c-camera-burst", p);
     }
 
@@ -809,7 +839,7 @@ final class TutorialGuias {
                 "Solo salen los datos que el bien tiene, sin «—» por cada uno vacío, y abajo a quién avisar si no está donde dice o está dañado",
                 "Las fichas ya publicadas se renuevan solas, una vez, la primera vez que Patrimonio abre esta versión",
                 "El QR chico de la etiqueta oficial dice «Resguardante:» y «Adquirido:» completos (antes «Resg:» y «Adq:»)",
-                "«Imprimir etiquetas QR (PDF)»: todas del mismo tamaño, doce por hoja con línea punteada para recortar, el número grande en guinda y el QR igual en todas (antes cada una medía lo que su texto pedía)",
+                "«Imprimir etiquetas QR (PDF)»: todas del mismo tamaño, veinte por hoja carta con línea punteada para recortar, el número grande en guinda y el QR igual en todas (antes cada una medía lo que su texto pedía)",
                 "La ventana del QR (botón «QR» o el QR de la ficha) se ve como la etiqueta: el número grande, el nombre completo y su área"));
             // 27-nov-2026: «mejora en UX, UI y diseño para que se vea mejor».
             p.add(paso("mdi2e-eye-check-outline", GUINDA, GUINDA_D, "Se ve mejor", "productos", "#table",
@@ -1273,6 +1303,13 @@ final class TutorialGuias {
 
     private static Guia resguardoDePersona() {
         List<Paso> p = new ArrayList<>();
+        // 15-dic-2026: an área prints it from its Inicio, without looking for the person.
+        if (!SessionManager.isAdmin())
+            p.add(probar(paso("mdi2p-printer", VERDE, VERDE_D, "Desde tu Inicio, de un clic", "dashboard", "#cardPersonas",
+                "En tu Inicio, «Quién tiene los bienes»: el botón «Resguardo» junto a cada persona",
+                "Sale el PDF con sus resguardos y sus bienes sin resguardo; «Imprimir» lo manda a la impresora",
+                "Para elegir qué resguardos salen, sigue los pasos de abajo, en Reportes"),
+                "Abrir Inicio", ir("dashboard")));
         p.add(probar(paso("mdi2b-badge-account-outline", VERDE, VERDE_D, "Busca a la persona", "reportes", "#listaListados .report-row",
             "Es la primera fila de Reportes: «Resguardos por resguardante», botón PDF",
             "Escribe parte del nombre o del área, sin importar acentos",
@@ -1394,7 +1431,8 @@ final class TutorialGuias {
                 "Está en Bienes › Más › Etiquetas por área; junto a cada área ves el avance",
                 "«Sin etiquetar» muestra lo que falta; «Marcar todos» los elige de una vez"),
             probar(paso("mdi2p-printer", DORADO, DORADO_D, "2. Imprime y confirma", "productos", "#btnMasBienes",
-                "«Imprimir etiquetas»: para pegar, o solo códigos QR",
+                "«Imprimir etiquetas»: para pegar (12 por hoja carta), o solo códigos QR (20 por hoja)",
+                "Si a la última hoja le sobraron lugares, te pregunta dónde empezar: no se tira media hoja",
                 "Al terminar te pregunta si ya están pegadas: imprimir no es pegar",
                 "«Ya están pegadas» las marca y dejan de contar en Alertas"),
                 "Abrir Etiquetas por área", abrir("productos", "etiquetas"))));
@@ -1654,6 +1692,8 @@ final class TutorialGuias {
             p.add(paso("mdi2p-paw-outline", VERDE, VERDE_D, "Activos Biológicos", "categorias", null,
                 "Categoría nueva para animales y plantas del municipio (cuenta CONAC 1.2.4.8)",
                 "En la clave armonizada de cada bien puedes poner su subcuenta: perros 1.2.4.8.7, caballos 1.2.4.8.6…"));
+        // 10-dic-2026: 1.0.51; in Novedades until 1.0.63.
+        p.add(probar(borrarPorError(), "Abrir Bienes", ir("productos")));
         p.addAll(deVersionesAnterioresCorregir());
         return new Guia("bienes-corregir", "Encontrar y corregir bienes", "Buscar por el número viejo, filtrar escribiendo y corregir datos de una vez", "mdi2m-magnify", p);
     }

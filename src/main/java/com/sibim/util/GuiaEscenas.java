@@ -4,7 +4,9 @@ import com.sibim.util.GuiaEscena.Campo;
 import com.sibim.util.GuiaEscena.Fila;
 import com.sibim.util.GuiaEscena.Pieza;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -168,6 +170,9 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.64 (15-dic-2026, tarde)
+        para(GuiaEscenas::masEtiquetasPorHoja, "Más etiquetas en cada hoja");
+        para(GuiaEscenas::imprimirResguardo, "Las áreas imprimen sus resguardos", "Imprime el resguardo de cada persona", "Desde tu Inicio, de un clic");
         // 1.0.63 (15-dic-2026)
         para(GuiaEscenas::versionNuevaALaVista, "La versión nueva, a la vista");
         para(GuiaEscenas::unaClaveUnBien, "Una clave SIACOR, un solo bien");
@@ -1793,6 +1798,52 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.64 (15-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** The sheet that was left with free places: the new labels go there, twelve per sheet. */
+    private static GuiaEscena masEtiquetasPorHoja() {
+        GuiaEscena e = new GuiaEscena("a la hoja le sobraron cinco lugares: «Seguir en esa hoja» pone ahí las etiquetas; doce por hoja");
+        e.caja(14, 4, 100, 126, "white", LINEA, 4);
+        double w = 26, h = 26, x0 = 22, y0 = 12;
+        List<Runnable> nuevas = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            double x = x0 + (i % 3) * (w + 4), y = y0 + (i / 3) * (h + 4);
+            if (i < 7) { e.caja(x, y, w, h, "#E2E8F0", null, 3); continue; }
+            Pieza c = e.oculto(e.caja(x, y, w, h, GUINDA, null, 3));
+            Pieza n = e.oculto(e.centrado(x + w / 2, y + 4, w, String.valueOf(i - 6), 10, true, "#FFFFFF"));
+            nuevas.add(() -> e.junto(() -> e.aparece(c), () -> e.aparece(n)));
+        }
+        e.texto(132, 6, 268, "¿Dónde empiezo?", 12, true, TINTA);
+        e.texto(132, 28, 268, "A la última hoja le quedaron 5 lugares", 10.5, false, GRIS);
+        Pieza seguir = e.oculto(e.boton(132, 56, 150, "Seguir en esa hoja", null, true));
+        Pieza doce = e.oculto(e.chip(132, 100, 136, "12 oficiales por hoja", ROSA, GUINDA_D));
+        Pieza veinte = e.oculto(e.chip(276, 100, 124, "20 QR por hoja", ROSA, GUINDA_D));
+        e.espera(300).aparece(seguir).clic(seguir).cascada(140, nuevas.toArray(new Runnable[0]))
+            .junto(() -> e.aparece(doce), () -> e.aparece(veinte)).late(doce);
+        return e;
+    }
+
+    /** Beside each person of the área's Inicio, «Resguardo»: the PDF comes out and «Imprimir» sends it. */
+    private static GuiaEscena imprimirResguardo() {
+        GuiaEscena e = new GuiaEscena("junto a cada persona, «Resguardo» saca su PDF y «Imprimir» lo manda a la impresora");
+        e.texto(14, 2, 250, "Quién tiene los bienes", 11, true, TINTA);
+        String[][] gente = {{ANA, "12 bienes"}, {LUIS, "3 bienes"}};
+        Pieza primero = null;
+        for (int i = 0; i < gente.length; i++) {
+            double y = 26 + i * 36;
+            e.caja(12, y, 252, 32, "white", LINEA, 8);
+            e.texto(22, y + 7, 92, gente[i][0], 10, true, TINTA);
+            e.texto(114, y + 7, 54, gente[i][1], 10, false, GRIS);
+            Pieza b = e.boton(170, y + 3, 88, "Resguardo", "mdi2p-printer", false);
+            if (primero == null) primero = b;
+        }
+        Pieza hoja = e.oculto(e.hoja(278, 6, 122, 84, "RESGUARDO"));
+        Pieza imprimir = e.oculto(e.boton(278, 98, 122, "Imprimir", "mdi2p-printer", true));
+        Pieza nada = e.oculto(e.chip(12, 104, 252, "Solo se imprime: no cambia nada", VERDE_F, VERDE));
+        e.espera(300).clic(primero).sube(hoja).aparece(imprimir).clic(imprimir).aparece(nada).late(nada);
         return e;
     }
 

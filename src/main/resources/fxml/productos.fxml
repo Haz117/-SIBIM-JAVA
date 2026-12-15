@@ -405,8 +405,12 @@
              no longer fit at 1366 px and the buttons were cut («Transf…»). -->
         <MenuButton fx:id="btnBulkEtiquetas" text="Etiquetas" styleClass="btn-secondary" graphicTextGap="6">
             <graphic><FontIcon iconLiteral="mdi2t-tag-multiple-outline" styleClass="btn-icon"/></graphic>
-            <tooltip><Tooltip text="Imprimir las etiquetas QR de los seleccionados o marcarlos como etiquetados"/></tooltip>
+            <tooltip><Tooltip text="Imprimir las etiquetas de los seleccionados (12 oficiales o 20 QR por hoja) o marcarlos como etiquetados" wrapText="true" maxWidth="280"/></tooltip>
             <items>
+                <!-- 15-dic-2026: the official label was only in the bottom «Etiqueta» menu. -->
+                <MenuItem text="Imprimir etiquetas oficiales (PDF)" onAction="#onBulkEtiquetaFisica">
+                    <graphic><FontIcon iconLiteral="mdi2t-tag-outline"/></graphic>
+                </MenuItem>
                 <MenuItem text="Imprimir etiquetas QR (PDF)" onAction="#onBulkEtiquetasQr">
                     <graphic><FontIcon iconLiteral="mdi2q-qrcode"/></graphic>
                 </MenuItem>
@@ -468,8 +472,12 @@
                     <graphic><FontIcon iconLiteral="mdi2q-qrcode"/></graphic>
                 </MenuItem>
                 <SeparatorMenuItem/>
-                <MenuItem text="Etiqueta de inventario (formato oficial)" onAction="#onEtiquetaFisicaSeleccion"/>
-                <MenuItem text="Etiqueta QR" onAction="#onEtiquetaQrSeleccion"/>
+                <MenuItem text="Etiqueta de inventario (formato oficial)" onAction="#onEtiquetaFisicaSeleccion">
+                    <graphic><FontIcon iconLiteral="mdi2t-tag-outline"/></graphic>
+                </MenuItem>
+                <MenuItem text="Etiqueta QR" onAction="#onEtiquetaQrSeleccion">
+                    <graphic><FontIcon iconLiteral="mdi2q-qrcode"/></graphic>
+                </MenuItem>
             </items>
         </MenuButton>
         <Button fx:id="btnEditar" text="Editar" onAction="#onEdit" styleClass="btn-secondary"

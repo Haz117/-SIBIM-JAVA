@@ -40,14 +40,25 @@ public class ReporteEtiquetasService extends ReporteService {
 
     public ReporteEtiquetasService() { super(); }
 
-    /** Height of each QR label: four rows fit an A4 sheet with its footer. */
-    static final float QR_ALTO = 170f;
-    /** Side of the QR on those labels. */
-    private static final float QR_LADO = 86f;
+    /** QR labels: four across and five down on a letter sheet, twenty per sheet (15-dic-2026: «se
+     *  desperdicia mucho espacio»; they were twelve per A4 sheet, the QR 3 cm a side). */
+    public static final int QR_COLUMNAS = 4, QR_POR_HOJA = 20, QR_MAXIMO = 200;
+    /** Height of what each QR label holds (its padding of 6 adds 12): five rows fit a letter
+     *  sheet over its page number. */
+    static final float QR_ALTO = 136f;
+    /** Side of the QR on those labels: 2.3 cm, still read by any phone. */
+    private static final float QR_LADO = 66f;
 
     public File exportEtiquetasQrPdf(List<Producto> productos) throws Exception {
+        return exportEtiquetasQrPdf(productos, 0);
+    }
+
+    /** @param desde places of the first sheet already used (0 to {@link #QR_POR_HOJA} − 1): the
+     *  labels start after them, so a sheet printed in part is used again */
+    public File exportEtiquetasQrPdf(List<Producto> productos, int desde) throws Exception {
         if (productos.isEmpty()) return null;
-        List<Producto> items = productos.size() > 200 ? productos.subList(0, 200) : productos;
+        List<Producto> items = productos.size() > QR_MAXIMO ? productos.subList(0, QR_MAXIMO) : productos;
+        desde = Math.floorMod(desde, QR_POR_HOJA);
         File file = tempFile("etiquetas_qr", ".pdf");
         PdfFont bold    = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
         PdfFont regular = PdfFontFactory.createFont(StandardFonts.HELVETICA);
@@ -55,14 +66,15 @@ public class ReporteEtiquetasService extends ReporteService {
 
         try (PdfWriter writer = new PdfWriter(file.getAbsolutePath());
              PdfDocument pdfDoc = new PdfDocument(writer);
-             Document doc = new Document(pdfDoc, PageSize.A4)) {
-            doc.setMargins(18, 14, 18, 14);
+             Document doc = new Document(pdfDoc, PageSize.LETTER)) {
+            doc.setMargins(16, 14, 24, 14);
             // 27-nov-2026 («los QR se ven sin diseño»): each column took the width its text asked for —
             // one label 560 px wide beside two of 180, QRs of different sizes, names of five lines.
-            // They are cut and stuck on the bienes: now all the same, three per row and twelve per
-            // sheet, with a dashed line to cut along, the número large in guinda as on the official one.
-            Table grid = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1})).useAllAvailableWidth();
+            // They are cut and stuck on the bienes: now all the same, with a dashed line to cut along,
+            // the número large in guinda as on the official one.
+            Table grid = new Table(UnitValue.createPercentArray(new float[]{1, 1, 1, 1})).useAllAvailableWidth();
             grid.setMarginBottom(0);
+            for (int i = 0; i < desde; i++) grid.addCell(vacio(QR_ALTO + 12));
             String municipio = config("municipio", "").replaceAll(",.*$", "").trim().toUpperCase();
             String arriba = (municipio.isEmpty() ? "" : municipio + " · ") + "BIENES MUNICIPALES";
 
@@ -74,33 +86,33 @@ public class ReporteEtiquetasService extends ReporteService {
                 if (contenido == null) contenido = com.sibim.util.QrUtils.contenidoBien(p);
                 byte[] qrBytes = qrToPngBytes(contenido, 200);
 
-                Cell card = new Cell().setHeight(QR_ALTO).setPadding(8).setKeepTogether(true)
+                Cell card = new Cell().setHeight(QR_ALTO).setPadding(6).setKeepTogether(true)
                     .setBorder(new DashedBorder(new DeviceRgb(170, 178, 189), 0.6f))
                     .setTextAlignment(TextAlignment.CENTER).setVerticalAlignment(VerticalAlignment.TOP);
-                card.add(new Paragraph(arriba).setFont(bold).setFontSize(5.8f).setCharacterSpacing(0.3f)
+                card.add(new Paragraph(arriba).setFont(bold).setFontSize(5.3f).setCharacterSpacing(0.2f)
                     .setFontColor(new DeviceRgb(100, 116, 139)).setMargin(0));
                 if (qrBytes != null)
                     card.add(new Image(ImageDataFactory.create(qrBytes)).setAutoScale(false).setWidth(QR_LADO)
-                        .setHeight(QR_LADO).setHorizontalAlignment(HorizontalAlignment.CENTER).setMarginTop(3));
-                card.add(new Paragraph(p.getCodigo() != null ? p.getCodigo() : "—").setFont(bold).setFontSize(15f)
-                    .setFontColor(headerBg).setMargin(0).setMarginTop(2).setMultipliedLeading(1f));
-                card.add(new Paragraph(recortar(mayus(p.getNombre(), "SIN DESCRIPCIÓN"), 95)).setFont(bold)
-                    .setFontSize(7f).setFontColor(new DeviceRgb(15, 23, 42)).setMultipliedLeading(1.15f)
-                    .setMargin(0).setMarginTop(2));
+                        .setHeight(QR_LADO).setHorizontalAlignment(HorizontalAlignment.CENTER).setMarginTop(2));
+                String codigo = p.getCodigo() != null ? p.getCodigo() : "—";
+                card.add(new Paragraph(codigo).setFont(bold).setFontSize(tamQueCabe(bold, codigo, 120f, 14f))
+                    .setFontColor(headerBg).setMargin(0).setMarginTop(1).setMultipliedLeading(1f));
+                // Two lines at most, measured: a third pushed «Escanéalo…» out of the label.
+                card.add(new Paragraph(queQuepa(bold, mayus(p.getNombre(), "SIN DESCRIPCIÓN"), 6.5f, 2 * 118f)).setFont(bold)
+                    .setFontSize(6.5f).setFontColor(new DeviceRgb(15, 23, 42)).setMultipliedLeading(1.12f)
+                    .setMargin(0).setMarginTop(1));
                 if (p.getArea() != null && !p.getArea().isBlank())
-                    card.add(new Paragraph(recortar(p.getArea().trim(), 48)).setFont(regular).setFontSize(6.5f)
-                        .setFontColor(new DeviceRgb(100, 116, 139)).setMargin(0).setMarginTop(2));
+                    card.add(new Paragraph(recortar(p.getArea().trim(), 38)).setFont(regular).setFontSize(6f)
+                        .setFontColor(new DeviceRgb(100, 116, 139)).setMargin(0).setMarginTop(1));
                 card.add(new Paragraph(contenido.startsWith("http") ? "Escanéalo para ver su ficha"
-                        : "Escanéalo para ver quién lo tiene").setFont(regular).setFontSize(5.8f)
-                    .setFontColor(new DeviceRgb(148, 163, 184)).setMargin(0).setMarginTop(3));
+                        : "Escanéalo para ver quién lo tiene").setFont(regular).setFontSize(5.3f)
+                    .setFontColor(new DeviceRgb(148, 163, 184)).setMargin(0).setMarginTop(2));
                 grid.addCell(card);
             }
-            int rem = items.size() % 3;
-            if (rem != 0) for (int i = rem; i < 3; i++)
-                grid.addCell(new Cell().setBorder(Border.NO_BORDER).setHeight(QR_ALTO));
+            int rem = (desde + items.size()) % QR_COLUMNAS;
+            if (rem != 0) for (int i = rem; i < QR_COLUMNAS; i++) grid.addCell(vacio(QR_ALTO + 12));
 
             doc.add(grid);
-            addPdfFooter(doc, items.size());
         }
         return numerarPaginas(file);
     }
@@ -108,11 +120,18 @@ public class ReporteEtiquetasService extends ReporteService {
     // ── Etiqueta física (formato oficial) ────────────────────────────────────
 
     // Medidas y colores de la etiqueta oficial del municipio (el ejemplo
-    // impreso de Tesorería): 6.9 × 6.6 cm, con la columna izquierda de un tercio.
-    private static final float ETQ_ANCHO   = 195f;
-    private static final float ETQ_COL_IZQ = 65f;
+    // impreso de Tesorería): 6.6 × 6.6 cm, con la columna izquierda de un tercio.
+    // 15-dic-2026 («se desperdicia mucho espacio»): era de 6.9 cm y cabían dos por renglón, ocho
+    // por hoja con 7 cm sin usar; 2.5 mm más angosta caben tres, doce por hoja.
+    private static final float ETQ_ANCHO   = 188f;
+    private static final float ETQ_COL_IZQ = 63f;
+    /** Three across and four down on a letter sheet. */
+    public static final int ETQ_COLUMNAS = 3, ETQ_POR_HOJA = 12, ETQ_MAXIMO = 300;
     private static final float ETQ_ENCABEZADO = 40f, ETQ_TITULOS = 29f,
                                ETQ_DEPARTAMENTO = 35f, ETQ_RESGUARDO = 32f, ETQ_NUMERO = 50f;
+    /** A whole label with its space above and below, as printed (189.2 pt): what an empty place of
+     *  the sheet takes, so the labels after it fall where they would on a new sheet. */
+    private static final float ETQ_ALTO = ETQ_ENCABEZADO + ETQ_TITULOS + ETQ_DEPARTAMENTO + ETQ_RESGUARDO + ETQ_NUMERO + 3.2f;
     /** Padding of every cell of the label; the row heights above include it. */
     private static final float ETQ_PAD = 3f;
     /** Side of the QR in the header; its content is kept short (QrUtils.contenidoEtiqueta) so it scans at this size. */
@@ -127,11 +146,18 @@ public class ReporteEtiquetasService extends ReporteService {
      * municipio y el periodo del inventario; DEPARTAMENTO (la secretaría) y
      * RESGUARDO (la dirección que tiene el bien) a la izquierda; descripción,
      * marca, modelo y serie a la derecha, y el número de inventario en grande.
-     * Ocho por hoja carta, todas del mismo tamaño para recortarlas.
+     * Doce por hoja carta, todas del mismo tamaño para recortarlas.
      */
     public File exportEtiquetaFisicaPdf(List<Producto> productos) throws Exception {
+        return exportEtiquetaFisicaPdf(productos, 0);
+    }
+
+    /** @param desde lugares de la primera hoja ya usados (0 a {@link #ETQ_POR_HOJA} − 1): las
+     *  etiquetas empiezan después, para aprovechar una hoja que se imprimió en parte */
+    public File exportEtiquetaFisicaPdf(List<Producto> productos, int desde) throws Exception {
         if (productos.isEmpty()) return null;
-        List<Producto> items = productos.size() > 300 ? productos.subList(0, 300) : productos;
+        List<Producto> items = productos.size() > ETQ_MAXIMO ? productos.subList(0, ETQ_MAXIMO) : productos;
+        desde = Math.floorMod(desde, ETQ_POR_HOJA);
 
         File file = tempFile("etiquetas_fisicas", ".pdf");
         PdfFont bold = PdfFontFactory.createFont(StandardFonts.HELVETICA_BOLD);
@@ -148,17 +174,23 @@ public class ReporteEtiquetasService extends ReporteService {
             doc.setMargins(8, 12, 8, 12);
             // Dashed guides between the labels show where to cut.
             DashedBorder guia = new DashedBorder(new DeviceRgb(190, 190, 190), 0.4f);
-            Table hoja = new Table(UnitValue.createPointArray(new float[]{ETQ_ANCHO + 12, ETQ_ANCHO + 12}))
+            float col = ETQ_ANCHO + 6;
+            Table hoja = new Table(UnitValue.createPointArray(new float[]{col, col, col}))
                 .setHorizontalAlignment(HorizontalAlignment.CENTER);
+            // The places already used of a sheet printed before: empty, as tall as a label.
+            for (int i = 0; i < desde; i++) hoja.addCell(vacio(ETQ_ALTO));
+            int total = desde + items.size(), filas = (total + ETQ_COLUMNAS - 1) / ETQ_COLUMNAS;
             for (int i = 0; i < items.size(); i++) {
+                int lugar = desde + i, fila = lugar / ETQ_COLUMNAS;
                 Cell c = new Cell().add(etiqueta(items.get(i), logo, municipio, periodo, bold, reg))
                     .setBorder(Border.NO_BORDER).setPaddingTop(1.5f).setPaddingBottom(1.5f)
-                    .setPaddingLeft(6).setPaddingRight(6).setKeepTogether(true);
-                if (i % 2 == 0) c.setBorderRight(guia);
-                if (i % 8 < 6 && i + 2 < items.size() + items.size() % 2) c.setBorderBottom(guia);
+                    .setPaddingLeft(3).setPaddingRight(3).setKeepTogether(true);
+                if (lugar % ETQ_COLUMNAS != ETQ_COLUMNAS - 1 && i + 1 < items.size()) c.setBorderRight(guia);
+                if (fila % (ETQ_POR_HOJA / ETQ_COLUMNAS) < ETQ_POR_HOJA / ETQ_COLUMNAS - 1 && fila + 1 < filas)
+                    c.setBorderBottom(guia);
                 hoja.addCell(c);
             }
-            if (items.size() % 2 != 0) hoja.addCell(new Cell().setBorder(Border.NO_BORDER));
+            for (int i = total % ETQ_COLUMNAS; i > 0 && i < ETQ_COLUMNAS; i++) hoja.addCell(new Cell().setBorder(Border.NO_BORDER));
             doc.add(hoja);
         }
         return file;
@@ -216,7 +248,10 @@ public class ReporteEtiquetasService extends ReporteService {
         modeloSerie.setMarginTop(3);
         String modelo = mayus(p.getModelo(), "SIN MODELO");
         String serie  = mayus(p.getNumeroSerie(), "SIN SERIE");
-        float tamMs = Math.max(modelo.length(), serie.length()) > 14 ? 6f : 7.5f;
+        // Each on one line: a modelo in two («IDEACENTRE / 24IRH9») under a long description left
+        // the cell without room, and the row of modelo and serie didn't print at all.
+        float mitad = (ETQ_ANCHO - ETQ_COL_IZQ - 2 * ETQ_PAD) / 2 - 2;
+        float tamMs = Math.min(tamQueCabe(reg, modelo, mitad, 7.5f, 4.5f), tamQueCabe(reg, serie, mitad, 7.5f, 4.5f));
         modeloSerie.addCell(sinBorde().add(texto(modelo, reg, tamMs, ETQ_TEXTO)));
         modeloSerie.addCell(sinBorde().add(texto(serie, reg, tamMs, ETQ_TEXTO)));
         t.addCell(cDesc.add(modeloSerie));
@@ -267,6 +302,11 @@ public class ReporteEtiquetasService extends ReporteService {
             .setVerticalAlignment(VerticalAlignment.MIDDLE);
     }
 
+    /** A place of the sheet left empty, exactly {@code alto} tall. */
+    private static Cell vacio(float alto) {
+        return new Cell().setBorder(Border.NO_BORDER).setPadding(0).setHeight(alto);
+    }
+
     private static Cell sinBorde() {
         return new Cell().setBorder(Border.NO_BORDER).setPadding(0)
             .setVerticalAlignment(VerticalAlignment.MIDDLE);
@@ -279,6 +319,14 @@ public class ReporteEtiquetasService extends ReporteService {
 
     private static String mayus(String s, String siVacio) {
         return s != null && !s.isBlank() ? s.trim().toUpperCase() : siVacio;
+    }
+
+    /** {@code s} cut with «…» where it reaches {@code ancho} points at size {@code tam}. */
+    private static String queQuepa(PdfFont font, String s, float tam, float ancho) {
+        if (font.getWidth(s, tam) <= ancho) return s;
+        String t = s;
+        while (t.length() > 1 && font.getWidth(t + "…", tam) > ancho) t = t.substring(0, t.length() - 1);
+        return t.trim() + "…";
     }
 
     private static String recortar(String s, int max) {
@@ -297,8 +345,12 @@ public class ReporteEtiquetasService extends ReporteService {
 
     /** The largest size up to {@code max} at which {@code s} fits on one line of {@code ancho}. */
     private static float tamQueCabe(PdfFont font, String s, float ancho, float max) {
+        return tamQueCabe(font, s, ancho, max, 8f);
+    }
+
+    private static float tamQueCabe(PdfFont font, String s, float ancho, float max, float min) {
         float tam = max;
-        while (tam > 8f && font.getWidth(s, tam) > ancho) tam -= 0.5f;
+        while (tam > min && font.getWidth(s, tam) > ancho) tam -= 0.5f;
         return tam;
     }
 

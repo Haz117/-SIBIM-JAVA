@@ -58,19 +58,47 @@ class ReporteEtiquetasServiceTest {
     }
 
     /** 27-nov-2026: each column took the width its text asked for (one label 560 px wide beside two
-     *  of 180) and a long name made its row taller. They are cut and stuck: twelve the same per sheet. */
-    @Test void exportEtiquetasQrPdf_doceIgualesPorHoja() throws Exception {
-        List<Producto> trece = new java.util.ArrayList<>();
-        for (int i = 1; i <= 13; i++) {
+     *  of 180) and a long name made its row taller. They are cut and stuck: the same size all of them.
+     *  15-dic-2026: «se desperdicia mucho espacio»: twenty per letter sheet (four columns), not twelve. */
+    @Test void exportEtiquetasQrPdf_veinteIgualesPorHoja() throws Exception {
+        assertEquals(1, paginas(service.exportEtiquetasQrPdf(bienes(20))), "veinte caben en una hoja");
+        assertEquals(2, paginas(service.exportEtiquetasQrPdf(bienes(21))), "la 21 va en la segunda");
+    }
+
+    /** The official label (its format is not touched): twelve per letter sheet, three across, instead of eight. */
+    @Test void exportEtiquetaFisicaPdf_docePorHoja() throws Exception {
+        assertEquals(1, paginas(service.exportEtiquetaFisicaPdf(bienes(12))), "doce caben en una hoja");
+        assertEquals(2, paginas(service.exportEtiquetaFisicaPdf(bienes(13))), "la 13 va en la segunda");
+    }
+
+    /** On the sheet that was left with free places: the first ones are skipped, and the rest go on. */
+    @Test void empezarEnLaHojaQueSobro_saltaLosLugaresUsados() throws Exception {
+        assertEquals(1, paginas(service.exportEtiquetaFisicaPdf(bienes(3), 9)), "lugares 10 a 12");
+        assertEquals(2, paginas(service.exportEtiquetaFisicaPdf(bienes(4), 9)), "la cuarta, en una hoja nueva");
+        assertEquals(1, paginas(service.exportEtiquetasQrPdf(bienes(5), 15)), "lugares 16 a 20");
+        assertEquals(2, paginas(service.exportEtiquetasQrPdf(bienes(6), 15)));
+        assertEquals(1, paginas(service.exportEtiquetaFisicaPdf(bienes(12), 0)), "0 es una hoja nueva");
+    }
+
+    private static List<Producto> bienes(int n) {
+        List<Producto> out = new java.util.ArrayList<>();
+        for (int i = 1; i <= n; i++) {
             Producto p = new Producto();
             p.setId("q-" + i); p.setCodigo("QR/" + i); p.setArea("Seguridad Pública — Área Operativa");
             p.setNombre(i % 3 == 0 ? "SILLA" : "CAMARA DE VIDEO BODY CAM MODELO SCW7 RESOLUCIÓN DE VIDEO 2560X1440@30FPS,"
                 + "2304X1296@30FPS,1920X1080@30FPS EN CÁMARA ADICIONAL, RESOLUCIÓN DE IMAGEN 36 MEGAPIXELES");
-            trece.add(p);
+            p.setMarca("LENOVO"); p.setModelo("IDEACENTRE 24IRH9 ALL IN ONE"); p.setNumeroSerie("AB12CD3EF45");
+            p.setResguardante("ANA EJEMPLO FICTICIA"); p.setPrecioCompra(new java.math.BigDecimal("18999.00"));
+            out.add(p);
         }
-        File f = service.exportEtiquetasQrPdf(trece);
+        return out;
+    }
+
+    private static int paginas(File f) throws Exception {
         try (var d = new com.itextpdf.kernel.pdf.PdfDocument(new com.itextpdf.kernel.pdf.PdfReader(f))) {
-            assertEquals(2, d.getNumberOfPages(), "doce en la primera hoja, una en la segunda");
+            return d.getNumberOfPages();
+        } finally {
+            f.delete();
         }
     }
 
