@@ -100,6 +100,10 @@ public class MainController {
     @FXML private HBox offlineBanner;
     @FXML private Label offlineBannerLabel;
     @FXML private Button offlineBannerSyncBtn;
+    @FXML private HBox updateBanner;
+    @FXML private Label updateBannerLabel;
+    @FXML private Button updateBannerBtn;
+    private FranjaActualizacion franjaActualizacion;
     @FXML private Label statusDbLabel;
     @FXML private Tooltip statusDbTooltip;
     @FXML private Label statusDbHelpBadge;
@@ -192,6 +196,7 @@ public class MainController {
         badgeManager   = new MainBadgeManager(alertBadge, loanBadge, alertProductoService, prestamoService);
         startupChecks  = new MainStartupChecks(alertProductoService, prestamoService);
         startupChecks.cleanupStaleTempFiles();
+        franjaActualizacion = new FranjaActualizacion(updateBanner, updateBannerLabel, updateBannerBtn);
         mostrarUsuario();
         setupUserCardMenu();
         NotificationCenter.setup(btnNotificaciones, notifBadge, alertProductoService, prestamoService, this::navigateTo);
@@ -269,11 +274,8 @@ public class MainController {
                         new javafx.animation.PauseTransition(Duration.millis(2000));
                     prestamosDelay.setOnFinished(e -> startupChecks.checkPrestamosOnStart(scene));
                     prestamosDelay.play();
-                    // Update check: 3 s (network request, lowest priority)
-                    javafx.animation.PauseTransition updateDelay =
-                        new javafx.animation.PauseTransition(Duration.millis(3000));
-                    updateDelay.setOnFinished(e -> startupChecks.checkForUpdate(scene));
-                    updateDelay.play();
+                    // A newer version: 3 s (network request, lowest priority), then every hour, in a band that stays.
+                    franjaActualizacion.empezar(Duration.millis(3000));
                 }
             }
         });
@@ -408,6 +410,7 @@ public class MainController {
         if (badgeRefresh != null) badgeRefresh.stop();
         if (clock != null) clock.stop();
         if (sessionGuard != null) sessionGuard.stop();
+        if (franjaActualizacion != null) franjaActualizacion.detener();
         if (badgeManager != null) badgeManager.stopBadgePulse();
         if (currentController instanceof AlertasController ac) ac.stopAutoRefresh();
         if (currentController instanceof DashboardController dc) dc.stopAutoRefresh();

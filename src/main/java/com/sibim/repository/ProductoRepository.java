@@ -99,6 +99,9 @@ public class ProductoRepository {
     private static final String SIN_SIGNOS = "REGEXP_REPLACE(" + Like.plano("CONCAT_WS('|', p.codigo, p.numero_serie, "
         + "p.numero_factura, p.folio_fiscal, " + PLACAS_SQL + ")") + ", '[^a-z0-9|]', '', 'g')";
 
+    /** The clave SIACOR as {@link ProductoFiltro#claveSiacor} compares it, of the row {@code x}. */
+    private static final String SIACOR_SQL = "UPPER(REGEXP_REPLACE(COALESCE(x.clave_siacor, ''), '\\s', '', 'g'))";
+
     /** Builds a WHERE clause (with leading space) and populates {@code params}
      *  for all server-side filter queries. */
     private static String buildFiltroWhere(ProductoFiltro f, List<Object> params) {
@@ -137,7 +140,10 @@ public class ProductoRepository {
         }
         if (f.desdeReg() != null) { conds.add("p.created_at >= ?"); params.add(Timestamp.valueOf(f.desdeReg().atStartOfDay())); }
         if (f.hastaReg() != null) { conds.add("p.created_at < ?"); params.add(Timestamp.valueOf(f.hastaReg().plusDays(1).atStartOfDay())); }
-        if (f.siacor() != null)
+        if (f.siacor() == ProductoFiltro.Siacor.REPETIDA)
+            conds.add(SIACOR_SQL.replace("x.", "p.") + " IN (SELECT " + SIACOR_SQL + " FROM products x WHERE x.fecha_baja IS NULL"
+                + " AND COALESCE(TRIM(x.clave_siacor), '') <> '' GROUP BY 1 HAVING COUNT(*) > 1)");
+        else if (f.siacor() != null)
             conds.add("COALESCE(TRIM(p.clave_siacor), '') " + (f.siacor() == ProductoFiltro.Siacor.CON_CLAVE ? "<>" : "=") + " ''");
         if (f.pendiente() != null) conds.add(condicion(f.pendiente()));
         return conds.isEmpty() ? "" : " WHERE " + String.join(" AND ", conds);
@@ -249,6 +255,10 @@ public class ProductoRepository {
 
     static java.util.Comparator<Producto> ordenDeLista(ProductoFiltro f) {
         java.util.Comparator<Producto> nombre = java.util.Comparator.comparing(Producto::getNombre, java.util.Comparator.nullsLast(String::compareTo));
+        // The two bienes of each repeated clave SIACOR one after the other, to compare them (15-dic-2026).
+        if (f.siacor() == ProductoFiltro.Siacor.REPETIDA)
+            return java.util.Comparator.comparing((Producto p) -> ProductoFiltro.claveSiacor(p.getClaveSiacor()),
+                java.util.Comparator.nullsLast(String::compareTo)).thenComparing(Producto::getCodigo, java.util.Comparator.nullsLast(String::compareTo));
         if (porNombre(f)) return nombre;
         return java.util.Comparator.comparing(Producto::getActualizadoEn, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder()))
             .thenComparing(Producto::getArea, java.util.Comparator.nullsLast(String::compareTo))
@@ -265,8 +275,10 @@ public class ProductoRepository {
         }
         List<Object> params = new ArrayList<>();
         String where = buildFiltroWhere(f, params);
-        String sql = BASE_SELECT + where + (porNombre(f) ? " ORDER BY p.nombre"
-            : " ORDER BY p.updated_at DESC NULLS LAST, p.area, LENGTH(p.codigo), p.codigo") + " LIMIT ? OFFSET ?";
+        String orden = f.siacor() == ProductoFiltro.Siacor.REPETIDA ? " ORDER BY " + SIACOR_SQL.replace("x.", "p.") + ", p.codigo"
+            : porNombre(f) ? " ORDER BY p.nombre"
+            : " ORDER BY p.updated_at DESC NULLS LAST, p.area, LENGTH(p.codigo), p.codigo";
+        String sql = BASE_SELECT + where + orden + " LIMIT ? OFFSET ?";
         params.add(limit); params.add(offset);
         return queryDynamic(sql, params);
     }
@@ -480,8 +492,12 @@ public class ProductoRepository {
             .filter(p -> f.resguardante() == null || f.resguardante().equals(p.getResguardante()))
             .filter(p -> f.estado() == null || p.getEstado() == f.estado())
             .filter(p -> !f.soloSinEtiquetar() || !p.isEtiquetado())
-            .filter(p -> f.siacor() == null
+            .filter(p -> f.siacor() == null || f.siacor() == ProductoFiltro.Siacor.REPETIDA
                 || (f.siacor() == ProductoFiltro.Siacor.CON_CLAVE) == (p.getClaveSiacor() != null && !p.getClaveSiacor().isBlank()));
+        if (f.siacor() == ProductoFiltro.Siacor.REPETIDA) {
+            java.util.Set<String> repetidas = siacorRepetidas(all);
+            stream = stream.filter(p -> repetidas.contains(ProductoFiltro.claveSiacor(p.getClaveSiacor())));
+        }
         if (f.desdeReg() != null) stream = stream.filter(p -> p.getCreadoEn() != null && !p.getCreadoEn().toLocalDate().isBefore(f.desdeReg()));
         if (f.hastaReg() != null) stream = stream.filter(p -> p.getCreadoEn() != null && !p.getCreadoEn().toLocalDate().isAfter(f.hastaReg()));
         return stream
@@ -1203,6 +1219,46 @@ public class ProductoRepository {
      *  to reuse (see V14, idx_products_codigo_activo). */
     /** Whether another bien had {@code codigo} at some point (V34: números are not
      *  reused). The bien's own former códigos (its transfers) don't count. */
+    /** A bien that has a clave SIACOR, said so it is recognized: número, name, serie, área. */
+    public record ConClaveSiacor(String id, String codigo, String nombre, String serie, String area) {
+        public String describir() {
+            String n = nombre == null ? "" : nombre.length() > 40 ? nombre.substring(0, 40).trim() + "…" : nombre;
+            return (codigo == null || codigo.isBlank() ? "otro bien" : codigo) + (n.isEmpty() ? "" : " · " + n)
+                + (serie == null || serie.isBlank() ? "" : " · serie " + serie.trim())
+                + (area == null || area.isBlank() ? "" : " (" + area + ")");
+        }
+    }
+
+    /** The bien in use, other than {@code exceptoId}, that has {@code clave}; empty if none. */
+    public Optional<ConClaveSiacor> quienTieneClaveSiacor(String clave, String exceptoId) throws SQLException {
+        String buscada = ProductoFiltro.claveSiacor(clave);
+        if (buscada == null) return Optional.empty();
+        LocalDataStore local = DatabaseConfig.getLocalDataStore();
+        if (local != null)
+            return local.findAllProductos(null).stream()
+                .filter(p -> !p.isDadoDeBaja() && !p.getId().equals(exceptoId) && buscada.equals(ProductoFiltro.claveSiacor(p.getClaveSiacor())))
+                .findFirst().map(p -> new ConClaveSiacor(p.getId(), p.getCodigo(), p.getNombre(), p.getNumeroSerie(), p.getArea()));
+        String sql = "SELECT id, codigo, nombre, numero_serie, area FROM products x WHERE x.fecha_baja IS NULL"
+            + " AND x.id IS DISTINCT FROM ? AND " + SIACOR_SQL + " = ? ORDER BY codigo LIMIT 1";
+        try (Connection c = DatabaseConfig.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, exceptoId);
+            ps.setString(2, buscada);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new ConClaveSiacor(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)))
+                    : Optional.empty();
+            }
+        }
+    }
+
+    /** The claves SIACOR that more than one bien in use has (as {@link ProductoFiltro#claveSiacor}). */
+    public static java.util.Set<String> siacorRepetidas(java.util.Collection<Producto> bienes) {
+        java.util.Map<String, Long> cuantos = bienes.stream().filter(p -> !p.isDadoDeBaja())
+            .map(p -> ProductoFiltro.claveSiacor(p.getClaveSiacor())).filter(java.util.Objects::nonNull)
+            .collect(java.util.stream.Collectors.groupingBy(c -> c, java.util.stream.Collectors.counting()));
+        return cuantos.entrySet().stream().filter(e -> e.getValue() > 1).map(java.util.Map.Entry::getKey)
+            .collect(java.util.stream.Collectors.toSet());
+    }
+
     public boolean codigoUsadoPorOtro(String codigo, String id) throws SQLException {
         if (codigo == null || codigo.isBlank()) return false;
         LocalDataStore local = DatabaseConfig.getLocalDataStore();

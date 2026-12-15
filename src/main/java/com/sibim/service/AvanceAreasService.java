@@ -147,6 +147,28 @@ public class AvanceAreasService {
         return con.size();
     }
 
+    /** The SIBIM each área entered with the last time (15-dic-2026: 1.0.61 was published and
+     *  Jurídica went on with 1.0.52, which never asked «¿Es de tu área?»: its 33 updated bienes
+     *  count 0 in its avance). Empty offline, in the demo, or if it can't be read. */
+    public Map<String, String> versionesPorArea() throws SQLException {
+        Map<String, String> out = new HashMap<>();
+        if (DatabaseConfig.isDemoMode() || DatabaseConfig.isOfflineMode()) return out;
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT DISTINCT ON (u.area) u.area, a.version FROM users u JOIN accesos_equipo a ON a.user_id = u.id "
+                 + "WHERE u.area IS NOT NULL AND a.version IS NOT NULL ORDER BY u.area, a.ultimo_acceso DESC");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) out.put(rs.getString(1), rs.getString(2));
+        }
+        return out;
+    }
+
+    /** Whether {@code version} is older than this SIBIM; false when it isn't known. */
+    public static boolean anterior(String version) {
+        return version != null && !version.isBlank()
+            && com.sibim.util.UpdateChecker.isNewer(com.sibim.util.UpdateChecker.currentVersion(), version);
+    }
+
     /** When an account of each área last entered SIBIM with a connection. Empty
      *  offline (it can't be known there); in demo, the áreas of the demo accounts. */
     public Map<String, LocalDateTime> accesosPorArea() throws SQLException {

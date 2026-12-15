@@ -87,4 +87,30 @@ class AvanceAreaViewTest {
         assertTrue(AvanceAreaView.Filtro.TODAS.acepta(sinEntrar("A", 1)));
         assertFalse(AvanceAreaView.Filtro.REVISAR.acepta(sinEntrar("A", 1)));
     }
+
+    /** 15-dic-2026: Jurídica entered with 1.0.52 a day after 1.0.61 was published; its avance said 0 %
+     *  because that version never asked «¿Es de tu área?». The window says which áreas must update. */
+    @Test
+    void laVersionAnteriorDeUnArea_seDiceEnElPaso1() {
+        try {
+            AvanceAreaView.conVersiones(java.util.Map.of("Dirección Jurídica", "1.0.52", "Tesorería Municipal",
+                com.sibim.util.UpdateChecker.currentVersion()));
+            assertEquals("1.0.52", AvanceAreaView.versionAnterior("Dirección Jurídica"));
+            assertNull(AvanceAreaView.versionAnterior("Tesorería Municipal"), "la misma de esta PC no es anterior");
+            assertNull(AvanceAreaView.versionAnterior("Archivo Municipal"), "sin dato no se dice nada");
+            Avance juridica = new Avance("Dirección Jurídica", LocalDateTime.of(2026, 12, 14, 14, 52), 34, 0, 0, 34, 0, true);
+            String detalle = AvanceAreaView.detalle(juridica);
+            assertTrue(detalle.contains("con SIBIM 1.0.52, una versión anterior: pídeles que la actualicen"), detalle);
+        } finally {
+            AvanceAreaView.conVersiones(null);
+        }
+    }
+
+    @Test
+    void anterior_comparaConEstaVersion() {
+        assertTrue(com.sibim.service.AvanceAreasService.anterior("1.0.0"));
+        assertFalse(com.sibim.service.AvanceAreasService.anterior(null));
+        assertFalse(com.sibim.service.AvanceAreasService.anterior(" "));
+        assertFalse(com.sibim.service.AvanceAreasService.anterior("9.9.9"));
+    }
 }

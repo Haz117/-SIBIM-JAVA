@@ -146,7 +146,8 @@ public class ProductosController {
     /** «Con clave SIACOR / Sin clave SIACOR», at the end of the tabs (14-dic-2026); only for
      *  Patrimonio, who puts the clave: null for the áreas. */
     private ComboBox<String> siacorFilter;
-    static final String SIACOR_TODOS = "SIACOR: todos", SIACOR_CON = "Con clave SIACOR", SIACOR_SIN = "Sin clave SIACOR";
+    static final String SIACOR_TODOS = "SIACOR: todos", SIACOR_CON = "Con clave SIACOR", SIACOR_SIN = "Sin clave SIACOR",
+        SIACOR_REPETIDA = "Clave SIACOR repetida";
     /** Bottom bar: which bien the buttons act on. */
     @FXML private Label lblPista;
 
@@ -376,7 +377,7 @@ public class ProductosController {
             () -> { pageSize = pageSizeBox.getValue(); currentPage = 0; loadPage(false); },
             reporteService, movimientoService);
         tableManager.setOnClearFilters(this::onClearFilters);
-        tableManager.setVerSiacor(() -> siacorElegido() == ProductoFiltro.Siacor.CON_CLAVE);
+        tableManager.setVerSiacor(() -> diceSuClave(siacorElegido()));
         var sinSeleccion = javafx.beans.binding.Bindings.isEmpty(table.getSelectionModel().getSelectedItems());
         if (btnFicha != null) btnFicha.disableProperty().bind(sinSeleccion);
         if (btnEtiqueta != null) btnEtiqueta.disableProperty().bind(sinSeleccion);
@@ -490,6 +491,8 @@ public class ProductosController {
             case "residual"  -> Platform.runLater(this::onPonerResidual);
             case "costos"    -> Platform.runLater(this::onCostosDistintos);
             case "vidaiguales" -> Platform.runLater(this::onVidaUtilDeIguales);
+            // 15-dic-2026: a clave SIACOR that two bienes have, from «Por hacer».
+            case "siacorrepetidas" -> Platform.runLater(() -> ponerSiacor(ProductoFiltro.Siacor.REPETIDA));
             // Completar datos on the dato the most bienes can take from their name's twins.
             case "mismonombre" -> Platform.runLater(() -> conInventario(bienes -> com.sibim.controller.dialogs.CompletarDatosDialog.show(bienes,
                 java.util.Objects.requireNonNullElse(com.sibim.service.DelMismoNombre.conMas(bienes),
@@ -606,7 +609,7 @@ public class ProductosController {
         chipsManager.refresh(snap.busqueda(), snap.catId(), snap.area(), snap.resguardante(),
             snap.estado(), snap.desdeReg(), snap.hastaReg());
         // A bien that was already on screen keeps its row as it was drawn: without its clave.
-        boolean conClave = snap.siacor() == ProductoFiltro.Siacor.CON_CLAVE;
+        boolean conClave = diceSuClave(snap.siacor());
         if (conClave != diciendoSiacor) { diciendoSiacor = conClave; table.refresh(); }
         vacioDeLaPestana(snap);
         textoMasFiltros();
@@ -685,14 +688,15 @@ public class ProductosController {
         if (!canManage) return;
         javafx.scene.layout.Region espacio = new javafx.scene.layout.Region();
         HBox.setHgrow(espacio, javafx.scene.layout.Priority.ALWAYS);
-        siacorFilter = new ComboBox<>(FXCollections.observableArrayList(SIACOR_TODOS, SIACOR_CON, SIACOR_SIN));
+        siacorFilter = new ComboBox<>(FXCollections.observableArrayList(SIACOR_TODOS, SIACOR_CON, SIACOR_SIN, SIACOR_REPETIDA));
         siacorFilter.setId("siacorFilter");
         siacorFilter.setValue(SIACOR_TODOS);
-        siacorFilter.setPrefWidth(196);
+        siacorFilter.setPrefWidth(222);   // «Clave SIACOR repetida» whole
         siacorFilter.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         siacorFilter.setAccessibleText("Clave SIACOR");
         Tooltip ayuda = new Tooltip("Los bienes que ya tienen su clave de SIACOR (contabilidad) o los que todavía no. "
-            + "Con clave, se lee junto al número de cada bien");
+            + "Con clave, se lee junto al número de cada bien. «Repetida»: una clave que tienen dos bienes; "
+            + "clic derecho › «Cambiar la clave SIACOR…» para dejársela al que es");
         ayuda.setWrapText(true);
         ayuda.setMaxWidth(280);
         siacorFilter.setTooltip(ayuda);
@@ -706,12 +710,22 @@ public class ProductosController {
 
     private ProductoFiltro.Siacor siacorElegido() {
         String v = siacorFilter == null ? null : siacorFilter.getValue();
-        return SIACOR_CON.equals(v) ? ProductoFiltro.Siacor.CON_CLAVE : SIACOR_SIN.equals(v) ? ProductoFiltro.Siacor.SIN_CLAVE : null;
+        return SIACOR_CON.equals(v) ? ProductoFiltro.Siacor.CON_CLAVE : SIACOR_SIN.equals(v) ? ProductoFiltro.Siacor.SIN_CLAVE
+            : SIACOR_REPETIDA.equals(v) ? ProductoFiltro.Siacor.REPETIDA : null;
+    }
+
+    /** The rows say their clave: those with one, and the repeated ones (to see which two share it). */
+    static boolean diceSuClave(ProductoFiltro.Siacor s) {
+        return s == ProductoFiltro.Siacor.CON_CLAVE || s == ProductoFiltro.Siacor.REPETIDA;
     }
 
     private void ponerSiacor(ProductoFiltro.Siacor cual) {
         if (siacorFilter != null)
-            siacorFilter.setValue(cual == null ? SIACOR_TODOS : cual == ProductoFiltro.Siacor.CON_CLAVE ? SIACOR_CON : SIACOR_SIN);
+            siacorFilter.setValue(cual == null ? SIACOR_TODOS : switch (cual) {
+                case CON_CLAVE -> SIACOR_CON;
+                case SIN_CLAVE -> SIACOR_SIN;
+                case REPETIDA -> SIACOR_REPETIDA;
+            });
     }
 
     /** For the áreas, at the end of the tabs: how many of its bienes still wait for its answer,

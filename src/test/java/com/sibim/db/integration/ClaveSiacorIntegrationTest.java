@@ -121,4 +121,60 @@ class ClaveSiacorIntegrationTest extends IntegrationTestBase {
         assertEquals(1, productos.contarPendientes(con).de(ProductoFiltro.Pendiente.SIN_FOTO));
         assertEquals(2, productos.contarPendientes(sin).de(null));
     }
+
+    /** 15-dic-2026: three laptops got, by hand, the clave of another; the filter shows the pairs. */
+    @Test
+    void lasRepetidasSeFiltran() throws Exception {
+        bien("r1", "TES/993", "5150010041I");
+        bien("r2", "TES/994", "5150010041 i");   // the same, written otherwise
+        bien("r3", "TES/995", "5150010042I");
+        bien("r4", "TES/996", null);
+        ProductoFiltro rep = ProductoFiltro.vacio().conSiacor(ProductoFiltro.Siacor.REPETIDA);
+        assertEquals(List.of("r1", "r2"), productos.findAllFiltrado(rep).stream().map(Producto::getId).sorted().toList());
+        bien("r5", "TES/989", "5150010042I");
+        assertEquals(List.of("r1", "r2", "r5", "r3"), productos.findPaginated(rep, 25, 0).stream().map(Producto::getId).toList(),
+            "las dos de cada clave juntas");
+        assertEquals(4, productos.countFiltrado(rep));
+        assertEquals(java.util.Set.of("5150010041I", "5150010042I"), ProductoRepository.siacorRepetidas(productos.findAll(false)));
+        assertEquals("TES/993", productos.quienTieneClaveSiacor("5150010041i", "r2").orElseThrow().codigo());
+        assertTrue(productos.quienTieneClaveSiacor("5150010099I", "r3").isEmpty());
+        assertEquals("r3", productos.quienTieneClaveSiacor("5150010042I", "r5").orElseThrow().id(), "la suya no cuenta");
+    }
+
+    /** One clave, one bien: putting it where another has it is refused with whose it is; «pasarla»
+     *  takes it away from the other first; Deshacer leaves both as they were. */
+    @Test
+    void unaClaveEsDeUnSoloBien() throws Exception {
+        var servicio = new com.sibim.service.ProductoService();
+        Producto dj = bien("u1", "TES/997", "5150010041I");
+        dj.setNumeroSerie("AB12CD3");
+        productos.saveOnline(dj);
+        bien("u2", "TES/998", "5150010047I");
+        var e = assertThrows(com.sibim.service.ProductoService.ValidationException.class,
+            () -> servicio.cambiarClaveSiacor("u2", "5150010041I"));
+        assertTrue(e.getMessage().contains("ya la tiene TES/997") && e.getMessage().contains("serie AB12CD3"), e.getMessage());
+        assertEquals("5150010047I", productos.findById("u2").orElseThrow().getClaveSiacor(), "no cambió");
+
+        // The same through the whole form.
+        Producto desdeElForm = productos.findById("u2").orElseThrow();
+        desdeElForm.setClaveSiacor("5150010041I");
+        assertThrows(com.sibim.service.ProductoService.ValidationException.class, () -> servicio.save(desdeElForm));
+
+        servicio.pasarClaveSiacor("u2", "5150010041I", "u1");
+        assertEquals("5150010041I", productos.findById("u2").orElseThrow().getClaveSiacor());
+        assertNull(productos.findById("u1").orElseThrow().getClaveSiacor(), "el otro se quedó sin ella");
+
+        var como = new java.util.LinkedHashMap<String, String>();
+        como.put("u2", "5150010047I");
+        como.put("u1", "5150010041I");
+        servicio.volverClavesSiacor(como);
+        assertEquals("5150010047I", productos.findById("u2").orElseThrow().getClaveSiacor());
+        assertEquals("5150010041I", productos.findById("u1").orElseThrow().getClaveSiacor());
+
+        // A bien that already shares one is saved with its other data as always.
+        bien("u3", "TES/999", "5150010041I");
+        Producto otroDato = productos.findById("u3").orElseThrow();
+        otroDato.setNombre("LAPTOP DELL");
+        assertDoesNotThrow(() -> servicio.save(otroDato));
+    }
 }

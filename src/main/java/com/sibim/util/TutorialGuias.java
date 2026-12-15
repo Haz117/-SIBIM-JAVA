@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.62";
+    public static final String VERSION_NOVEDADES = "1.0.63";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -145,12 +145,16 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 15-dic-2026: 1.0.63.
+            p.add(versionNuevaALaVista(true));
+            p.add(probar(unaClaveUnBien(), "Abrir Bienes", ir("productos")));
+            p.add(probar(versionDeCadaArea(), "Abrir el Organigrama", abrir("organigrama", "avance")));
+            int deEstaVersion = p.size();
             // 14-dic-2026: 1.0.62.
             p.add(probar(buscarMasFacil(true), "Abrir Bienes", ir("productos")));
             p.add(probar(conOSinSiacor(), "Abrir Bienes", ir("productos")));
             p.add(probar(avisarALasAreas(), "Abrir el Organigrama", abrir("organigrama", "avance")));
             p.add(probar(facturasConSuPdf(), "Leer las facturas", abrir("productos", "facturascarpeta")));
-            int deEstaVersion = p.size();
             // 12-dic-2026: 1.0.60.
             p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
             p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
@@ -159,14 +163,12 @@ final class TutorialGuias {
             p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
-            // 10-dic-2026: 1.0.51, «agrega PDF con campos AcroForms… el objetivo es llenar los PDF desde el sistema».
-            p.add(probar(formulariosPdfNuevos(true), "Abrir los formularios", abrir("reportes", "formularios")));
-            // «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden».
+            // 10-dic-2026: 1.0.51, «que se pueda borrar siempre, pero solo Recursos Materiales; los demás no pueden».
+            // (The forms and the factura in PDF of 1.0.50 and 1.0.51 went to the guides, F2: at most 16 steps.)
             p.add(probar(borrarPorError(), "Abrir Bienes", ir("productos")));
-            // 9-dic-2026: 1.0.50, «un apartado para agregar la factura en formato PDF en los bienes» and the clave SIACOR.
-            p.add(probar(facturaEnPdfNueva(true), "Abrir Bienes", ir("productos")));
+            // 9-dic-2026: 1.0.50, the clave SIACOR.
             p.add(probar(claveSiacor(true), "Abrir Bienes", ir("productos")));
-            // What is new (1.0.62) and what came from 1.0.50 to 1.0.60; the rest is in the guides (F2).
+            // What is new (1.0.63) and what came from 1.0.50 to 1.0.62; the rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -175,9 +177,12 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 15-dic-2026: 1.0.63.
+            p.add(versionNuevaALaVista(false));
+            p.add(tuNombreYaEscrito());
+            int deEstaVersionArea = p.size();
             // 14-dic-2026: 1.0.62.
             p.add(probar(buscarMasFacil(false), "Abrir Bienes", ir("productos")));
-            int deEstaVersionArea = p.size();
             // 12-dic-2026: 1.0.60.
             p.add(probar(contestarAlActualizar(false), "Abrir Bienes", ir("productos")));
             p.add(probar(inicioYAlertas(false), "Abrir Alertas", ir("alertas")));
@@ -286,6 +291,43 @@ final class TutorialGuias {
                 "Abajo, «Quién tiene los bienes»: cada persona con cuántos tiene; un clic en su nombre abre los suyos",
                 "«En mal estado» cuenta los que dicen Malo o Deficiente; un clic te los enseña, para repararlos o pedir su baja",
                 "En Alertas, «Pendientes» cuenta las etiquetas que te falta confirmar y «Confirmar etiquetas» te lleva a hacerlo");
+    }
+
+    // ── 1.0.63 (15-dic-2026) ─────────────────────────────────────────────────
+
+    /** The áreas' PCs stayed in 1.0.52 after 1.0.61 was published: the offer lasted a few seconds. */
+    private static Paso versionNuevaALaVista(boolean patrimonio) {
+        List<String> b = new ArrayList<>(List.of(
+            "Cuando hay una versión nueva, arriba de todo sale una franja: «Hay una versión nueva de SIBIM»",
+            "«Actualizar ahora» la instala en unos minutos; no se pierde nada de lo capturado",
+            "La franja se queda hasta que se actualiza. SIBIM vuelve a revisar cada hora, aunque no lo cierres"));
+        if (patrimonio) b.add("Si una computadora no logra bajarla, lo ves en Configuración › «Errores de equipos»");
+        return paso("mdi2d-download-outline", GUINDA, GUINDA_D, "La versión nueva, a la vista", null, null, b.toArray(new String[0]));
+    }
+
+    /** Three claves SIACOR were in two bienes each: one clave is of one bien. */
+    private static Paso unaClaveUnBien() {
+        return paso("mdi2k-key-chain-variant", GUINDA, GUINDA_D, "Una clave SIACOR, un solo bien", "productos", "#pestanas",
+            "Si escribes una clave que ya tiene otro bien, la ventana te enseña los dos, con su serie y su área",
+            "«Pasársela a este» se la quita al otro; con «Deshacer» los dos quedan como estaban",
+            "En la lista de SIACOR, «Clave SIACOR repetida» junta los que la comparten, uno debajo del otro",
+            "Inicio › «Por hacer» te avisa si hay alguna repetida");
+    }
+
+    /** Jurídica entered with 1.0.52, which doesn't ask «¿Es de tu área?»: its bienes stayed without revisar. */
+    private static Paso versionDeCadaArea() {
+        return paso("mdi2u-update", GUINDA, GUINDA_D, "Qué versión tiene cada área", "organigrama", null,
+            "Organigrama › Avance: junto al último acceso de cada área, la versión con la que entró",
+            "En ámbar, «anterior»: esa computadora aún no se actualiza. Pídeles que den «Actualizar ahora»",
+            "Las de antes de la 1.0.60 no preguntan «¿Es de tu área?» al actualizar un bien: por eso no avanzan aunque ya capturen");
+    }
+
+    /** The same person wrote their name with and without its accent in four shared accounts in a row. */
+    private static Paso tuNombreYaEscrito() {
+        return paso("mdi2a-account-edit-outline", VERDE, VERDE_D, "Tu nombre ya está escrito", null, null,
+            "En una cuenta que usan varias personas, SIBIM pregunta quién la está usando",
+            "Al cambiar de cuenta en la misma computadora, tu nombre ya sale escrito: solo das «Aceptar»",
+            "Al escribir, te sugiere los nombres que ya se usaron ahí; así queda escrito siempre igual");
     }
 
     // ── 1.0.62 (14-dic-2026) ─────────────────────────────────────────────────

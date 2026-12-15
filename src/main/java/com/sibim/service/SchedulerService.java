@@ -37,10 +37,16 @@ public class SchedulerService {
 
     public static SchedulerService getInstance() { return INSTANCE; }
 
+    private final java.util.concurrent.atomic.AtomicBoolean iniciado = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Once per run of SIBIM: it is called at every sign-in (MainApp.showMain), and each call added
+     *  one more hourly tick (15-dic-2026: four accounts in a row at Tesorería's PC, four ticks). */
     public void start() {
+        if (!iniciado.compareAndSet(false, true)) return;
         executor.scheduleAtFixedRate(this::tick, 0, 1, TimeUnit.HOURS);
         log.info("SchedulerService iniciado — revisión horaria de reportes programados");
     }
+
 
     public void stop() {
         executor.shutdownNow();

@@ -1436,6 +1436,9 @@ public class CalidadDatosService {
             "Quitar títulos", "productos", "titulos");
         agregar(out, personasRepetidas(resguardos, bienes, distintas).size(), "persona con el nombre repetido", "personas con el nombre repetido", "Unir personas", "productos", "unir");
         agregar(out, seriesRepetidas(bienes).size(), "serie repetida", "series repetidas", "Revisar series", "productos", "series");
+        // 15-dic-2026: three laptops had, by hand, the clave SIACOR of another (its serie says whose it is).
+        agregar(out, com.sibim.repository.ProductoRepository.siacorRepetidas(bienes).size(),
+            "clave SIACOR que tienen dos bienes", "claves SIACOR que tienen dos bienes", "Revisarlas", "productos", "siacorrepetidas");
         agregar(out, DelMismoNombre.MISMO_NOMBRE.stream().mapToLong(d -> DelMismoNombre.propuestas(bienes, d).size()).sum(),
             "dato que ya dicen, todos igual, los demás bienes con el mismo nombre", "datos que ya dicen, todos igual, los demás bienes con el mismo nombre", "Revisarlos", "productos", "mismonombre");
         agregar(out, escritosDeDosFormas(bienes).size(), "proveedor, marca, color o tipo escrito de dos formas", "proveedores, marcas, colores o tipos escritos de dos formas",

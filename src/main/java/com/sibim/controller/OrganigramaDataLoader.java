@@ -124,7 +124,11 @@ class OrganigramaDataLoader {
     /** Who entered SIBIM, for phase 1; without it the avance still shows phases 2 and 3. */
     private Map<String, java.time.LocalDateTime> accesos() {
         try {
-            return new com.sibim.service.AvanceAreasService().accesosPorArea();
+            var servicio = new com.sibim.service.AvanceAreasService();
+            // With which SIBIM each área entered: «Avance de las áreas» says which ones must update.
+            try { AvanceAreaView.conVersiones(servicio.versionesPorArea()); }
+            catch (Exception e) { log.debug("No se pudieron leer las versiones por área", e); }
+            return servicio.accesosPorArea();
         } catch (Exception e) {
             log.debug("No se pudieron leer los accesos por área para el organigrama", e);
             return Map.of();

@@ -67,6 +67,9 @@
 .avance-area-nombre { -fx-font-size: 13px; -fx-text-fill: sibim-slate-950; }
 .avance-cuenta { -fx-font-size: 12px; -fx-text-fill: sibim-gray-700; }
 .avance-cuenta-cero { -fx-font-size: 12px; -fx-text-fill: sibim-slate-500; }
+/* 15-dic-2026: the área entered with an older SIBIM. */
+.avance-version-vieja { -fx-font-size: 11px; -fx-text-fill: #8A5A12; -fx-graphic-text-gap: 4; }
+.avance-version-vieja .ikonli-font-icon { -fx-icon-color: #B45309; -fx-icon-size: 12; }
 .avance-observados {
     -fx-background-color: #FDF3DC;
     -fx-text-fill: #8A5A12;

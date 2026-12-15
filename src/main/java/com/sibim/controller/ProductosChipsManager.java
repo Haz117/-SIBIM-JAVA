@@ -89,7 +89,11 @@ class ProductosChipsManager {
     }
 
     static String clave(com.sibim.repository.ProductoFiltro.Siacor s) {
-        return s == com.sibim.repository.ProductoFiltro.Siacor.CON_CLAVE ? "Con clave SIACOR" : "Sin clave SIACOR";
+        return s == null ? "" : switch (s) {
+            case CON_CLAVE -> "Con clave SIACOR";
+            case SIN_CLAVE -> "Sin clave SIACOR";
+            case REPETIDA -> "Clave SIACOR repetida";
+        };
     }
 
     void refresh(String busqueda, String catId, String area,

@@ -5,14 +5,13 @@ import com.sibim.service.ProductoService;
 import com.sibim.util.AppExecutor;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.NotificacionUtil;
-import javafx.application.Platform;
 import java.io.File;
 import javafx.scene.Scene;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.sibim.util.FormatUtils;
 
-/** Startup async checks — vencidos, préstamos y update checker.
+/** Startup async checks — vencidos y préstamos (the newer version: {@link FranjaActualizacion}).
  *  Extracted from MainController to keep initialize() focused. */
 class MainStartupChecks {
 
@@ -80,47 +79,5 @@ class MainStartupChecks {
             if (deleted > 0)
                 log.info("Limpieza de arranque: {} archivo(s) temporal(es) de sesiones anteriores eliminado(s)", deleted);
         });
-    }
-
-    /** A newer version published by Patrimonio (Configuración › Publicar
-     *  actualización) is offered once per start; installing it downloads the
-     *  installer from the database, runs it and closes SIBIM. */
-    void checkForUpdate(Scene scene) {
-        var servicio = new com.sibim.service.ActualizacionService();
-        AppExecutor.submit(() -> {
-            try {
-                servicio.disponible().ifPresent(v -> Platform.runLater(() ->
-                    NotificacionUtil.exitoConAccion(scene,
-                        "Nueva versión disponible: v" + v.version(),
-                        "Instalar",
-                        () -> instalar(servicio, v, scene))));
-            } catch (Exception e) {
-                log.debug("No se pudo revisar si hay actualizaciones: {}", e.getMessage());
-            }
-        });
-    }
-
-    private void instalar(com.sibim.service.ActualizacionService servicio,
-                          com.sibim.service.ActualizacionService.Version v, Scene scene) {
-        String notas = v.notas() != null && !v.notas().isBlank() ? "\n\nNovedades:\n" + v.notas() : "";
-        if (!com.sibim.util.ConfirmacionUtil.elegir("Actualizar SIBIM",
-                "Se descargará la versión " + v.version() + " (" + (v.tamano() / (1024 * 1024)) + " MB) y se abrirá "
-                + "su instalador. SIBIM se cerrará: guarda lo que estés capturando." + notas, "Actualizar ahora", "Más tarde")) return;
-        File destino = new File(System.getProperty("java.io.tmpdir"),
-            com.sibim.service.ActualizacionService.nombreLocal(v));
-        DialogUtil.runAsyncWithProgress(scene, "Descargando la versión " + v.version() + "…",
-            (DialogUtil.TareaConAvance<File>) avance -> { servicio.descargar(v, destino, avance); return destino; },
-            instalador -> {
-                try {
-                    new ProcessBuilder(instalador.getAbsolutePath()).start();
-                    log.info("Instalador de la versión {} iniciado; cerrando SIBIM", v.version());
-                    Platform.exit();
-                    System.exit(0);
-                } catch (Exception e) {
-                    log.error("No se pudo abrir el instalador {}", instalador, e);
-                    NotificacionUtil.error(scene, "No se pudo abrir el instalador. Está en " + instalador.getAbsolutePath());
-                }
-            },
-            e -> NotificacionUtil.error(scene, "No se pudo descargar la actualización: " + com.sibim.util.MensajeError.de(e)));
     }
 }

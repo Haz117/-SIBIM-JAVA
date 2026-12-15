@@ -328,7 +328,7 @@ public class LoginController {
      *  cancel the question (back to the login). */
     private boolean pedirOperador(Usuario user) {
         if (user == null || !com.sibim.service.CuentasAreaService.CARGO_COMPARTIDA.equals(user.getCargo())) return true;
-        String recordado = com.sibim.session.OperadorRecordado.de(user.getId());
+        String recordado = com.sibim.session.OperadorRecordado.paraOfrecer(user.getId());
         var nombre = OperadorDialog.preguntar(user.getNombre(), recordado);
         nombre.ifPresent(n -> {
             SessionManager.setOperador(n);

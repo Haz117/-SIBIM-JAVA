@@ -130,9 +130,8 @@ class TutorialGuiasTest extends ApplicationTest {
         for (String dice : List.of("«Factura (PDF)»", "«Elegir…»", "«Datos básicos»", "«Ver la factura (PDF)»", "«Ponérselo a…»",
                 "«Copiar datos de la misma factura»", "15 MB"))
             assertTrue(texto.contains(dice), dice);
-        // New in 1.0.50; since 1.0.51, of the version before.
-        assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La factura del bien, en PDF")
-            && TutorialGuias.ANTERIOR.equals(p.grupo())));
+        // New in 1.0.50; of the version before from 1.0.51; since 1.0.63 Patrimonio has it only in this guide (F2).
+        assertFalse(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La factura del bien, en PDF")));
         assertTrue(TutorialGuias.novedades().pasos().stream().anyMatch(p -> p.title().equals("La clave SIACOR de cada bien")
             && TutorialGuias.ANTERIOR.equals(p.grupo())));
 
@@ -163,10 +162,12 @@ class TutorialGuiasTest extends ApplicationTest {
                 "«Lo dejo en blanco»", "«Marcada siempre»", "«Buscar campo…»", "«Solo los que llena SIBIM»", "«Elegir bienes y llenar…»",
                 "«Llenar sin bien»", "«Dejar los campos para corregir a mano»", "«Llenar un formulario PDF…»", "10 MB"))
             assertTrue(texto.contains(dice), dice);
-        // Since 1.0.58 they are «De la versión anterior»; the logo went to its guide in 1.0.62.
+        // Since 1.0.58 they are «De la versión anterior»; the logo went to its guide in 1.0.62 and, for Patrimonio,
+        // the forms in 1.0.63 (this guide).
         List<String> anteriores = TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo()))
             .map(TutorialGuias.Paso::title).toList();
-        assertTrue(anteriores.containsAll(List.of("Formularios PDF para trámites", "Borrar un bien registrado por error")), anteriores.toString());
+        assertTrue(anteriores.contains("Borrar un bien registrado por error"), anteriores.toString());
+        assertFalse(anteriores.contains("Formularios PDF para trámites"), anteriores.toString());
         assertTrue(TutorialGuias.disponibles().stream().flatMap(x -> x.pasos().stream()).anyMatch(p -> p.title().equals("El logo de Ixmiquilpan en todos los PDF")));
 
         for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
@@ -186,28 +187,32 @@ class TutorialGuiasTest extends ApplicationTest {
     /** 11-dic-2026 (1.0.58): what came from 1.0.53 to 1.0.57, which had no Novedades. Only Patrimonio chooses the
      *  connection of a PC, looks at the PCs and their errors and closes a separation; an área keeps its maintenance.
      *  12-dic-2026 (1.0.60): first, that saving a bien answers whether it is the área's.
-     *  14-dic-2026 (1.0.62): those are «De la versión anterior»; the new ones, one for the áreas and four for Patrimonio. */
+     *  14-dic-2026 (1.0.62): those are «De la versión anterior»; the new ones, one for the áreas and four for Patrimonio.
+     *  15-dic-2026 (1.0.63): the band of a new version for everybody; one clave SIACOR per bien and the version of
+     *  each área for Patrimonio; the name already written for the áreas. */
     @Test
-    void lasNovedades_de1062_patrimonioYLasAreasVenLoSuyo() {
-        assertEquals("1.0.62", TutorialGuias.VERSION_NOVEDADES);
+    void lasNovedades_de1063_patrimonioYLasAreasVenLoSuyo() {
+        assertEquals("1.0.63", TutorialGuias.VERSION_NOVEDADES);
         entrarComo(Rol.ADMIN);
-        assertEquals(List.of("Busca como te acuerdes", "Los bienes con o sin clave SIACOR", "Avísales a las áreas lo que les toca", "Las facturas de una carpeta, con su PDF"),
+        assertEquals(List.of("La versión nueva, a la vista", "Una clave SIACOR, un solo bien", "Qué versión tiene cada área"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList());
-        assertEquals(List.of("Las áreas contestan al actualizar un bien", "Inicio y Alertas dicen más", "La conexión de cada computadora", "Equipos y errores, más claros", "La ficha del bien, por secciones",
-                "Separar un área: sin entrega física"),
+        assertEquals(List.of("Busca como te acuerdes", "Los bienes con o sin clave SIACOR", "Avísales a las áreas lo que les toca", "Las facturas de una carpeta, con su PDF",
+                "Las áreas contestan al actualizar un bien", "Inicio y Alertas dicen más"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo())).map(TutorialGuias.Paso::title).toList().subList(0, 6));
         assertTrue(TutorialGuias.novedades().pasos().size() <= 16, "" + TutorialGuias.novedades().pasos().size());
         String texto = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
-        for (String dice : List.of("«Elegir el archivo de Patrimonio…»", "«Equipos por cuenta»", "«Errores de equipos»", "«Sin entrega física»", "«SIACOR: todos»", "«Avisarles»"))
+        for (String dice : List.of("«Actualizar ahora»", "«Pasársela a este»", "«Clave SIACOR repetida»", "«Elegir el archivo de Patrimonio…»", "«Equipos por cuenta»",
+                "«Errores de equipos»", "«Sin entrega física»", "«SIACOR: todos»", "«Avisarles»"))
             assertTrue(texto.contains(dice), dice);
         for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
             entrarComo(rol);
-            assertEquals(List.of("Busca como te acuerdes"),
+            assertEquals(List.of("La versión nueva, a la vista", "Tu nombre ya está escrito"),
                 TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList(), rol.name());
-            assertEquals(List.of("Al actualizar un bien, ya queda revisado", "Tu Inicio dice quién tiene los bienes", "El mantenimiento de tus bienes", "La ficha del bien, por secciones"),
+            assertEquals(List.of("Busca como te acuerdes", "Al actualizar un bien, ya queda revisado", "Tu Inicio dice quién tiene los bienes", "El mantenimiento de tus bienes"),
                 TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo())).map(TutorialGuias.Paso::title).toList().subList(0, 4), rol.name());
             String deArea = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
-            for (String noEsSuyo : List.of("«Conexión de esta PC»", "«Equipos por cuenta»", "«Marcar las 40 sin entrega»", "«SIACOR: todos»", "«Avisarles»"))
+            for (String noEsSuyo : List.of("«Conexión de esta PC»", "«Equipos por cuenta»", "«Errores de equipos»", "«Marcar las 40 sin entrega»", "«SIACOR: todos»",
+                    "«Avisarles»", "«Pasársela a este»"))
                 assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
             assertTrue(deArea.contains("«Agregar mantenimiento»"), rol.name());
         }

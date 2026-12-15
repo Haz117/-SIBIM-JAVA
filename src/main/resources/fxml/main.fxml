@@ -24,6 +24,18 @@
         </Button>
     </HBox>
 
+    <!-- ── A newer version of SIBIM (FranjaActualizacion): it stays until the PC is updated. ── -->
+    <HBox fx:id="updateBanner" visible="false" managed="false"
+          styleClass="offline-banner, update-banner" alignment="CENTER_LEFT" spacing="10">
+        <padding><Insets top="7" right="16" bottom="7" left="16"/></padding>
+        <FontIcon iconLiteral="mdi2d-download-outline" styleClass="offline-banner-icon"/>
+        <Label fx:id="updateBannerLabel" styleClass="offline-banner-text" text="Hay una versión nueva de SIBIM"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="updateBannerBtn" text="Actualizar ahora" styleClass="offline-banner-btn">
+            <tooltip><Tooltip text="Descarga la versión nueva, cierra SIBIM y abre su instalador"/></tooltip>
+        </Button>
+    </HBox>
+
     <!-- ── Main row: sidebar + content ──
          The sidebar is layered ON TOP of the content row (via the outer
          StackPane) rather than laid out beside it as a plain HBox sibling.

@@ -108,6 +108,13 @@ class MainControllerSmokeTest extends ControllerSmokeTestBase {
         assertTrue(items("#secOperaciones").isManaged());
         assertFalse(items("#secControl").isManaged());
         assertFalse(items("#secSistema").isManaged());
+
+        // 15-dic-2026: the band of a newer version is in the window, hidden while there is none (demo).
+        Node franja = lookup("#updateBanner").query();
+        assertNotNull(franja, "la franja de la versión nueva debe estar en main.fxml");
+        assertFalse(franja.isVisible());
+        assertFalse(franja.isManaged());
+        assertNotNull(lookup("#updateBannerBtn").query());
     }
 
     @Test

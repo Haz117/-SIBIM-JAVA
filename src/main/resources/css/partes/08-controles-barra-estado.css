@@ -206,6 +206,20 @@
 .offline-banner-btn:disabled {
     -fx-opacity: 0.5;
 }
+/* 15-dic-2026: «Hay una versión nueva de SIBIM», in the guinda (the toast went away by itself). */
+.update-banner {
+    -fx-background-color: sibim-indigo-50;
+    -fx-border-color: transparent transparent sibim-indigo-200 transparent;
+}
+.update-banner .offline-banner-icon { -fx-icon-color: sibim-indigo; }
+.update-banner .offline-banner-text { -fx-text-fill: sibim-indigo-darker; }
+.update-banner .offline-banner-btn {
+    -fx-background-color: sibim-indigo;
+    -fx-text-fill: white;
+    -fx-border-color: sibim-indigo-dark;
+    -fx-font-weight: bold;
+}
+.update-banner .offline-banner-btn:hover { -fx-background-color: sibim-indigo-dark; }
 
 /* ═══════════════════════════════════════════════════════════════════
    STATUS BAR  — barra inferior de estado

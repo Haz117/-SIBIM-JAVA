@@ -42,13 +42,16 @@ class ClaveSiacorVentanaTest extends ApplicationTest {
     private static Producto bien(String id, String codigo, String clave) {
         Producto p = new Producto();
         p.setId(id); p.setCodigo(codigo); p.setNombre("SILLA " + codigo); p.setArea("Tesorería Municipal"); p.setClaveSiacor(clave);
+        p.setNumeroSerie("S-" + codigo);
         return p;
     }
 
-    private final Producto a = bien("a", "TES/04", "5110010049I"), b = bien("b", "TES/05", "5110010050I"), c = bien("c", "TES/06", null);
+    private final Producto a = bien("a", "TES/04", "5110010049I"), b = bien("b", "TES/05", "5110010050I"), c = bien("c", "TES/06", null),
+        d = bien("d", "DJ/18", "5110010049I");
 
     private DialogPane abrir(Producto p) throws Exception {
-        Platform.runLater(() -> ClaveSiacorDialog.show(p, List.of(a, b, c), x -> guardado.add(String.valueOf(x))));
+        Platform.runLater(() -> ClaveSiacorDialog.show(p, List.of(a, b, c, d), (x, otro) ->
+            guardado.add(String.valueOf(x) + (otro == null ? "" : " de " + otro.getCodigo()))));
         WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> Window.getWindows().stream().anyMatch(w -> w.getScene().getRoot() instanceof DialogPane));
         WaitForAsyncUtils.waitForFxEvents();
         return (DialogPane) Window.getWindows().stream().filter(w -> w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();
@@ -65,11 +68,11 @@ class ClaveSiacorVentanaTest extends ApplicationTest {
 
     @Test
     void seCorrige_enMayusculasYSinEspacios() throws Exception {
-        DialogPane panel = abrir(a);
+        DialogPane panel = abrir(b);
         TextField campo = (TextField) panel.lookup("#claveSiacor");
-        assertEquals("5110010049I", campo.getText(), "trae la que tiene");
+        assertEquals("5110010050I", campo.getText(), "trae la que tiene");
         assertTrue(guardar(panel).isDisabled(), "sin cambiar nada no hay qué guardar");
-        interact(() -> campo.setText("5110010049i "));
+        interact(() -> campo.setText("5110010050i "));
         assertTrue(guardar(panel).isDisabled(), "es la misma");
         interact(() -> campo.setText(" 5110 010051i"));
         assertFalse(guardar(panel).isDisabled());
@@ -79,18 +82,42 @@ class ClaveSiacorVentanaTest extends ApplicationTest {
 
     @Test
     void siYaLaTieneOtro_diceCual_yVaciaLaQuita() throws Exception {
-        DialogPane panel = abrir(a);
+        DialogPane panel = abrir(c);
         TextField campo = (TextField) panel.lookup("#claveSiacor");
         Label aviso = (Label) panel.lookup("#claveRepetida");
         assertFalse(aviso.isVisible());
         interact(() -> campo.setText("5110010050i"));
         assertTrue(aviso.isVisible());
-        assertTrue(aviso.getText().contains("TES/05 · SILLA TES/05"), aviso.getText());
+        assertTrue(aviso.getText().contains("TES/05 · SILLA TES/05 · serie S-TES/05 · Tesorería Municipal"), aviso.getText());
+        assertTrue(aviso.getText().contains("Este bien: TES/06"), aviso.getText());
+        assertEquals("Pasársela a este", guardar(panel).getText());
         interact(() -> campo.clear());
         assertFalse(aviso.isVisible(), "los que no tienen clave no se repiten");
-        assertFalse(guardar(panel).isDisabled());
+        assertEquals("Guardar", guardar(panel).getText());
+        assertTrue(guardar(panel).isDisabled(), "no tenía clave: vacía es lo mismo");
+        assertEquals("TES/04 quedó sin clave SIACOR", ClaveSiacorDialog.aviso(a, null));
+    }
+
+    /** 15-dic-2026: DDU/31 had the clave of DJ/18, and the window let both keep it. */
+    @Test
+    void laQueYaComparte_loDiceAlAbrir_yPasarlaSeLaQuitaAlOtro() throws Exception {
+        DialogPane panel = abrir(a);
+        Label aviso = (Label) panel.lookup("#claveRepetida");
+        assertTrue(aviso.isVisible(), "TES/04 y DJ/18 tienen la misma: se ve sin escribir nada");
+        assertTrue(aviso.getText().contains("DJ/18"), aviso.getText());
+        TextField campo = (TextField) panel.lookup("#claveSiacor");
+        interact(() -> campo.setText("5110010050I"));
+        aceptar(panel);
+        assertEquals(List.of("5110010050I de TES/05"), guardado, "se la pasa: TES/05 se queda sin ella");
+        assertEquals("Clave SIACOR de TES/04: 5110010050I (TES/05 quedó sin ella)", ClaveSiacorDialog.aviso(a, "5110010050I", b));
+    }
+
+    @Test
+    void vaciaLaQuita() throws Exception {
+        DialogPane panel = abrir(b);
+        TextField campo = (TextField) panel.lookup("#claveSiacor");
+        interact(() -> campo.clear());
         aceptar(panel);
         assertEquals(List.of("null"), guardado);
-        assertEquals("TES/04 quedó sin clave SIACOR", ClaveSiacorDialog.aviso(a, null));
     }
 }

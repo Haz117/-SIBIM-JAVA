@@ -370,7 +370,7 @@ final class PorHacerPanel {
     /** Inside a kind: what SIBIM does without a doubt first (the folio fiscal to its place among it,
      *  because then «misma factura» copies more), then what is reviewed. */
     private static final List<String> ORDEN = List.of("solicitudes", "altas", "observados", "seguro", "proveedores", "mismonombre", "factura",
-        "costos", "vidaiguales", "residual", "unir", "titulos", "series", "facturascarpeta", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "avance", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
+        "costos", "vidaiguales", "residual", "unir", "titulos", "series", "siacorrepetidas", "facturascarpeta", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "avance", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
 
     static int orden(PorHacer p) {
         int i = p.abrir() == null ? -1 : ORDEN.indexOf(p.abrir());

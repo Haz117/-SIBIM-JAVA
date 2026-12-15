@@ -17,12 +17,12 @@ import javafx.scene.layout.VBox;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * The clave SIACOR of one bien, put, corrected or taken away without opening the whole form
  * (12-dic-2026: «poder modificar el número de SIACOR»). From the ficha («Cambiar») and from the
- * right click in Bienes. If another bien already has that clave it says which one. Patrimonio only.
+ * right click in Bienes. If another bien already has that clave it says which one, with both series,
+ * and saving passes it to this one (15-dic-2026: a clave left on two laptops). Patrimonio only.
  */
 public final class ClaveSiacorDialog {
 
@@ -37,18 +37,23 @@ public final class ClaveSiacorDialog {
             todos -> {
                 Producto ahora = todos.stream().filter(x -> x.getId().equals(p.getId())).findFirst().orElse(null);
                 if (ahora == null) NotificacionUtil.advertencia(scene, "Ese bien ya no está en el inventario");
-                else show(ahora, todos, clave -> guardar(scene, servicio, ahora, clave, alCambiar));
+                else show(ahora, todos, (clave, otro) -> guardar(scene, servicio, ahora, clave, otro, alCambiar));
             },
             e -> NotificacionUtil.error(scene, "No se pudo abrir: " + MensajeError.de(e)));
     }
 
-    private static void guardar(Scene scene, ProductoService servicio, Producto antes, String clave, Runnable alCambiar) {
+    /** @param otro the bien that had the clave and is left without it; null if none */
+    private static void guardar(Scene scene, ProductoService servicio, Producto antes, String clave, Producto otro, Runnable alCambiar) {
         String era = antes.getClaveSiacor();
-        DialogUtil.runAsync(() -> servicio.cambiarClaveSiacor(antes.getId(), clave),
+        // Deshacer: the other one gets it back after this one gave it up.
+        java.util.LinkedHashMap<String, String> como = new java.util.LinkedHashMap<>();
+        como.put(antes.getId(), era);
+        if (otro != null) como.put(otro.getId(), otro.getClaveSiacor());
+        DialogUtil.runAsync(() -> servicio.pasarClaveSiacor(antes.getId(), clave, otro == null ? null : otro.getId()),
             x -> {
                 if (alCambiar != null) alCambiar.run();
-                NotificacionUtil.exitoConAccion(scene, aviso(antes, clave), "Deshacer",
-                    () -> DialogUtil.runAsync(() -> servicio.cambiarClaveSiacor(antes.getId(), era),
+                NotificacionUtil.exitoConAccion(scene, aviso(antes, clave, otro), "Deshacer",
+                    () -> DialogUtil.runAsync(() -> { servicio.volverClavesSiacor(como); return null; },
                         y -> {
                             if (alCambiar != null) alCambiar.run();
                             NotificacionUtil.info(scene, "Se deshizo: " + aviso(antes, era));
@@ -56,6 +61,10 @@ public final class ClaveSiacorDialog {
                         ex -> NotificacionUtil.error(scene, "No se pudo deshacer: " + MensajeError.de(ex))));
             },
             ex -> NotificacionUtil.error(scene, "No se guardó la clave: " + MensajeError.de(ex)));
+    }
+
+    static String aviso(Producto p, String clave, Producto otro) {
+        return otro == null ? aviso(p, clave) : aviso(p, clave) + " (" + otro.getCodigo() + " quedó sin ella)";
     }
 
     static String aviso(Producto p, String clave) {
@@ -77,8 +86,24 @@ public final class ClaveSiacorDialog {
             .findFirst().orElse(null);
     }
 
-    /** @param guardar receives the clave as it is saved (null: the bien is left without it) */
-    static void show(Producto p, List<Producto> todos, Consumer<String> guardar) {
+    /** «TES/05 · LAPTOP… · serie AB12CD3 · Tesorería Municipal»: what tells two equal bienes apart. */
+    static String quien(Producto x) {
+        String n = x.getNombre() == null ? "" : x.getNombre().length() > 40 ? x.getNombre().substring(0, 40).trim() + "…" : x.getNombre();
+        return x.getCodigo() + (n.isEmpty() ? "" : " · " + n)
+            + (FichaSecciones.hay(x.getNumeroSerie()) ? " · serie " + x.getNumeroSerie().trim() : " · sin serie")
+            + (FichaSecciones.hay(x.getArea()) ? " · " + x.getArea() : "");
+    }
+
+    /** What the window says when the clave is another's: both bienes, to compare them. */
+    static String repetidaTexto(Producto otro, Producto p) {
+        return "Esa clave ya la tiene " + quien(otro) + ".\nEste bien: " + quien(p) + ".\n"
+            + "Una clave SIACOR es de un solo bien: si es de este, «Pasársela a este» se la quita a " + otro.getCodigo()
+            + ". Si no, revisa la serie en el listado de SIACOR.";
+    }
+
+    /** @param guardar receives the clave as it is saved (null: the bien is left without it) and the
+     *                 bien that had it and gives it up (null if none) */
+    static void show(Producto p, List<Producto> todos, java.util.function.BiConsumer<String, Producto> guardar) {
         boolean tiene = FichaSecciones.hay(p.getClaveSiacor());
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
@@ -107,6 +132,7 @@ public final class ClaveSiacorDialog {
         repetida.setMinHeight(Region.USE_PREF_SIZE);
         repetida.setVisible(false);
         repetida.setManaged(false);
+        repetida.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2a-alert-outline"));
 
         VBox cuerpo = new VBox(6, DialogUtil.fieldLabel("Clave SIACOR"), campo, repetida, ayuda);
         cuerpo.setPadding(new Insets(6, 22, 16, 22));
@@ -115,15 +141,21 @@ public final class ClaveSiacorDialog {
         Button btn = (Button) dialog.getDialogPane().lookupButton(ok);
         btn.getStyleClass().add("dialog-ok-btn");
         btn.setDisable(true);
-        campo.textProperty().addListener((o, a, b) -> {
-            btn.setDisable(Objects.equals(limpia(b), limpia(p.getClaveSiacor())));
-            Producto otro = quienLaTiene(b, p, todos);
-            repetida.setText(otro == null ? "" : "Esa clave ya la tiene " + otro.getCodigo() + " · " + otro.getNombre()
-                + ". Revisa cuál de los dos es; si la guardas, quedan los dos con la misma.");
+        // Also on opening: a bien that already shares its clave says so before anything is typed.
+        java.util.function.Consumer<String> revisar = t -> {
+            btn.setDisable(Objects.equals(limpia(t), limpia(p.getClaveSiacor())));
+            Producto otro = quienLaTiene(t, p, todos);
+            repetida.setText(otro == null ? "" : repetidaTexto(otro, p));
             repetida.setVisible(otro != null);
             repetida.setManaged(otro != null);
-        });
+            btn.setText(otro == null ? "Guardar" : "Pasársela a este");
+            var escena = dialog.getDialogPane().getScene();
+            if (escena != null && escena.getWindow() != null) escena.getWindow().sizeToScene();
+        };
+        revisar.accept(campo.getText());
+        campo.textProperty().addListener((o, a, b) -> revisar.accept(b));
         javafx.application.Platform.runLater(() -> { campo.requestFocus(); campo.selectAll(); });
-        dialog.showAndWait().filter(b -> b == ok).ifPresent(b -> guardar.accept(limpia(campo.getText())));
+        dialog.showAndWait().filter(b -> b == ok)
+            .ifPresent(b -> guardar.accept(limpia(campo.getText()), quienLaTiene(campo.getText(), p, todos)));
     }
 }

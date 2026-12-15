@@ -168,6 +168,11 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.63 (15-dic-2026)
+        para(GuiaEscenas::versionNuevaALaVista, "La versión nueva, a la vista");
+        para(GuiaEscenas::unaClaveUnBien, "Una clave SIACOR, un solo bien");
+        para(GuiaEscenas::versionDeCadaArea, "Qué versión tiene cada área");
+        para(GuiaEscenas::tuNombreYaEscrito, "Tu nombre ya está escrito");
         // 1.0.62 (14-dic-2026)
         para(GuiaEscenas::buscarComoTeAcuerdes, "Busca como te acuerdes");
         para(GuiaEscenas::conOSinSiacor, "Los bienes con o sin clave SIACOR");
@@ -1788,6 +1793,69 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.63 (15-dic-2026) ──────────────────────────────────────────────────
+
+    /** The band on top that stays until the PC updates. */
+    private static GuiaEscena versionNuevaALaVista() {
+        GuiaEscena e = new GuiaEscena("arriba sale la franja de la versión nueva y se queda; «Actualizar ahora» la instala");
+        Pieza franja = e.oculto(e.caja(10, 6, 392, 34, ROSA, "#E7B3C2", 8));
+        Pieza icono = e.oculto(e.icono(20, 14, "mdi2d-download-outline", 16, GUINDA));
+        Pieza dice = e.oculto(e.texto(44, 14, 220, "Hay una versión nueva de SIBIM", 11, true, GUINDA_D));
+        Pieza actualizar = e.oculto(e.boton(278, 10, 116, "Actualizar ahora", null, true));
+        e.fila(14, 52, 384, "TES/20", "ESCRITORIO", null);
+        e.fila(14, 86, 384, "TES/21", "SILLA", null);
+        Pieza listo = e.oculto(e.chip(150, 110, 230, "Se instala en unos minutos", VERDE_F, VERDE));
+        e.espera(300).junto(() -> e.aparece(franja), () -> e.aparece(icono), () -> e.aparece(dice), () -> e.aparece(actualizar))
+            .late(franja).espera(300).clic(actualizar).aparece(listo);
+        return e;
+    }
+
+    /** The clave written is another bien's: the window shows both and «Pasársela a este» moves it. */
+    private static GuiaEscena unaClaveUnBien() {
+        GuiaEscena e = new GuiaEscena("la clave ya la tiene otro bien: se ven los dos y «Pasársela a este» se la quita al otro");
+        Campo clave = e.campo(14, 4, 170, "Clave SIACOR de TES/22", "Ej. 5110010050I");
+        Pieza aviso = e.oculto(e.caja(196, 6, 206, 62, AMBAR_F, "#F3C969", 8));
+        Pieza a1 = e.oculto(e.texto(206, 12, 190, "Ya la tiene CAT/07", 10.5, true, AMBAR));
+        Pieza a2 = e.oculto(e.texto(206, 30, 190, "LAPTOP · serie AB12CD3", 10, false, AMBAR));
+        Pieza a3 = e.oculto(e.texto(206, 47, 190, "Catastro", 10, false, AMBAR));
+        Pieza pasar = e.oculto(e.boton(14, 60, 150, "Pasársela a este", "mdi2k-key-chain-variant", true));
+        Pieza hecho = e.oculto(e.chip(14, 104, 260, "TES/22 la tiene · CAT/07 quedó sin ella", VERDE_F, VERDE));
+        e.espera(250).escribe(clave, "5110010051I").aparece(aviso)
+            .cascada(150, () -> e.aparece(a1), () -> e.aparece(a2), () -> e.aparece(a3))
+            .aparece(pasar).clic(pasar).aparece(hecho).late(hecho);
+        return e;
+    }
+
+    /** Next to the last access, the version of each área; in amber when it is older. */
+    private static GuiaEscena versionDeCadaArea() {
+        GuiaEscena e = new GuiaEscena("en el Avance, junto al último acceso de cada área, la versión con la que entró; en ámbar si es anterior");
+        String[] areas = {"Dirección Jurídica", "Tesorería Municipal"};
+        for (int i = 0; i < areas.length; i++) {
+            e.caja(12, 6 + i * 50, 388, 44, "white", LINEA, 8);
+            e.icono(22, 18 + i * 50, "mdi2o-office-building-outline", 16, GUINDA);
+            e.texto(46, 18 + i * 50, 180, areas[i], 11, true, TINTA);
+        }
+        e.texto(240, 10, 150, "Ayer", 11, true, TINTA);
+        e.texto(240, 60, 150, "Hoy", 11, true, TINTA);
+        Pieza vieja = e.oculto(e.chip(240, 27, 150, "v1.0.52 · anterior", AMBAR_F, AMBAR));
+        Pieza nueva = e.oculto(e.texto(240, 78, 150, "v1.0.63", 10.5, false, GRIS));
+        Pieza pide = e.oculto(e.texto(14, 112, 384, "Pídeles que den «Actualizar ahora»", 10.5, true, GUINDA_D));
+        e.espera(300).junto(() -> e.aparece(vieja), () -> e.aparece(nueva)).late(vieja).aparece(pide);
+        return e;
+    }
+
+    /** On changing account in the same PC, the name of whoever was there is already written. */
+    private static GuiaEscena tuNombreYaEscrito() {
+        GuiaEscena e = new GuiaEscena("al cambiar de cuenta, tu nombre ya sale escrito y solo das «Aceptar»");
+        e.texto(14, 4, 300, "¿Quién usa la cuenta?", 11.5, true, TINTA);
+        Campo nombre = e.campo(14, 24, 230, "Tu nombre", "Nombre y apellido");
+        Pieza sugerido = e.oculto(e.chip(14, 70, 230, "ANA EJEMPLO", ROSA, GUINDA_D));
+        Pieza aceptar = e.oculto(e.boton(260, 38, 100, "Aceptar", null, true));
+        Pieza listo = e.oculto(e.chip(14, 106, 260, "Queda escrito siempre igual", VERDE_F, VERDE));
+        e.espera(250).pone(nombre, ANA).aparece(sugerido).aparece(aceptar).clic(aceptar).aparece(listo);
         return e;
     }
 

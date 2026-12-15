@@ -77,7 +77,23 @@ final class AvanceAreaView {
             + "3. " + NOMBRES[2] + ": " + paso3(a);
     }
 
+    /** The SIBIM each área last entered with (AvanceAreasService#versionesPorArea), set by the
+     *  organigrama when it loads. */
+    private static volatile Map<String, String> versiones = Map.of();
+
+    static void conVersiones(Map<String, String> v) { versiones = v == null ? Map.of() : Map.copyOf(v); }
+
+    /** The older SIBIM the área entered with, or null when it is this one's or isn't known. */
+    static String versionAnterior(String area) {
+        String v = area == null ? null : versiones.get(area);
+        return com.sibim.service.AvanceAreasService.anterior(v) ? v : null;
+    }
+
     private static String paso1(Avance a) {
+        String vieja = versionAnterior(a.area());
+        if (a.entro() != null && vieja != null)
+            return "ya entró (último acceso " + a.entro().format(FECHA) + "), con SIBIM " + vieja
+                + ", una versión anterior: pídeles que la actualicen (las de antes de la 1.0.60 no preguntan «¿Es de tu área?» al actualizar un bien)";
         if (a.entro() != null) return "ya entró (último acceso " + a.entro().format(FECHA) + ")";
         if (a.sinCuenta()) return "todavía no tiene cuenta para entrar";
         if (Boolean.TRUE.equals(a.conCuenta())) return "ya tiene cuenta, pero todavía no entra";
@@ -692,9 +708,20 @@ final class AvanceAreaView {
         progreso.setAlignment(Pos.CENTER_LEFT);
         fijo(progreso, ANCHO_AVANCE);
 
-        Label acceso = new Label(a.entro() == null ? "Nunca" : haceCuanto(a.entro()));
-        acceso.getStyleClass().add(a.entro() == null ? "avance-cuenta-cero" : "avance-cuenta");
-        if (a.entro() != null) Tooltip.install(acceso, new Tooltip("Último acceso: " + FormatUtils.formatDateTime(a.entro())));
+        Label cuando = new Label(a.entro() == null ? "Nunca" : haceCuanto(a.entro()));
+        cuando.getStyleClass().add(a.entro() == null ? "avance-cuenta-cero" : "avance-cuenta");
+        if (a.entro() != null) Tooltip.install(cuando, new Tooltip("Último acceso: " + FormatUtils.formatDateTime(a.entro())));
+        VBox acceso = new VBox(2, cuando);
+        acceso.setAlignment(Pos.CENTER_LEFT);
+        // 15-dic-2026: its PC has an older SIBIM (Jurídica with 1.0.52 a day after 1.0.61 was published).
+        String vieja = a.entro() == null ? null : versionAnterior(a.area());
+        if (vieja != null) {
+            Label version = new Label("v" + vieja + " · anterior", new FontIcon("mdi2u-update"));
+            version.getStyleClass().add("avance-version-vieja");
+            Tooltip.install(version, new Tooltip("Su computadora tiene SIBIM " + vieja + ". Pídeles que, al abrir SIBIM, le den "
+                + "«Instalar» al aviso de la versión nueva. Desde la 1.0.63 el aviso se queda arriba hasta que actualizan."));
+            acceso.getChildren().add(version);
+        }
         fijo(acceso, ANCHO_ACCESO);
 
         FontIcon flecha = new FontIcon("mdi2c-chevron-right");
