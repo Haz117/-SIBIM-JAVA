@@ -41,6 +41,17 @@ class ProductosDeUnAreaSmokeTest extends ControllerSmokeTestBase {
         assertFalse(filtro.getParent().isManaged(), "ni su hueco");
     }
 
+    /** 15-dic-2026: «las etiquetas a los directores y secretarios». */
+    @Test
+    void enMas_imprimeLasEtiquetasDeSusBienes() {
+        javafx.scene.control.MenuButton mas = lookup("#btnMasBienes").query();
+        javafx.scene.control.MenuItem etiquetas = mas.getItems().stream().filter(i -> "btnEtiquetasArea".equals(i.getId())).findFirst().orElseThrow();
+        assertTrue(etiquetas.isVisible());
+        assertEquals("Imprimir etiquetas", etiquetas.getText());
+        assertFalse(mas.getItems().stream().filter(i -> "btnLoSeguro".equals(i.getId())).findFirst().orElseThrow().isVisible(),
+            "lo demás de Más sigue siendo de Patrimonio");
+    }
+
     @Test
     void elBotonDice_cuantosFaltanPorRevisar() throws Exception {
         long faltan = new ProductoService().contarPorRevisar();

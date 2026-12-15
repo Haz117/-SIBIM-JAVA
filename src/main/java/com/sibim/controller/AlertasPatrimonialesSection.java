@@ -162,7 +162,10 @@ class AlertasPatrimonialesSection {
         if (!admin) {
             Region espacio = new Region();
             HBox.setHgrow(espacio, Priority.ALWAYS);
-            barraVistas.getChildren().addAll(espacio, confirmar);
+            // 15-dic-2026: the área prints its labels before confirming them.
+            javafx.scene.control.Button imprimir = resolver("Imprimir etiquetas", "mdi2p-printer", "productos", "etiquetas");
+            imprimir.setId("btnImprimirEtiquetas");
+            barraVistas.getChildren().addAll(espacio, imprimir, confirmar);
             HBox.setHgrow(barraVistas, Priority.ALWAYS);
         }
         if (admin)

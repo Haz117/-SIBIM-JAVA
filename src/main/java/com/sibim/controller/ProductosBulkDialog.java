@@ -54,7 +54,7 @@ final class ProductosBulkDialog {
         if (!ConfirmacionUtil.confirmar("Marcar como etiquetado", msg, "Marcar como etiquetado")) return;
         table.lookupAll(".table-row-cell:selected")
              .forEach(r -> AnimationUtils.flashClass(r, "row-success", 400));
-        marcarEtiquetados(sel.stream().map(Producto::getId).toList(), scene, service, onSuccess, onRetry);
+        marcarEtiquetados(sel, com.sibim.session.Permisos.editaFichaCompleta(), scene, service, onSuccess, onRetry);
     }
 
     /**
@@ -66,22 +66,31 @@ final class ProductosBulkDialog {
      */
     static void ofrecerMarcarEtiquetados(
             List<Producto> impresos, Scene scene, ProductoService service, Runnable onSuccess) {
-        if (!SessionManager.isAdmin()) return;
-        List<String> ids = impresos.stream().filter(p -> !p.isEtiquetado()).map(Producto::getId).toList();
-        if (ids.isEmpty()) return;
-        String cuales = ids.size() == 1 ? "este bien" : "estos " + ids.size() + " bienes";
+        // 15-dic-2026: an área prints its labels too; it marks them as in «Confirmar etiquetas».
+        boolean patrimonio = com.sibim.session.Permisos.editaFichaCompleta();
+        if (!patrimonio && !SessionManager.isSecretario() && !SessionManager.isDireccion()) return;
+        List<Producto> sin = impresos.stream().filter(p -> !p.isEtiquetado()).toList();
+        if (sin.isEmpty()) return;
+        String cuales = sin.size() == 1 ? "este bien" : "estos " + sin.size() + " bienes";
         if (!ConfirmacionUtil.elegir("¿Marcar como etiquetados?",
                 "Cuando las etiquetas de " + cuales + " ya estén pegadas, márcalos como etiquetados "
                 + "para que dejen de contar en Alertas como \"Sin etiquetar\".\n\n"
-                + "Si todavía no se pegan, puedes hacerlo después desde Bienes › Marcar como etiquetado.", "Sí, ya están pegadas", "Todavía no")) return;
-        marcarEtiquetados(ids, scene, service, onSuccess,
+                + (patrimonio ? "Si todavía no se pegan, puedes hacerlo después desde Bienes › Marcar como etiquetado."
+                              : "Si todavía no se pegan, puedes hacerlo después desde Alertas › «Confirmar etiquetas»."),
+                "Sí, ya están pegadas", "Todavía no")) return;
+        marcarEtiquetados(sin, patrimonio, scene, service, onSuccess,
             () -> ofrecerMarcarEtiquetados(impresos, scene, service, onSuccess));
     }
 
-    private static void marcarEtiquetados(List<String> ids, Scene scene, ProductoService service,
+    private static void marcarEtiquetados(List<Producto> sin, boolean patrimonio, Scene scene, ProductoService service,
                                           Runnable onSuccess, Runnable onRetry) {
+        List<String> ids = sin.stream().map(Producto::getId).toList();
         DialogUtil.runAsyncWithProgress(scene, "Actualizando etiquetado…",
-            () -> { service.marcarEtiquetado(ids, true); return ids.size(); },
+            () -> {
+                if (patrimonio) service.marcarEtiquetado(ids, true);
+                else service.confirmarEtiquetas(sin, true);
+                return ids.size();
+            },
             count -> {
                 onSuccess.run();
                 NotificacionUtil.exito(scene, FormatUtils.plural(count, "bien marcado", "bienes marcados") + " como etiquetados");

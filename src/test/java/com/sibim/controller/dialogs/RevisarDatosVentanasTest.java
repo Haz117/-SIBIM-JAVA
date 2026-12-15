@@ -518,6 +518,23 @@ class RevisarDatosVentanasTest extends ApplicationTest {
         assertFalse(imprimir.isDisabled());
     }
 
+    /** 15-dic-2026: «las etiquetas a los directores y secretarios». A dirección opens it on its área,
+     *  with its own name, and its bienes are marked as in «Confirmar etiquetas». */
+    @Test
+    void etiquetas_unaDireccion_abreEnSuArea() throws Exception {
+        Usuario d = new Usuario();
+        d.setId("etiquetas-direccion"); d.setUsername("direccion"); d.setNombre("Dirección de prueba");
+        d.setRol(Rol.DIRECCION); d.setArea("Tesorería Municipal");
+        SessionManager.setCurrentUser(d);
+        Producto uno = bien("1", "TES/1", "Ana", "Tesorería Municipal"), dos = bien("2", "TES/2", "Ana", "Tesorería Municipal");
+        Platform.runLater(() -> EtiquetasAreaDialog.show(List.of(uno, dos), null));
+        DialogPane panel = abierto();
+        assertEquals("Imprimir etiquetas", ((javafx.stage.Stage) panel.getScene().getWindow()).getTitle());
+        ListView<String> areas = (ListView<String>) panel.lookup(".trf-areas");
+        assertEquals("Tesorería Municipal", areas.getSelectionModel().getSelectedItem(), "su única área, ya elegida");
+        assertEquals(2, visibles(panel, ".cnt-fila"), "las dos sin etiquetar, sin elegir el área");
+    }
+
     // ── Resguardos en lote ────────────────────────────────────────────────────
 
     @Test

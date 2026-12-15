@@ -98,8 +98,9 @@ class TutorialGuiasTest extends ApplicationTest {
     void unArea_soloVeLoQuePuedeHacer() {
         entrarComo(Rol.DIRECCION);
         List<String> ids = TutorialGuias.disponibles().stream().map(TutorialGuias.Guia::id).toList();
-        assertTrue(ids.containsAll(List.of("general", "mis-bienes", "resguardo-persona", "pedir-baja", "recibir")), ids.toString());
-        for (String deAdmin : List.of("registrar-resguardo", "conteo", "completar", "personas-series", "etiquetas", "lote", "transferir", "baja", "formatos"))
+        // 15-dic-2026: «las etiquetas a los directores y secretarios»: the labels guide is theirs too.
+        assertTrue(ids.containsAll(List.of("general", "mis-bienes", "resguardo-persona", "etiquetas", "pedir-baja", "recibir")), ids.toString());
+        for (String deAdmin : List.of("registrar-resguardo", "conteo", "completar", "personas-series", "lote", "transferir", "baja", "formatos"))
             assertFalse(ids.contains(deAdmin), deAdmin);
         String texto = todas().stream().flatMap(g -> g.pasos().stream()).flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", String::concat);
         assertFalse(texto.contains("Registrar como resguardo"), "un área no ve ese botón");
@@ -184,7 +185,8 @@ class TutorialGuiasTest extends ApplicationTest {
             String deArea = todas().stream().flatMap(x -> x.pasos().stream()).flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
             for (String noEsSuyo : List.of("«Agregar PDF…»", "«Llenar un formulario PDF…»", "«Borrar (lo registré por error)…»", "Auditoría consolidada"))
                 assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
-            assertTrue(TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo()))
+            // Since 1.0.65 in «Las pantallas, más claras» (F2), with the factura and the clave SIACOR.
+            assertTrue(TutorialGuias.disponibles().stream().filter(x -> x.id().equals("pantallas-area")).flatMap(x -> x.pasos().stream())
                 .anyMatch(p -> p.title().equals("Formularios PDF para trámites")), rol.name());
             assertTrue(TutorialGuias.disponibles().stream().flatMap(x -> x.pasos().stream()).anyMatch(p -> p.title().equals("El logo de Ixmiquilpan en todos los PDF")), rol.name());
         }
@@ -196,12 +198,13 @@ class TutorialGuiasTest extends ApplicationTest {
      *  14-dic-2026 (1.0.62): those are «De la versión anterior»; the new ones, one for the áreas and four for Patrimonio.
      *  15-dic-2026 (1.0.63): the band of a new version for everybody; one clave SIACOR per bien and the version of
      *  each área for Patrimonio; the name already written for the áreas.
-     *  15-dic-2026 (1.0.64): more labels per sheet for Patrimonio; the áreas print each person's resguardo. */
+     *  15-dic-2026 (1.0.64): more labels per sheet for Patrimonio; the áreas print each person's resguardo.
+     *  15-dic-2026 (1.0.65, with 1.0.64 that was never published): the áreas print their labels too. */
     @Test
-    void lasNovedades_de1064_patrimonioYLasAreasVenLoSuyo() {
-        assertEquals("1.0.64", TutorialGuias.VERSION_NOVEDADES);
+    void lasNovedades_de1065_patrimonioYLasAreasVenLoSuyo() {
+        assertEquals("1.0.65", TutorialGuias.VERSION_NOVEDADES);
         entrarComo(Rol.ADMIN);
-        assertEquals(List.of("Más etiquetas en cada hoja", "Las áreas imprimen sus resguardos"),
+        assertEquals(List.of("Más etiquetas en cada hoja", "Las áreas imprimen sus resguardos y etiquetas"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList());
         assertEquals(List.of("La versión nueva, a la vista", "Una clave SIACOR, un solo bien", "Qué versión tiene cada área",
                 "Busca como te acuerdes", "Los bienes con o sin clave SIACOR", "Avísales a las áreas lo que les toca"),
@@ -214,12 +217,15 @@ class TutorialGuiasTest extends ApplicationTest {
             assertTrue(texto.contains(dice), dice);
         for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
             entrarComo(rol);
-            assertEquals(List.of("Imprime el resguardo de cada persona"),
+            assertEquals(List.of("Imprime el resguardo de cada persona", "Imprime las etiquetas de tus bienes"),
                 TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList(), rol.name());
             assertEquals(List.of("La versión nueva, a la vista", "Tu nombre ya está escrito", "Busca como te acuerdes", "Al actualizar un bien, ya queda revisado"),
                 TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo())).map(TutorialGuias.Paso::title).toList().subList(0, 4), rol.name());
             assertEquals("Desde tu Inicio, de un clic", TutorialGuias.disponibles().stream().filter(x -> x.id().equals("resguardo-persona"))
                 .findFirst().orElseThrow().pasos().get(0).title(), "su guía también empieza por el botón de su Inicio");
+            TutorialGuias.Guia etiquetas = TutorialGuias.disponibles().stream().filter(x -> x.id().equals("etiquetas")).findFirst().orElseThrow();
+            assertEquals("Imprimir las etiquetas de tus bienes", etiquetas.titulo(), rol.name());
+            assertTrue(String.join("\n", etiquetas.pasos().get(0).bullets()).contains("«Imprimir etiquetas»"), rol.name());
             String deArea = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
             for (String noEsSuyo : List.of("«Conexión de esta PC»", "«Equipos por cuenta»", "«Errores de equipos»", "«Marcar las 40 sin entrega»", "«SIACOR: todos»",
                     "«Avisarles»", "«Pasársela a este»", "«¿Dónde empiezo?»"))

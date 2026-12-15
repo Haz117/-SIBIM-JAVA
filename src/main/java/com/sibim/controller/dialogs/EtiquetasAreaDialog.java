@@ -28,13 +28,17 @@ import java.util.stream.Collectors;
 
 /** Bienes › Etiquetas por área: on 30-oct-2026, 0 of 3,062 bienes were labelled, and a
  *  scanner in the Conteo needs them. An área at a time: pick what goes on the sheet,
- *  print, and once they are stuck on, mark them, with how far each área has got. */
+ *  print, and once they are stuck on, mark them, with how far each área has got.
+ *  15-dic-2026: «las etiquetas a los directores y secretarios» — an área account opens it too,
+ *  with only its own bienes, and marking them is its «Confirmar etiquetas». */
 public final class EtiquetasAreaDialog {
 
     @FunctionalInterface
     private interface Exportar { File generar(List<Producto> bienes, int desde) throws Exception; }
 
     private final ProductoService service = new ProductoService();
+    /** Patrimonio sees every área; an área account, its own bienes (the repository gives it no others). */
+    private final boolean patrimonio = com.sibim.session.Permisos.editaFichaCompleta();
     private final List<Producto> bienes;
     private final Runnable alCambiar;
     private Dialog<ButtonType> dialog;
@@ -76,14 +80,15 @@ public final class EtiquetasAreaDialog {
     private void abrir(String inicial) {
         dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
-        dialog.setTitle("Etiquetas por área");
+        dialog.setTitle(patrimonio ? "Etiquetas por área" : "Imprimir etiquetas");
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         javafx.geometry.Rectangle2D pantalla = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialog.getDialogPane().setPrefSize(Math.min(1160, pantalla.getWidth() * 0.94), Math.min(720, pantalla.getHeight() * 0.88));
         dialog.setResizable(true);
         DialogUtil.applyStylesheet(dialog.getDialogPane());
-        HBox header = DialogUtil.gradientHeader("mdi2t-tag-multiple-outline", "Etiquetas por área",
-            "Elige un área, imprime sus etiquetas y márcalas cuando ya estén pegadas",
+        HBox header = DialogUtil.gradientHeader("mdi2t-tag-multiple-outline", patrimonio ? "Etiquetas por área" : "Imprimir etiquetas",
+            patrimonio ? "Elige un área, imprime sus etiquetas y márcalas cuando ya estén pegadas"
+                       : "Elige los bienes de tu área, imprime sus etiquetas y márcalas cuando ya estén pegadas",
             AppColors.PRIMARY, AppColors.PRIMARY_D);
 
         areas.getStyleClass().add("trf-areas");
@@ -104,6 +109,8 @@ public final class EtiquetasAreaDialog {
 
         dialog.setOnHidden(e -> { if (cambio && alCambiar != null) alCambiar.run(); });
         cargarAreas();
+        // A dirección has one área: it is already chosen.
+        if (inicial == null && areas.getItems().size() == 1) inicial = areas.getItems().get(0);
         if (inicial != null && areas.getItems().contains(inicial)) {
             areas.getSelectionModel().select(inicial);
             areas.scrollTo(inicial);
@@ -301,7 +308,12 @@ public final class EtiquetasAreaDialog {
         Scene scene = dialog.getDialogPane().getScene();
         List<String> ids = pendientes.stream().map(Producto::getId).collect(Collectors.toList());
         DialogUtil.runAsyncWithProgress(scene, "Actualizando etiquetado…",
-            () -> { service.marcarEtiquetado(ids, true); return ids.size(); },
+            () -> {
+                // An área says they are stuck on its own bienes (as in «Confirmar etiquetas»).
+                if (patrimonio) service.marcarEtiquetado(ids, true);
+                else service.confirmarEtiquetas(pendientes, true);
+                return ids.size();
+            },
             n -> {
                 pendientes.forEach(p -> p.setEtiquetado(true));
                 cambio = true;

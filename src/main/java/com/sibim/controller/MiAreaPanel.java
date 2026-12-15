@@ -141,7 +141,9 @@ final class MiAreaPanel {
             () -> com.sibim.controller.dialogs.RevisarBienesDialog.show(mia,
                 com.sibim.controller.dialogs.RevisarBienesDialog.Vista.POR_REVISAR, this::cargar),
             () -> com.sibim.controller.dialogs.RevisarBienesDialog.show(mia,
-                com.sibim.controller.dialogs.RevisarBienesDialog.Vista.SIN_ETIQUETA, this::cargar));
+                com.sibim.controller.dialogs.RevisarBienesDialog.Vista.SIN_ETIQUETA, this::cargar),
+            // 15-dic-2026: the área prints its own labels (12 per sheet), then confirms them.
+            () -> com.sibim.controller.dialogs.EtiquetasAreaDialog.show(d.bienes(), mia, this::cargar));
         if (!d.porRecibir().isEmpty()) {
             tarjetas.getChildren().add(tarjeta("mdi2i-inbox-arrow-down-outline", "qa-card-icon-green",
                 FormatUtils.plural(d.porRecibir().size(), "bien", "bienes") + " por recibir",
@@ -180,7 +182,8 @@ final class MiAreaPanel {
 
     /** ① Entrar a SIBIM ─ ② Revisar tus bienes ─ ③ Confirmar etiquetas: done in green, the
      *  current one in gold with its button, the rest in gray. */
-    private void pintarAvance(int total, long revisados, long etiquetados, long regresados, Runnable revisar, Runnable etiquetar) {
+    private void pintarAvance(int total, long revisados, long etiquetados, long regresados, Runnable revisar, Runnable etiquetar,
+                              Runnable imprimir) {
         avance.getChildren().clear();
         boolean hay = total > 0;
         avance.setVisible(hay); avance.setManaged(hay);
@@ -201,7 +204,7 @@ final class MiAreaPanel {
             paso(3, "Confirmar etiquetas",
                 etiquetado ? "Las " + total + " pegadas"
                            : etiquetados + " de " + total + " · marca los que ya tienen su etiqueta",
-                etiquetado, actual == 3, "Confirmar etiquetas", etiquetar));
+                etiquetado, actual == 3, "Confirmar etiquetas", etiquetar, "Imprimir etiquetas", imprimir));
         if (actual == 4) {
             Label fin = new Label("¡Listo! Tu área terminó su revisión");
             fin.getStyleClass().add("mi-avance-fin");
@@ -211,6 +214,12 @@ final class MiAreaPanel {
 
     private static HBox paso(int n, String titulo, String detalle, boolean hecho, boolean enCurso,
                              String textoBoton, Runnable accion) {
+        return paso(n, titulo, detalle, hecho, enCurso, textoBoton, accion, null, null);
+    }
+
+    /** @param textoOtro a second, lighter button beside the step's own (null for none) */
+    private static HBox paso(int n, String titulo, String detalle, boolean hecho, boolean enCurso,
+                             String textoBoton, Runnable accion, String textoOtro, Runnable otra) {
         Label num = new Label(hecho ? "✓" : String.valueOf(n));
         num.getStyleClass().addAll("avance-paso", "mi-avance-paso",
             hecho ? "avance-paso-hecho" : enCurso ? "avance-paso-curso" : "avance-paso-pendiente");
@@ -224,14 +233,24 @@ final class MiAreaPanel {
             Button b = new Button(textoBoton + "  →");
             b.getStyleClass().add("btn-primary");
             b.setOnAction(e -> accion.run());
-            VBox.setMargin(b, new Insets(6, 0, 0, 0));
-            textos.getChildren().add(b);
+            b.setMinWidth(Region.USE_PREF_SIZE);
+            HBox botones = new HBox(8, b);
+            if (textoOtro != null && otra != null) {
+                Button o = new Button(textoOtro, new FontIcon("mdi2p-printer"));
+                o.getStyleClass().add("btn-secondary");
+                o.setId("btnImprimirEtiquetasArea");
+                o.setMinWidth(Region.USE_PREF_SIZE);
+                o.setOnAction(e -> otra.run());
+                botones.getChildren().add(0, o);
+            }
+            VBox.setMargin(botones, new Insets(6, 0, 0, 0));
+            textos.getChildren().add(botones);
         }
         HBox caja = new HBox(10, num, textos);
         caja.setAlignment(Pos.TOP_LEFT);
         caja.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(caja, Priority.SOMETIMES);
-        caja.setMaxWidth(320);
+        caja.setMaxWidth(enCurso && textoOtro != null ? 440 : 320);   // two buttons side by side
         return caja;
     }
 

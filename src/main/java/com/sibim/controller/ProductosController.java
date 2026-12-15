@@ -293,9 +293,14 @@ public class ProductosController {
             });
         // Patrimonio's: they change the accounting values and whose name a bien is in.
         boolean revisa = com.sibim.session.Permisos.editaFichaCompleta();
-        for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnCostosDistintos, btnVidaIguales, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, btnEtiquetasArea, sepRevisarDatos,
+        for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnCostosDistintos, btnVidaIguales, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, sepRevisarDatos,
                 secFactura, sepEscrito, secEscrito, sepRepetidos, secRepetidos})
             if (m != null) m.setVisible(revisa);
+        // 15-dic-2026: the direcciones and secretarías print the labels of their own bienes too.
+        if (btnEtiquetasArea != null) {
+            btnEtiquetasArea.setVisible(canEdit);
+            if (!revisa) btnEtiquetasArea.setText("Imprimir etiquetas");
+        }
         if (btnImportar     != null) btnImportar.setVisible(canManage);
         if (rootPane != null && canEdit) {
             rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, ev -> {

@@ -46,6 +46,8 @@ class AlertasDeUnAreaSmokeTest extends ControllerSmokeTestBase {
         Node tarjeta = lookup("#statCardPendientesSum").query();
         interact(() -> tarjeta.getOnMouseClicked().handle(null));
         assertEquals(sinConfirmar > 0, lookup("#btnConfirmarEtiquetas").query().isVisible());
+        // 15-dic-2026: and before confirming them, the área prints them.
+        assertEquals(sinConfirmar > 0, lookup("#btnImprimirEtiquetas").query().isVisible());
         if (new ProductoService().getAll().stream().map(Producto::getArea).distinct().count() == 1)
             assertFalse(tabla.getColumns().stream().filter(c -> "colPendientesArea".equals(c.getId()))
                 .findFirst().orElseThrow().isVisible(), "es la misma en todos los renglones");

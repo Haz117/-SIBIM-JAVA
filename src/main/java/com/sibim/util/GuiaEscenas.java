@@ -172,7 +172,8 @@ final class GuiaEscenas {
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
         // 1.0.64 (15-dic-2026, tarde)
         para(GuiaEscenas::masEtiquetasPorHoja, "Más etiquetas en cada hoja");
-        para(GuiaEscenas::imprimirResguardo, "Las áreas imprimen sus resguardos", "Imprime el resguardo de cada persona", "Desde tu Inicio, de un clic");
+        para(GuiaEscenas::imprimirResguardo, "Las áreas imprimen sus resguardos y etiquetas", "Imprime el resguardo de cada persona", "Desde tu Inicio, de un clic");
+        para(GuiaEscenas::imprimeTusEtiquetas, "Imprime las etiquetas de tus bienes");
         // 1.0.63 (15-dic-2026)
         para(GuiaEscenas::versionNuevaALaVista, "La versión nueva, a la vista");
         para(GuiaEscenas::unaClaveUnBien, "Una clave SIACOR, un solo bien");
@@ -1823,6 +1824,21 @@ final class GuiaEscenas {
         Pieza veinte = e.oculto(e.chip(276, 100, 124, "20 QR por hoja", ROSA, GUINDA_D));
         e.espera(300).aparece(seguir).clic(seguir).cascada(140, nuevas.toArray(new Runnable[0]))
             .junto(() -> e.aparece(doce), () -> e.aparece(veinte)).late(doce);
+        return e;
+    }
+
+    /** An área marks its bienes without a label, prints the sheet and says they are stuck on. */
+    private static GuiaEscena imprimeTusEtiquetas() {
+        GuiaEscena e = new GuiaEscena("se marcan los bienes sin etiqueta, sale la hoja y «Ya están pegadas» los cuenta en el avance");
+        Fila a = e.fila(12, 8, 250, "TES/20", "ESCRITORIO", null);
+        Fila b = e.fila(12, 40, 250, "TES/21", "SILLA", null);
+        e.fila(12, 72, 250, "TES/22", "ARCHIVERO", null);
+        Pieza imprimir = e.boton(12, 104, 150, "Imprimir etiquetas", "mdi2p-printer", false);
+        Pieza hoja = e.oculto(e.hoja(278, 6, 122, 70, "ETIQUETAS", false));
+        Pieza pegadas = e.oculto(e.boton(278, 84, 122, "Ya están pegadas", null, true));
+        Pieza listo = e.oculto(e.chip(172, 107, 228, "Cuentan en el avance de tu área", VERDE_F, VERDE));
+        e.espera(300).ilumina(a).ilumina(b).clic(imprimir).sube(hoja)
+            .aparece(pegadas).clic(pegadas).junto(() -> e.desaparece(pegadas), () -> e.aparece(listo)).late(listo);
         return e;
     }
 

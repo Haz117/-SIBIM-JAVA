@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.64";
+    public static final String VERSION_NOVEDADES = "1.0.65";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -126,6 +126,8 @@ final class TutorialGuias {
             // 8-dic-2026: a secretaría registers its new bienes; a dirección doesn't.
             if (com.sibim.session.Permisos.daDeAltaBienes()) g.add(darDeAltaUnBien());
             g.add(resguardoDePersona());
+            // 15-dic-2026: an área prints the labels of its own bienes.
+            g.add(etiquetas());
             // 10-dic-2026: an área fills the forms Patrimonio uploaded, with its own bienes.
             g.add(formulariosPdf());
             g.add(pedirBaja());
@@ -145,7 +147,8 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
-            // 15-dic-2026 (tarde): 1.0.64, «se desperdicia mucho espacio» and «que las personas puedan imprimir sus resguardos».
+            // 15-dic-2026 (tarde): 1.0.64, «se desperdicia mucho espacio» and «que las personas puedan imprimir sus
+            // resguardos»; 1.0.65, «las etiquetas a los directores y secretarios». 1.0.64 was never published: one group.
             p.add(probar(masEtiquetasPorHoja(), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
             p.add(lasAreasImprimenSuResguardo(true));
             int deEstaVersion = p.size();
@@ -177,8 +180,9 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
-            // 15-dic-2026 (tarde): 1.0.64.
+            // 15-dic-2026 (tarde): 1.0.64 and 1.0.65 (1.0.64 was never published).
             p.add(probar(lasAreasImprimenSuResguardo(false), "Abrir Inicio", ir("dashboard")));
+            p.add(probar(imprimeTusEtiquetas(), "Imprimir etiquetas", abrir("productos", "etiquetas")));
             int deEstaVersionArea = p.size();
             // 15-dic-2026: 1.0.63.
             p.add(versionNuevaALaVista(false));
@@ -191,10 +195,8 @@ final class TutorialGuias {
             // 11-dic-2026: 1.0.55 to 1.0.57.
             p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
             p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
-            // 10-dic-2026: 1.0.51 (erasing a bien registered by mistake is only Patrimonio's).
-            p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
-            // 9-dic-2026: 1.0.50 (the factura in PDF went to «Las pantallas, más claras», F2: at most 12 steps).
-            p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
+            // 1.0.50 and 1.0.51 (the forms, the factura in PDF and the clave SIACOR) went to «Las pantallas,
+            // más claras», F2: at most 12 steps.
             // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
             if (com.sibim.session.Permisos.daDeAltaBienes())
                 p.add(probar(paso("mdi2p-plus-box-outline", GUINDA, GUINDA_D, "Das de alta los bienes de tu secretaría", "productos", "#btnNuevoBien",
@@ -213,8 +215,10 @@ final class TutorialGuias {
      *  Patrimonio's screens: «Abrir Movimientos» did nothing (12-dic-2026). */
     private static Guia pantallasDeLasAreas() {
         List<Paso> p = new ArrayList<>();
-        // 9-dic-2026: 1.0.50; in their Novedades until 1.0.63.
+        // 9-dic-2026 and 10-dic-2026: 1.0.50 and 1.0.51; in their Novedades until 1.0.63 and 1.0.64.
+        p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
         p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
+        p.add(probar(claveSiacor(false), "Abrir Bienes", ir("productos")));
         // In their Novedades until 1.0.61.
         p.add(pdfSinFotos());
         p.add(probar(logoEnLosPdf(false), "Abrir Reportes", ir("reportes")));
@@ -336,18 +340,28 @@ final class TutorialGuias {
             "En Bienes, al seleccionar varios, el menú «Etiquetas» ya trae «Imprimir etiquetas oficiales (PDF)»; también en Bienes › Más › «Etiquetas por área»");
     }
 
-    /** «Que las personas puedan imprimir sus resguardos, solo imprimir». */
+    /** «Que las personas puedan imprimir sus resguardos, solo imprimir»; and «las etiquetas a los directores y secretarios». */
     private static Paso lasAreasImprimenSuResguardo(boolean patrimonio) {
         return patrimonio
-            ? paso("mdi2p-printer", VERDE, VERDE_D, "Las áreas imprimen sus resguardos", null, null,
-                "En el Inicio de cada área, «Quién tiene los bienes» trae el botón «Resguardo» junto a cada persona",
-                "Sale el PDF con sus resguardos vigentes y los bienes a su nombre sin resguardo; «Imprimir» es el botón principal",
-                "Solo imprimen: no hacen ni cambian resguardos; eso sigue siendo de Patrimonio")
+            ? paso("mdi2p-printer", VERDE, VERDE_D, "Las áreas imprimen sus resguardos y etiquetas", null, null,
+                "En el Inicio de cada área, «Quién tiene los bienes» trae el botón «Resguardo» junto a cada persona: sale su PDF con «Imprimir»",
+                "Solo imprimen sus resguardos: no los hacen ni los cambian; eso sigue siendo de Patrimonio",
+                "Las direcciones y secretarías también imprimen las etiquetas de sus bienes (Bienes › Más › «Imprimir etiquetas», o el paso 3 de su Inicio)",
+                "Al pegarlas, las marcan con «Ya están pegadas» y suben en su avance")
             : paso("mdi2p-printer", VERDE, VERDE_D, "Imprime el resguardo de cada persona", "dashboard", "#cardPersonas",
                 "En tu Inicio, abajo, «Quién tiene los bienes»: junto a cada persona está el botón «Resguardo»",
                 "Un clic y sale el PDF con sus resguardos y los bienes a su nombre que aún no tienen uno",
                 "Pulsa «Imprimir», elige la impresora y listo. Solo se imprime: no cambia nada",
                 "Si no ves la lista, en la tarjeta «Personas con bienes» pulsa «Ver quiénes»");
+    }
+
+    /** «Las etiquetas a los directores y secretarios»: until 1.0.64 only Patrimonio printed the sheet of an área. */
+    private static Paso imprimeTusEtiquetas() {
+        return paso("mdi2t-tag-multiple-outline", GUINDA, GUINDA_D, "Imprime las etiquetas de tus bienes", "productos", "#btnMasBienes",
+            "En Bienes › Más › «Imprimir etiquetas» (o en tu Inicio, paso 3): ves los que aún no tienen etiqueta",
+            "Marca los que van en la hoja y «Imprimir etiquetas»: para pegar (12 por hoja carta) o solo el código QR (20 por hoja)",
+            "Si a tu última hoja le sobraron lugares, te pregunta dónde empezar, para no tirar media hoja",
+            "Cuando ya estén pegadas, «Ya están pegadas»: cuentan en el avance de tu área");
     }
 
     /** The same person wrote their name with and without its accent in four shared accounts in a row. */
@@ -1426,16 +1440,19 @@ final class TutorialGuias {
     }
 
     private static Guia etiquetas() {
-        return new Guia("etiquetas", "Etiquetar los bienes de un área", "Imprime por área y lleva la cuenta de lo pegado", "mdi2t-tag-multiple-outline", List.of(
+        boolean patrimonio = SessionManager.isAdmin();
+        return new Guia("etiquetas", patrimonio ? "Etiquetar los bienes de un área" : "Imprimir las etiquetas de tus bienes",
+            "Imprime por área y lleva la cuenta de lo pegado", "mdi2t-tag-multiple-outline", List.of(
             paso("mdi2t-tag-multiple-outline", DORADO, DORADO_D, "1. Elige el área y los bienes", "productos", "#btnMasBienes",
-                "Está en Bienes › Más › Etiquetas por área; junto a cada área ves el avance",
+                patrimonio ? "Está en Bienes › Más › Etiquetas por área; junto a cada área ves el avance"
+                           : "Está en Bienes › Más › «Imprimir etiquetas», y en tu Inicio, en el paso 3; si tienes varias áreas, eliges una",
                 "«Sin etiquetar» muestra lo que falta; «Marcar todos» los elige de una vez"),
             probar(paso("mdi2p-printer", DORADO, DORADO_D, "2. Imprime y confirma", "productos", "#btnMasBienes",
                 "«Imprimir etiquetas»: para pegar (12 por hoja carta), o solo códigos QR (20 por hoja)",
                 "Si a la última hoja le sobraron lugares, te pregunta dónde empezar: no se tira media hoja",
                 "Al terminar te pregunta si ya están pegadas: imprimir no es pegar",
                 "«Ya están pegadas» las marca y dejan de contar en Alertas"),
-                "Abrir Etiquetas por área", abrir("productos", "etiquetas"))));
+                patrimonio ? "Abrir Etiquetas por área" : "Imprimir etiquetas", abrir("productos", "etiquetas"))));
     }
 
     private static Guia resguardosEnLote() {
@@ -1544,7 +1561,7 @@ final class TutorialGuias {
             paso("mdi2b-bell-outline", VERDE, VERDE_D, "3. Patrimonio lo revisa", "productos", null,
                 "Al guardar, el bien ya está en tu lista con su número",
                 "A Patrimonio le llega el aviso en su campana: lo revisa y, si algo no cuadra, lo corrige",
-                "Después tú mantienes al día su ubicación, estado físico, descripción y fotos; la etiqueta la pega Patrimonio")));
+                "Después tú mantienes al día su ubicación, estado físico, descripción y fotos; su etiqueta la imprimes en Bienes › Más › «Imprimir etiquetas»")));
     }
 
     private static Guia pedirBaja() {
