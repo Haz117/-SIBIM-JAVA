@@ -170,6 +170,9 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.67 (16-dic-2026, tarde)
+        para(GuiaEscenas::avisosConLaBaja, "Darlo de baja desde el aviso del área");
+        para(GuiaEscenas::noEsDeMiAreaDeUnClic, "«No es de mi área», de un clic");
         // 1.0.66 (16-dic-2026)
         para(GuiaEscenas::clavesDesdeElExcel, "Claves SIACOR desde su Excel");
         para(GuiaEscenas::siUnaTransferenciaFalla, "Si un bien no se puede transferir, no se pierde");
@@ -1802,6 +1805,40 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.67 (16-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** The área said it was already given de baja: «Darlo de baja» opens the baja with its words as the motivo. */
+    private static GuiaEscena avisosConLaBaja() {
+        GuiaEscena e = new GuiaEscena("el área dijo que ya se dio de baja: «Darlo de baja» abre la baja con lo que escribió como motivo");
+        e.caja(12, 4, 388, 58, "white", LINEA, 8);
+        e.texto(22, 10, 230, "PARQ/07 · ARCHIVERO METÁLICO", 10.5, true, TINTA);
+        e.texto(22, 32, 230, "«No está en la oficina, se dio de baja»", 10, false, AMBAR);
+        e.boton(262, 8, 64, "Pasar", null, false);
+        e.boton(332, 8, 62, "Es suyo", null, false);
+        Pieza baja = e.oculto(e.boton(262, 34, 132, "Darlo de baja", null, true));
+        Pieza motivo = e.oculto(e.caja(12, 70, 388, 28, ROSA, null, 7));
+        Pieza texto = e.oculto(e.texto(22, 76, 372, "Motivo: Aviso de Parque: No está en la oficina, se dio de baja", 10, false, GUINDA_D));
+        Pieza hecho = e.oculto(e.chip(12, 106, 200, "PARQ/07 dado de baja", VERDE_F, VERDE));
+        Pieza deshacer = e.oculto(e.chip(220, 106, 96, "Deshacer", "white", GUINDA));
+        e.espera(300).aparece(baja).late(baja).clic(baja)
+            .junto(() -> e.aparece(motivo), () -> e.aparece(texto)).espera(400)
+            .aparece(hecho).aparece(deshacer);
+        return e;
+    }
+
+    /** Three ready answers over the text: one click writes it, and it can still be added to. */
+    private static GuiaEscena noEsDeMiAreaDeUnClic() {
+        GuiaEscena e = new GuiaEscena("tres respuestas listas: un clic la escribe y todavía puedes agregar el año o el área");
+        e.texto(12, 4, 388, "¿Por qué? (Patrimonio lo revisa)", 11, true, TINTA);
+        Pieza baja = e.boton(12, 26, 116, "Se dio de baja", null, false);
+        e.boton(134, 26, 136, "Lo tiene otra área", null, false);
+        e.boton(276, 26, 124, "No lo encuentro", null, false);
+        Campo porque = e.campo(12, 58, 388, "", "Ej. lo tiene Obras Públicas; no está en la oficina");
+        Pieza avisar = e.oculto(e.boton(240, 104, 160, "Avisar a Patrimonio", null, true));
+        e.espera(300).clic(baja).escribe(porque, "Se dio de baja en 2023").aparece(avisar).late(avisar);
         return e;
     }
 

@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.66";
+    public static final String VERSION_NOVEDADES = "1.0.67";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -147,6 +147,8 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 16-dic-2026 (tarde): 1.0.67, the baja from the área's aviso and the claves still to put, to Excel.
+            p.add(probar(avisosConLaBaja(), "Abrir los avisos", abrir("productos", "observados")));
             // 16-dic-2026: 1.0.66, the claves SIACOR from its Excel, and a transfer that fails leaves the bien where it was.
             p.add(probar(clavesDesdeElExcel(), "Abrir «Claves SIACOR desde su Excel»", abrir("productos", "siacorexcel")));
             p.add(siUnaTransferenciaFalla());
@@ -170,10 +172,10 @@ final class TutorialGuias {
             // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own). The connection of each PC
             // and «Equipos y errores» went to «Pantallas más claras» (F2) with 1.0.66: at most 16 steps.
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
-            p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
+            // «Separar un área: sin entrega física» (1.0.56) went to «Pantallas más claras» with 1.0.67: at most 16 steps.
             // 1.0.50 and 1.0.51 (the forms, the factura in PDF, erasing a bien registered by mistake and the
             // clave SIACOR) went to the guides, F2: at most 16 steps.
-            // What is new (1.0.64 to 1.0.66) and what came from 1.0.55 to 1.0.63; the rest is in the guides (F2).
+            // What is new (1.0.64 to 1.0.67) and what came from 1.0.55 to 1.0.63; the rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -182,6 +184,8 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 16-dic-2026 (tarde): 1.0.67.
+            p.add(probar(noEsDeMiAreaDeUnClic(), "Abrir Bienes", ir("productos")));
             // 15-dic-2026 (tarde): 1.0.64 and 1.0.65 (1.0.64 was never published).
             p.add(probar(lasAreasImprimenSuResguardo(false), "Abrir Inicio", ir("dashboard")));
             p.add(probar(imprimeTusEtiquetas(), "Imprimir etiquetas", abrir("productos", "etiquetas")));
@@ -339,7 +343,27 @@ final class TutorialGuias {
             "Bienes › Más › «Claves SIACOR desde su Excel…»: eliges el Excel del inventario que da SIACOR",
             "Junto a cada clave que ningún bien tiene, los bienes sin clave que más se le parecen y por qué: su serie, su número de antes, la persona, el costo, la fecha",
             "Revisa y «Poner»: se guarda en ese bien y ya no se ofrece para otra clave. «Claras» son las de su misma serie o su número de antes, y nada más se le parece tanto",
-            "Si su serie es otra, lo dice y nunca sale como clara. Al cerrar, «Deshacer» quita todas las que pusiste");
+            "Si su serie es otra, lo dice y nunca sale como clara. Al cerrar, «Deshacer» quita todas las que pusiste",
+            "«Sacar a Excel» (1.0.67): las que faltan, con lo que dice SIACOR y el bien que más se parece; las «Sin parecido» son las que hay que ir a buscar");
+    }
+
+    // ── 1.0.67 (16-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** Catastro answered «No está en la oficina, se dio de baja» for three bienes still active in SIBIM. */
+    private static Paso avisosConLaBaja() {
+        return paso("mdi2d-delete-outline", GUINDA, GUINDA_D, "Darlo de baja desde el aviso del área", "dashboard", null,
+            "En los avisos «No es del área» (Inicio › Por hacer › «Revisar avisos»), si el área dice que se dio de baja sale «Darlo de baja»",
+            "Abre la baja con lo que escribió el área como motivo; revisas, completas el dictamen si lo tienes y confirmas",
+            "El bien sale de los avisos y queda en Bajas; «Deshacer» lo regresa como estaba",
+            "Las áreas ya contestan de un clic: «Se dio de baja», «Lo tiene otra área» o «No lo encuentro»");
+    }
+
+    /** The áreas wrote the same three answers again and again, each one in its own way. */
+    private static Paso noEsDeMiAreaDeUnClic() {
+        return paso("mdi2c-comment-question-outline", VERDE, VERDE_D, "«No es de mi área», de un clic", "productos", "#pestanas",
+            "Al contestar que un bien no es tuyo, arriba de donde escribes salen tres botones: «Se dio de baja», «Lo tiene otra área» y «No lo encuentro»",
+            "Un clic escribe la respuesta; puedes agregar el año, a qué área se fue o dónde lo viste",
+            "«Avisar a Patrimonio» le manda el aviso, como siempre");
     }
 
     /** 15-dic-2026: 128 bienes of Obras Públicas were taken out of their resguardos and never moved. */
@@ -849,6 +873,8 @@ final class TutorialGuias {
             // In the Novedades until 1.0.65.
             p.add(probar(conexionDeLaPc(), "Abrir «Conexión de esta PC»", abrir("configuracion", "conexion")));
             p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
+            // In the Novedades until 1.0.66.
+            p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
             // In the Novedades until 1.0.61 («los PDF, algunos se pierden: la parte de Ixmiquilpan»).
             p.add(pdfSinFotos());
             p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));
@@ -1645,7 +1671,8 @@ final class TutorialGuias {
                 "Cuando un área dice que un bien no es suyo, en «Por hacer» de tu Inicio sale «Revisar avisos», con lo que escribió",
                 "Cada aviso tiene «Pasar a otra área»: abre Transferir con ese bien ya marcado y el aviso como motivo",
                 "«Es suyo» se lo regresa a «Por revisar» con un mensaje tuyo, que el área lee junto al bien",
-                "«Ver» abre su ficha: quién lo tenía, sus fotos y sus movimientos; cada cosa se puede deshacer"),
+                "«Ver» abre su ficha: quién lo tenía, sus fotos y sus movimientos; cada cosa se puede deshacer",
+                "Si el área dice que se dio de baja, también sale «Darlo de baja», con lo que escribió como motivo"),
                 "Abrir los avisos", abrir("productos", "observados")));
             p.add(paso("mdi2f-file-remove-outline", GUINDA, GUINDA_D, "Las áreas piden la baja por SIBIM", "bajas", null,
                 "Cuando un área pide la baja de un bien te llega el aviso en la campana, en «Por hacer» y aquí en Bajas",

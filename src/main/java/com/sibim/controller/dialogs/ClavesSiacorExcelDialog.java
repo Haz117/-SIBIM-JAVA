@@ -106,7 +106,23 @@ public final class ClavesSiacorExcelDialog {
         todas.getStyleClass().add("btn-primary");
         todas.setGraphic(new FontIcon("mdi2c-check-all"));
         todas.setMinWidth(Region.USE_PREF_SIZE);
-        HBox abajo = new HBox(12, total, todas);
+        // 16-dic-2026: the ones still to put, to go through on paper or with the áreas.
+        Button sacar = new Button("Sacar a Excel");
+        sacar.getStyleClass().add("btn-secondary");
+        sacar.setGraphic(new FontIcon("mdi2m-microsoft-excel"));
+        sacar.setMinWidth(Region.USE_PREF_SIZE);
+        sacar.setTooltip(new Tooltip("Las claves que faltan, con lo que dice SIACOR y el bien que más se les parece"));
+        sacar.setOnAction(ev -> {
+            List<com.sibim.service.SiacorPendientesExcel.Fila> filas = e.porSacar();
+            javafx.scene.Scene escena = dialog.getDialogPane().getScene();
+            if (filas.isEmpty()) { com.sibim.util.NotificacionUtil.info(escena, "Ya no falta ninguna clave"); return; }
+            sacar.setDisable(true);
+            DialogUtil.runAsync(() -> new com.sibim.service.SiacorPendientesExcel().exportar(filas, archivo),
+                file -> { sacar.setDisable(false); DialogUtil.showExportResultDialog(escena, file); },
+                ex -> { sacar.setDisable(false);
+                    com.sibim.util.NotificacionUtil.error(escena, "No se pudo sacar el Excel: " + com.sibim.util.MensajeError.de(ex)); });
+        });
+        HBox abajo = new HBox(12, total, sacar, todas);
         abajo.setAlignment(Pos.CENTER_LEFT);
 
         Runnable[] pintar = new Runnable[1];
@@ -196,6 +212,21 @@ public final class ClavesSiacorExcelDialog {
                 else m.get(Vista.SIN_CANDIDATO).add(p);
             }
             return m;
+        }
+
+        /** The claves still without a bien, for «Sacar a Excel»: the clear ones, then the ones to choose,
+         *  then the ones nothing looks like; each with the bienes still free. */
+        List<com.sibim.service.SiacorPendientesExcel.Fila> porSacar() {
+            Map<Vista, List<Pendiente>> por = porVista(SiacorPorPoner.claras(sinPoner(), usados));
+            List<com.sibim.service.SiacorPendientesExcel.Fila> out = new ArrayList<>();
+            Map<Vista, com.sibim.service.SiacorPendientesExcel.Situacion> como = Map.of(
+                Vista.CLARAS, com.sibim.service.SiacorPendientesExcel.Situacion.CLARA,
+                Vista.CON_CANDIDATO, com.sibim.service.SiacorPendientesExcel.Situacion.POR_ELEGIR,
+                Vista.SIN_CANDIDATO, com.sibim.service.SiacorPendientesExcel.Situacion.SIN_PARECIDO);
+            for (Vista v : List.of(Vista.CLARAS, Vista.CON_CANDIDATO, Vista.SIN_CANDIDATO))
+                for (Pendiente p : por.get(v))
+                    out.add(new com.sibim.service.SiacorPendientesExcel.Fila(p, como.get(v), p.libres(usados)));
+            return out;
         }
 
         /** Put on the FX thread once saved. */

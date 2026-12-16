@@ -188,8 +188,9 @@ public final class RevisarBienesDialog {
         colEtiqueta = columna("Etiqueta", 140, this::celdaEtiqueta);
         colFalta = columna("Le falta", 160, this::celdaFalta);
         // Patrimonio, in «No son del área»: what to do with each aviso, instead of the label and the data.
-        colAtender = columna("Qué hacer", 285, this::celdaAtender);
-        colAtender.setMinWidth(280);
+        // «Pasar a otra área», «Es suyo» and «Ver» in one line: at 285 «Ver» was cut (16-dic-2026).
+        colAtender = columna("Qué hacer", 305, this::celdaAtender);
+        colAtender.setMinWidth(300);
         colAtender.setVisible(false);
         tabla.getColumns().addAll(List.of(colRevision, colEtiqueta, colFalta, colAtender));
         Label vacia = new Label("No hay bienes en esta lista");
@@ -401,7 +402,7 @@ public final class RevisarBienesDialog {
         // What the área wrote is what Patrimonio reads to decide: more room for it.
         // With the «Área» column (all áreas at once) the others make room for it.
         double[] anchos = atender
-            ? new double[]{96, 220, 150, 140, 250, 285}
+            ? new double[]{96, 205, 145, 135, 245, 305}
             : area == null ? new double[]{100, 200, 150, 120, 230, 130, 200}
                            // An área's own list (27-nov-2026): «Bien» had 260 px («ARCHIVERO METALICO
                            // CON 4 GAVET...») and what was left went to «Le falta», mostly «Nada».
@@ -593,7 +594,34 @@ public final class RevisarBienesDialog {
             org.slf4j.LoggerFactory.getLogger(RevisarBienesDialog.class)));
         HBox h = new HBox(6, aOtra, suyo, ver);
         h.setAlignment(Pos.CENTER_LEFT);
-        return h;
+        if (!diceBaja(p.getRevisionAreaNota())) return h;
+        Button baja = boton("Darlo de baja", "mdi2d-delete-outline", "revisar-baja",
+            "Registrar la baja con lo que dijo el área como motivo; se puede deshacer");
+        baja.setOnAction(e -> darDeBaja(p));
+        VBox v = new VBox(4, h, baja);
+        v.setAlignment(Pos.CENTER_LEFT);
+        return v;
+    }
+
+    /** «No está en la oficina, se dio de baja» (Catastro, 16-dic-2026): the área says it was already
+     *  given de baja, so Patrimonio gets the button right there. */
+    static boolean diceBaja(String nota) {
+        return nota != null && com.sibim.util.Busqueda.plana(nota).matches("(?s).*\\bbajas?\\b.*");
+    }
+
+    /** Patrimonio, with the área's papers: the baja from the aviso itself, the área's words as the
+     *  motivo (editable). The bien leaves the list; Deshacer reactivates it. */
+    private void darDeBaja(Producto p) {
+        String motivo = "Aviso de " + Objects.requireNonNullElse(p.getArea(), "el área") + ": "
+            + Objects.requireNonNullElse(p.getRevisionAreaNota(), "").trim();
+        ProductoBajasDialog.showBajaInputDialog(p, escena(), motivo).ifPresent(r -> hacer(
+            () -> {
+                if (r.tipoDestino() != null)
+                    service.darDeBaja(p.getId(), r.motivo(), r.tipoDestino(), r.dictamen(), r.numeroActa(), r.fechaDictamen());
+                else
+                    service.darDeBaja(p.getId(), r.motivo());
+            },
+            p.getCodigo() + " dado de baja", () -> service.reactivar(p.getId()), List.of(p)));
     }
 
     private Node celdaEtiqueta(Producto p) {
@@ -744,13 +772,40 @@ public final class RevisarBienesDialog {
         d.setTitle("No es de mi área");
         d.setHeaderText(cuantos == 1 ? "Un bien que no es de tu área o no encuentras"
             : cuantos + " bienes que no son de tu área o no encuentras");
-        d.setContentText("¿Por qué? (Patrimonio lo revisa)");
-        d.getEditor().setPromptText("Ej. lo tiene Obras Públicas; no está en la oficina; se dio de baja en 2023");
-        d.getEditor().setPrefColumnCount(36);
+        TextField editor = d.getEditor();
+        editor.setPromptText("Ej. lo tiene Obras Públicas; no está en la oficina; se dio de baja en 2023");
+        editor.setPrefColumnCount(36);
+        // The three answers the áreas wrote most (16-dic-2026), one click each; the text stays editable
+        // to add the year, the área or where it went.
+        HBox rapidas = new HBox(6,
+            motivoRapido("Se dio de baja", "mdi2d-delete-outline", "Se dio de baja", editor),
+            motivoRapido("Lo tiene otra área", "mdi2s-swap-horizontal", "Lo tiene otra área: ", editor),
+            motivoRapido("No lo encuentro", "mdi2m-magnify", "No lo encuentro en la oficina", editor));
+        rapidas.setAlignment(Pos.CENTER_LEFT);
+        Label pregunta = new Label("¿Por qué? (Patrimonio lo revisa)");
+        pregunta.setLabelFor(editor);
+        VBox contenido = new VBox(8, pregunta, rapidas, editor);
+        // Inline: the content of a dialog takes the stylesheet's padding over setPadding.
+        contenido.setStyle("-fx-padding: 14 22 8 22;");
+        d.getDialogPane().setContent(contenido);
+        Platform.runLater(editor::requestFocus);
         Button ok = (Button) d.getDialogPane().lookupButton(ButtonType.OK);
         ok.setText("Avisar a Patrimonio");
         ok.disableProperty().bind(d.getEditor().textProperty().isEmpty());
-        return d.showAndWait().map(String::trim).filter(s -> !s.isEmpty());
+        // «Lo tiene otra área:» with nothing after it goes without the colon.
+        return d.showAndWait().map(s -> s.trim().replaceAll(":$", "").trim()).filter(s -> !s.isEmpty());
+    }
+
+    /** A ready answer: writes {@code texto} and leaves the cursor at its end to go on writing. */
+    private static Button motivoRapido(String etiqueta, String icono, String texto, TextField editor) {
+        Button b = boton(etiqueta, icono, "revisar-motivo", "Escribe «" + etiqueta + "»; puedes agregar más");
+        b.setFocusTraversable(true);
+        b.setOnAction(e -> {
+            editor.setText(texto);
+            editor.requestFocus();
+            editor.positionCaret(texto.length());
+        });
+        return b;
     }
 
     /** What Patrimonio tells the área when sending bienes back; empty to say nothing,

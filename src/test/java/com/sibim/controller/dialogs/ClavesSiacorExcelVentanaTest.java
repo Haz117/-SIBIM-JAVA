@@ -111,6 +111,7 @@ class ClavesSiacorExcelVentanaTest extends ApplicationTest {
             (ComboBox<SiacorPorPoner.Candidato>) panel.lookupAll(".combo-box").iterator().next();
         assertEquals(List.of("TES/42"), cual.getItems().stream().map(c -> c.bien().getCodigo()).toList(),
             "PRES/08 ya tiene clave: no se ofrece para otra");
+        assertTrue(textos(panel, Button.class).contains("Sacar a Excel"), "las que faltan, para revisarlas en papel");
 
         cerrar(panel);
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> devuelto.get() != null);

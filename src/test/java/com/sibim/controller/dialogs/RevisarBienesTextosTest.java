@@ -19,6 +19,16 @@ class RevisarBienesTextosTest {
     }
 
     @Test
+    void diceBaja_loQueEscribieronLasAreas() {
+        assertTrue(RevisarBienesDialog.diceBaja("No esta en la oficina, se dio de baja"));
+        assertTrue(RevisarBienesDialog.diceBaja("Se dio de BAJA en 2023"));
+        assertTrue(RevisarBienesDialog.diceBaja("Está en bajas, en la bodega"));
+        assertFalse(RevisarBienesDialog.diceBaja("Lo tienen en las oficinas de TIC por la lluvia"));
+        assertFalse(RevisarBienesDialog.diceBaja("Bajaron la impresora a la bodega"), "«bajaron» no es una baja");
+        assertFalse(RevisarBienesDialog.diceBaja(null));
+    }
+
+    @Test
     void falta_enPalabras() {
         Producto p = new Producto();
         assertEquals("foto, ubicación, estado físico", RevisarBienesDialog.falta(p));

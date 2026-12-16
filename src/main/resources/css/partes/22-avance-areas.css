@@ -327,6 +327,14 @@
 .revisar-es-suyo { -fx-border-color: #7FB3A5; -fx-text-fill: #1B4A3F; }
 .revisar-es-suyo .revisar-boton-icono { -fx-icon-color: #235B4E; }
 .revisar-es-suyo:hover { -fx-background-color: #EEF5F2; -fx-border-color: #235B4E; }
+/* El área dijo que ya se dio de baja (16-dic-2026). */
+.revisar-baja { -fx-border-color: #E5B4B4; -fx-text-fill: #8B1E1E; }
+.revisar-baja .revisar-boton-icono { -fx-icon-color: #B42318; }
+.revisar-baja:hover { -fx-background-color: #FDF0F0; -fx-border-color: #B42318; }
+/* Respuestas de un clic en «No es de mi área» (16-dic-2026). */
+.revisar-motivo { -fx-font-weight: normal; -fx-font-size: 12px; }
+.revisar-motivo:hover { -fx-background-color: #FDF6E7; -fx-border-color: #C98A1B; -fx-text-fill: #8A5A12; }
+.revisar-motivo:focused { -fx-border-color: #9F2241; }
 .revisar-ver { -fx-padding: 3 9 3 7; }
 .revisar-ver:hover { -fx-background-color: sibim-slate-100; -fx-border-color: sibim-slate-500; }
 .revisar-nota { -fx-font-size: 11px; -fx-text-fill: #8A5A12; }
