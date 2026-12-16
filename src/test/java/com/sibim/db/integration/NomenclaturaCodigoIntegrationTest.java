@@ -291,6 +291,23 @@ class NomenclaturaCodigoIntegrationTest extends IntegrationTestBase {
         assertEquals("TESRH/02", transferido.getCodigo());
     }
 
+    /** V45 (16-dic-2026): the label stuck on it shows the old número, so it goes back to «Sin etiqueta». */
+    @Test
+    void conNumeroNuevo_suEtiquetaYaNoSirve() throws Exception {
+        Producto p = productoService.save(nuevoBien("Bien etiquetado", AREA_SGM));
+        Producto otro = productoService.save(nuevoBien("Se queda", AREA_SGM));
+        productoRepo.marcarEtiquetado(java.util.List.of(p.getId(), otro.getId()), true);
+
+        movimientoService.registrar(p.getId(), TipoMovimiento.TRANSFERENCIA, p.getStockActual(), "traspaso", null, AREA_RH);
+
+        assertFalse(productoRepo.findById(p.getId()).orElseThrow().isEtiquetado(), "TESRH/01: la etiqueta dice SGM/01");
+        assertTrue(productoRepo.findById(otro.getId()).orElseThrow().isEtiquetado(), "el que no cambió de número, igual");
+        try (Connection c = getConnection(); Statement st = c.createStatement()) {
+            st.executeUpdate("UPDATE products SET nombre = 'Se queda, renombrado', etiquetado = TRUE WHERE id = '" + otro.getId() + "'");
+        }
+        assertTrue(productoRepo.findById(otro.getId()).orElseThrow().isEtiquetado(), "otro dato cambiado no toca la etiqueta");
+    }
+
     @Test
     void transferencia_noLiberaElNumeroEnElAreaOrigen() throws Exception {
         Producto p = productoService.save(nuevoBien("Bien a transferir", AREA_SGM));

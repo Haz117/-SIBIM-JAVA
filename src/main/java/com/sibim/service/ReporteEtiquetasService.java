@@ -98,7 +98,7 @@ public class ReporteEtiquetasService extends ReporteService {
                 card.add(new Paragraph(codigo).setFont(bold).setFontSize(tamQueCabe(bold, codigo, 120f, 14f))
                     .setFontColor(headerBg).setMargin(0).setMarginTop(1).setMultipliedLeading(1f));
                 // Two lines at most, measured: a third pushed «Escanéalo…» out of the label.
-                card.add(new Paragraph(queQuepa(bold, mayus(p.getNombre(), "SIN DESCRIPCIÓN"), 6.5f, 2 * 118f)).setFont(bold)
+                card.add(new Paragraph(nombreQr(bold, mayus(p.getNombre(), "SIN DESCRIPCIÓN"))).setFont(bold)
                     .setFontSize(6.5f).setFontColor(new DeviceRgb(15, 23, 42)).setMultipliedLeading(1.12f)
                     .setMargin(0).setMarginTop(1));
                 if (p.getArea() != null && !p.getArea().isBlank())
@@ -115,6 +115,15 @@ public class ReporteEtiquetasService extends ReporteService {
             doc.add(grid);
         }
         return numerarPaginas(file);
+    }
+
+    /** The name in two lines of the QR label at most. Measured as the PDF wraps it, by words: the
+     *  width of two lines wasn't enough, the space left at the end of the first one made a third. */
+    static String nombreQr(PdfFont bold, String nombre) {
+        String n = queQuepa(bold, nombre, 6.5f, 2 * 118f);
+        while (n.length() > 2 && lineas(bold, n, 6.5f, 118f) > 2)
+            n = n.substring(0, n.length() - (n.endsWith("…") ? 2 : 1)).trim() + "…";
+        return n;
     }
 
     // ── Etiqueta física (formato oficial) ────────────────────────────────────
@@ -241,17 +250,29 @@ public class ReporteEtiquetasService extends ReporteService {
         t.addCell(celda(1, 1, ETQ_DEPARTAMENTO).add(texto(depRes[0], reg, tamArea(depRes[0]), ETQ_TEXTO)));
 
         String descripcion = recortar(mayus(p.getNombre(), "SIN DESCRIPCIÓN"), 230);
-        Cell cDesc = celda(2, 1, ETQ_DEPARTAMENTO + ETQ_RESGUARDO)
-            .add(texto(descripcion, reg, tamDescripcion(descripcion.length()), ETQ_TEXTO))
-            .add(texto(mayus(p.getMarca(), "SIN MARCA"), reg, 5.5f, ETQ_TEXTO).setMarginTop(3));
-        Table modeloSerie = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth();
-        modeloSerie.setMarginTop(3);
+        float anchoDesc = ETQ_ANCHO - ETQ_COL_IZQ - 2 * ETQ_PAD;
         String modelo = mayus(p.getModelo(), "SIN MODELO");
         String serie  = mayus(p.getNumeroSerie(), "SIN SERIE");
         // Each on one line: a modelo in two («IDEACENTRE / 24IRH9») under a long description left
-        // the cell without room, and the row of modelo and serie didn't print at all.
-        float mitad = (ETQ_ANCHO - ETQ_COL_IZQ - 2 * ETQ_PAD) / 2 - 2;
+        // the cell without room, and the row of modelo and serie didn't print at all. What doesn't fit
+        // even at 4.5 pt is cut with «…» (16-dic-2026: three series in one field, of SSPC/291, and a
+        // «LASERJET PROFESSIONAL P1606DN» still took the row away).
+        float mitad = anchoDesc / 2 - 2;
         float tamMs = Math.min(tamQueCabe(reg, modelo, mitad, 7.5f, 4.5f), tamQueCabe(reg, serie, mitad, 7.5f, 4.5f));
+        modelo = queQuepa(reg, modelo, tamMs, mitad);
+        serie = queQuepa(reg, serie, tamMs, mitad);
+        String marca = queQuepa(reg, mayus(p.getMarca(), "SIN MARCA"), 5.5f, anchoDesc);
+        // The description takes what is left of the cell (16-dic-2026: 166 letters at 5.5 pt pushed out
+        // the modelo and the serie of PARQ/89).
+        float altoDesc = ETQ_DEPARTAMENTO + ETQ_RESGUARDO - 2 * ETQ_PAD - 1.6f
+            - (5.5f * 1.1f + 3) - (tamMs * 1.1f + 3) - 3;
+        float tamDesc = tamDescripcion(descripcion.length());
+        while (tamDesc > 4.2f && lineas(reg, descripcion, tamDesc, anchoDesc) * tamDesc * 1.1f > altoDesc) tamDesc -= 0.2f;
+        Cell cDesc = celda(2, 1, ETQ_DEPARTAMENTO + ETQ_RESGUARDO)
+            .add(texto(descripcion, reg, tamDesc, ETQ_TEXTO))
+            .add(texto(marca, reg, 5.5f, ETQ_TEXTO).setMarginTop(3));
+        Table modeloSerie = new Table(UnitValue.createPercentArray(new float[]{1, 1})).useAllAvailableWidth();
+        modeloSerie.setMarginTop(3);
         modeloSerie.addCell(sinBorde().add(texto(modelo, reg, tamMs, ETQ_TEXTO)));
         modeloSerie.addCell(sinBorde().add(texto(serie, reg, tamMs, ETQ_TEXTO)));
         t.addCell(cDesc.add(modeloSerie));
@@ -336,6 +357,26 @@ public class ReporteEtiquetasService extends ReporteService {
     /** Descriptions run from "SILLA" to a full paragraph; the cell stays the same size. */
     private static float tamDescripcion(int largo) {
         return largo <= 45 ? 7.5f : largo <= 90 ? 6.5f : largo <= 170 ? 5.5f : 4.8f;
+    }
+
+    /** How many lines {@code s} takes in {@code ancho} at {@code tam}, wrapping by words as the PDF does
+     *  (a word wider than the line is broken). */
+    static int lineas(PdfFont font, String s, float tam, float ancho) {
+        int n = 1;
+        float usado = 0, espacio = font.getWidth(" ", tam);
+        for (String w : s.trim().split("\\s+")) {
+            float ww = font.getWidth(w, tam);
+            if (ww > ancho) {                       // broken across lines
+                if (usado > 0) n++;
+                n += (int) Math.ceil(ww / ancho) - 1;
+                usado = ww % ancho;
+                continue;
+            }
+            if (usado == 0) usado = ww;
+            else if (usado + espacio + ww <= ancho) usado += espacio + ww;
+            else { n++; usado = ww; }
+        }
+        return n;
     }
 
     /** Área names go from "TESORERÍA" to four lines of secretaría y dirección. */

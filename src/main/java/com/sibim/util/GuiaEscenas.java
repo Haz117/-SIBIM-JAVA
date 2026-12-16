@@ -170,6 +170,8 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.68 (16-dic-2026, tarde)
+        para(GuiaEscenas::etiquetasSiempreAlDia, "Las etiquetas, siempre con su número");
         // 1.0.67 (16-dic-2026, tarde)
         para(GuiaEscenas::avisosConLaBaja, "Darlo de baja desde el aviso del área");
         para(GuiaEscenas::noEsDeMiAreaDeUnClic, "«No es de mi área», de un clic");
@@ -1805,6 +1807,28 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.68 (16-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** The bien goes to another área with a new número: its label no longer says it, so it is «Sin etiqueta». */
+    private static GuiaEscena etiquetasSiempreAlDia() {
+        GuiaEscena e = new GuiaEscena("el bien pasó a otra área con número nuevo: su etiqueta ya no sirve y vuelve a «Sin etiqueta»");
+        e.caja(14, 6, 150, 84, "white", "#C0504D", 6);
+        e.texto(24, 14, 130, "ESCRITORIO · LENOVO", 9.5, false, GRIS);
+        Pieza viejo = e.texto(24, 40, 130, "SGM/01", 22, true, "#C8283C");
+        Pieza nuevo = e.oculto(e.texto(24, 40, 130, "TESRH/01", 22, true, "#C8283C"));
+        Pieza tiene = e.chip(14, 100, 150, "Ya tiene etiqueta", VERDE_F, VERDE);
+        Pieza falta = e.oculto(e.chip(14, 100, 150, "Sin etiqueta", AMBAR_F, AMBAR));
+        e.icono(180, 34, "mdi2s-swap-horizontal", 20, GUINDA);
+        Pieza paso = e.oculto(e.texto(208, 30, 192, "Transferido a Recursos Humanos", 11, true, TINTA));
+        Pieza aviso = e.oculto(e.texto(208, 52, 192, "Su número cambió: imprime la nueva", 10, false, GRIS));
+        Pieza imprimir = e.oculto(e.boton(208, 96, 150, "Imprimir etiquetas", "mdi2p-printer", true));
+        e.espera(300).aparece(paso)
+            .junto(() -> e.desaparece(viejo), () -> e.aparece(nuevo))
+            .junto(() -> e.desaparece(tiene), () -> e.aparece(falta)).late(falta)
+            .aparece(aviso).aparece(imprimir);
         return e;
     }
 

@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.67";
+    public static final String VERSION_NOVEDADES = "1.0.68";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -147,6 +147,8 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 16-dic-2026 (tarde): 1.0.68, the labels always with their número, modelo and serie.
+            p.add(probar(etiquetasSiempreAlDia(true), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
             // 16-dic-2026 (tarde): 1.0.67, the baja from the área's aviso and the claves still to put, to Excel.
             p.add(probar(avisosConLaBaja(), "Abrir los avisos", abrir("productos", "observados")));
             // 16-dic-2026: 1.0.66, the claves SIACOR from its Excel, and a transfer that fails leaves the bien where it was.
@@ -171,11 +173,11 @@ final class TutorialGuias {
             p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
             // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own). The connection of each PC
             // and «Equipos y errores» went to «Pantallas más claras» (F2) with 1.0.66: at most 16 steps.
-            p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
-            // «Separar un área: sin entrega física» (1.0.56) went to «Pantallas más claras» with 1.0.67: at most 16 steps.
+            // «Separar un área: sin entrega física» (1.0.56) went to «Pantallas más claras» with 1.0.67, and
+            // «La ficha del bien, por secciones» (1.0.55) with 1.0.68: at most 16 steps.
             // 1.0.50 and 1.0.51 (the forms, the factura in PDF, erasing a bien registered by mistake and the
             // clave SIACOR) went to the guides, F2: at most 16 steps.
-            // What is new (1.0.64 to 1.0.67) and what came from 1.0.55 to 1.0.63; the rest is in the guides (F2).
+            // What is new (1.0.64 to 1.0.68) and what came from 1.0.60 to 1.0.63; the rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -184,7 +186,8 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
-            // 16-dic-2026 (tarde): 1.0.67.
+            // 16-dic-2026 (tarde): 1.0.68 and 1.0.67.
+            p.add(probar(etiquetasSiempreAlDia(false), "Imprimir etiquetas", abrir("productos", "etiquetas")));
             p.add(probar(noEsDeMiAreaDeUnClic(), "Abrir Bienes", ir("productos")));
             // 15-dic-2026 (tarde): 1.0.64 and 1.0.65 (1.0.64 was never published).
             p.add(probar(lasAreasImprimenSuResguardo(false), "Abrir Inicio", ir("dashboard")));
@@ -200,7 +203,7 @@ final class TutorialGuias {
             p.add(probar(inicioYAlertas(false), "Abrir Alertas", ir("alertas")));
             // 11-dic-2026: 1.0.55 to 1.0.57.
             p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
-            p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
+            // «La ficha del bien, por secciones» (1.0.55) went to «Las pantallas, más claras» with 1.0.68.
             // 1.0.50 and 1.0.51 (the forms, the factura in PDF and the clave SIACOR) went to «Las pantallas,
             // más claras», F2: at most 12 steps.
             // 8-dic-2026: 1.0.48, a secretaría registers its new bienes.
@@ -221,6 +224,8 @@ final class TutorialGuias {
      *  Patrimonio's screens: «Abrir Movimientos» did nothing (12-dic-2026). */
     private static Guia pantallasDeLasAreas() {
         List<Paso> p = new ArrayList<>();
+        // In their Novedades until 1.0.67.
+        p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
         // 9-dic-2026 and 10-dic-2026: 1.0.50 and 1.0.51; in their Novedades until 1.0.63 and 1.0.64.
         p.add(probar(formulariosPdfNuevos(false), "Abrir los formularios", abrir("reportes", "formularios")));
         p.add(probar(facturaEnPdfNueva(false), "Abrir Bienes", ir("productos")));
@@ -345,6 +350,20 @@ final class TutorialGuias {
             "Revisa y «Poner»: se guarda en ese bien y ya no se ofrece para otra clave. «Claras» son las de su misma serie o su número de antes, y nada más se le parece tanto",
             "Si su serie es otra, lo dice y nunca sale como clara. Al cerrar, «Deshacer» quita todas las que pusiste",
             "«Sacar a Excel» (1.0.67): las que faltan, con lo que dice SIACOR y el bien que más se parece; las «Sin parecido» son las que hay que ir a buscar");
+    }
+
+    // ── 1.0.68 (16-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** A bien with a new número kept «ya tiene su etiqueta»; four real labels lost the row of modelo and
+     *  serie, and 106 QR labels the «Escanéalo…» under a name of three lines. */
+    private static Paso etiquetasSiempreAlDia(boolean patrimonio) {
+        List<String> b = new ArrayList<>(List.of(
+            "Si un bien cambia de número (se transfiere a otra área, se separa un área), su etiqueta ya no sirve: vuelve solo a «Sin etiqueta» para imprimir la nueva",
+            "En la etiqueta oficial, el modelo y la serie siempre salen: lo que no cabe se acorta con «…» y una descripción muy larga se escribe más chica",
+            "En las de solo QR, el nombre va en dos renglones como máximo y «Escanéalo…» siempre se ve"));
+        if (patrimonio) b.add("Se revisaron las etiquetas de los 2,982 bienes: ninguna pierde su número, marca, modelo ni serie");
+        return paso("mdi2t-tag-text-outline", patrimonio ? GUINDA : VERDE, patrimonio ? GUINDA_D : VERDE_D,
+            "Las etiquetas, siempre con su número", "productos", "#btnMasBienes", b.toArray(new String[0]));
     }
 
     // ── 1.0.67 (16-dic-2026, tarde) ───────────────────────────────────────────
@@ -873,8 +892,9 @@ final class TutorialGuias {
             // In the Novedades until 1.0.65.
             p.add(probar(conexionDeLaPc(), "Abrir «Conexión de esta PC»", abrir("configuracion", "conexion")));
             p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
-            // In the Novedades until 1.0.66.
+            // In the Novedades until 1.0.66 and 1.0.67.
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
+            p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
             // In the Novedades until 1.0.61 («los PDF, algunos se pierden: la parte de Ixmiquilpan»).
             p.add(pdfSinFotos());
             p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));

@@ -162,6 +162,48 @@ class ReporteEtiquetasServiceTest {
         assertFileProduced(service.exportEtiquetaFisicaPdf(List.of(completo, largo, vacio)), ".pdf");
     }
 
+    /** 16-dic-2026: of 2,982 real labels, four lost the row of modelo and serie — three series in one
+     *  field, a modelo too long for half the cell, or a description of 166 letters that pushed it out. */
+    @Test void laEtiquetaOficial_siempreDiceModeloYSerie() throws Exception {
+        Producto series = new Producto();
+        series.setId("e-1"); series.setCodigo("SSPC/01"); series.setArea("Dirección de Catastro");
+        series.setNombre("MÓDULO DE BATERÍAS EXTERNO PARA AUMENTAR EL TIEMPO DE RESPALDO DEL UPS (3 RACK)");
+        series.setMarca("EPCOM"); series.setModelo("EPU6PACKRT2U"); series.setNumeroSerie("AB1200906PK1 AB1200906PK2 AB1200906PK3");
+        Producto modelo = new Producto();
+        modelo.setId("e-2"); modelo.setCodigo("SSPSG/02"); modelo.setNombre("IMPRESORA B/N INCLUYE CABLE DE ALIMENTACION");
+        modelo.setMarca("HP"); modelo.setModelo("LASERJET PROFESSIONAL P1606DN"); modelo.setNumeroSerie("VNB0000001");
+        Producto larga = new Producto();
+        larga.setId("e-3"); larga.setCodigo("PARQ/03");
+        larga.setNombre("ESTRUCTURA ARQUITECTONICA, PERGOLA CARACTERIZADA POR PILARES Y COLUMNAS VERTICALES DE COLOR ROJO "
+            + "OSCURO, Y CONECTADAS POR ELEMENTOS HORIZONTALES EN LA PARTE SUPERIOR.");
+        for (Producto p : List.of(series, modelo, larga)) {
+            File f = service.exportEtiquetaFisicaPdf(List.of(p));
+            try (var d = new com.itextpdf.kernel.pdf.PdfDocument(new com.itextpdf.kernel.pdf.PdfReader(f))) {
+                String t = com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor.getTextFromPage(d.getPage(1));
+                String m = p.getModelo() == null ? "SIN MODELO" : p.getModelo().substring(0, 10);
+                String s = p.getNumeroSerie() == null ? "SIN SERIE" : p.getNumeroSerie().substring(0, 10);
+                assertTrue(t.contains(m) && t.contains(s), p.getCodigo() + ": " + t);
+                assertTrue(t.contains(p.getCodigo()), p.getCodigo());
+            } finally {
+                f.delete();
+            }
+        }
+    }
+
+    /** The QR label's name, in two lines at most as the PDF wraps it (by words): measured as the width of
+     *  two lines, 106 of the real names took a third one and pushed «Escanéalo…» out. */
+    @Test void elNombreDeLaEtiquetaQr_dosRenglonesComoSeParte() throws Exception {
+        var bold = com.itextpdf.kernel.font.PdfFontFactory.createFont(com.itextpdf.io.font.constants.StandardFonts.HELVETICA_BOLD);
+        String largo = "SILLA OPERATIVA RESPALDO ERGONOMICO DE MALLA COLOR  NEGRO ASIENTOS TAPIZADOS EN TELA BRAZOS FIJOS";
+        String n = ReporteEtiquetasService.nombreQr(bold, largo);
+        assertTrue(ReporteEtiquetasService.lineas(bold, n, 6.5f, 118f) <= 2, n);
+        assertTrue(n.endsWith("…") && n.startsWith("SILLA OPERATIVA"), n);
+        assertEquals("SILLA", ReporteEtiquetasService.nombreQr(bold, "SILLA"), "el corto, igual");
+        assertEquals(1, ReporteEtiquetasService.lineas(bold, "SILLA", 6.5f, 118f));
+        // «W» in Helvetica Bold is 0.944 of the size: thirty are 184 pt, a line and a half.
+        assertEquals(2, ReporteEtiquetasService.lineas(bold, "W".repeat(30), 6.5f, 118f), "una palabra más ancha que el renglón se parte");
+    }
+
     @Test void exportEtiquetaFisicaPdf_emptyList_returnsNull() throws Exception {
         assertNull(service.exportEtiquetaFisicaPdf(List.of()));
     }
