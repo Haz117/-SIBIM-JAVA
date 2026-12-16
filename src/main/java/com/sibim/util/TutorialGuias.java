@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.65";
+    public static final String VERSION_NOVEDADES = "1.0.66";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -147,8 +147,11 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 16-dic-2026: 1.0.66, the claves SIACOR from its Excel, and a transfer that fails leaves the bien where it was.
+            p.add(probar(clavesDesdeElExcel(), "Abrir «Claves SIACOR desde su Excel»", abrir("productos", "siacorexcel")));
+            p.add(siUnaTransferenciaFalla());
             // 15-dic-2026 (tarde): 1.0.64, «se desperdicia mucho espacio» and «que las personas puedan imprimir sus
-            // resguardos»; 1.0.65, «las etiquetas a los directores y secretarios». 1.0.64 was never published: one group.
+            // resguardos»; 1.0.65, «las etiquetas a los directores y secretarios». Patrimonio's PCs have 1.0.61: new too.
             p.add(probar(masEtiquetasPorHoja(), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
             p.add(lasAreasImprimenSuResguardo(true));
             int deEstaVersion = p.size();
@@ -164,14 +167,13 @@ final class TutorialGuias {
             // 12-dic-2026: 1.0.60.
             p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
             p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
-            // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own).
-            p.add(probar(conexionDeLaPc(), "Abrir «Conexión de esta PC»", abrir("configuracion", "conexion")));
-            p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
+            // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own). The connection of each PC
+            // and «Equipos y errores» went to «Pantallas más claras» (F2) with 1.0.66: at most 16 steps.
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
             // 1.0.50 and 1.0.51 (the forms, the factura in PDF, erasing a bien registered by mistake and the
             // clave SIACOR) went to the guides, F2: at most 16 steps.
-            // What is new (1.0.64) and what came from 1.0.53 to 1.0.63; the rest is in the guides (F2).
+            // What is new (1.0.64 to 1.0.66) and what came from 1.0.55 to 1.0.63; the rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -327,6 +329,25 @@ final class TutorialGuias {
             "Organigrama › Avance: junto al último acceso de cada área, la versión con la que entró",
             "En ámbar, «anterior»: esa computadora aún no se actualiza. Pídeles que den «Actualizar ahora»",
             "Las de antes de la 1.0.60 no preguntan «¿Es de tu área?» al actualizar un bien: por eso no avanzan aunque ya capturen");
+    }
+
+    // ── 1.0.66 (16-dic-2026) ─────────────────────────────────────────────────
+
+    /** Patrimonio was finding each bien and typing its clave SIACOR by hand; eight ended up on two bienes. */
+    private static Paso clavesDesdeElExcel() {
+        return paso("mdi2k-key-chain-variant", GUINDA, GUINDA_D, "Claves SIACOR desde su Excel", "productos", "#btnMasBienes",
+            "Bienes › Más › «Claves SIACOR desde su Excel…»: eliges el Excel del inventario que da SIACOR",
+            "Junto a cada clave que ningún bien tiene, los bienes sin clave que más se le parecen y por qué: su serie, su número de antes, la persona, el costo, la fecha",
+            "Revisa y «Poner»: se guarda en ese bien y ya no se ofrece para otra clave. «Claras» son las de su misma serie o su número de antes, y nada más se le parece tanto",
+            "Si su serie es otra, lo dice y nunca sale como clara. Al cerrar, «Deshacer» quita todas las que pusiste");
+    }
+
+    /** 15-dic-2026: 128 bienes of Obras Públicas were taken out of their resguardos and never moved. */
+    private static Paso siUnaTransferenciaFalla() {
+        return paso("mdi2s-shield-check-outline", VERDE, VERDE_D, "Si un bien no se puede transferir, no se pierde", "movimientos", "#btnArrastrar",
+            "Al transferir (y al separar un área), si algún bien no se puede pasar, regresa a su resguardo de antes",
+            "Sigue en su área, con su número y con quien lo tenía; el aviso dice por qué no pasó y en qué resguardo quedó",
+            "Los demás sí se transfieren; ese lo vuelves a pasar cuando se arregle lo que lo detuvo");
     }
 
     // ── 1.0.64 (15-dic-2026, tarde) ───────────────────────────────────────────
@@ -578,7 +599,7 @@ final class TutorialGuias {
             "En la ficha técnica del bien (en su detalle, «Imprimir ficha») la clave SIACOR sale abajo de la clave armonizada; «—» si todavía no la tiene",
             "En Bienes, el buscador también encuentra un bien por su clave SIACOR («5110010049I»), y su detalle (doble clic) la dice"));
         if (patrimonio) {
-            b.add("Ya la tienen los bienes que se reconocieron sin duda en el reporte de SIACOR, por su serie, su factura o su número anterior; a los demás se les pone a mano");
+            b.add("Ya la tienen los bienes que se reconocieron sin duda en el reporte de SIACOR, por su serie, su factura o su número anterior; para los demás, Bienes › Más › «Claves SIACOR desde su Excel…» enseña los parecidos a cada clave");
             b.add("Para ponerla o corregirla: clic derecho en el bien › «Cambiar la clave SIACOR…», o «Cambiar» junto a ella en su detalle; si otro bien ya la tiene, te dice cuál. También está en el formulario. Solo Patrimonio la cambia");
             b.add("Para ver solo los que ya la tienen, o los que faltan: en Bienes, la lista «SIACOR: todos» al final de las pestañas; con «Con clave SIACOR» cada renglón dice la suya junto a su número. El Excel de «Exportar» también la lleva");
         } else {
@@ -825,6 +846,9 @@ final class TutorialGuias {
 
     private static Guia pantallasMasClaras() {
         List<Paso> p = new ArrayList<>();
+            // In the Novedades until 1.0.65.
+            p.add(probar(conexionDeLaPc(), "Abrir «Conexión de esta PC»", abrir("configuracion", "conexion")));
+            p.add(probar(equiposYErrores(), "Abrir «Equipos por cuenta»", abrir("configuracion", "equipos")));
             // In the Novedades until 1.0.61 («los PDF, algunos se pierden: la parte de Ixmiquilpan»).
             p.add(pdfSinFotos());
             p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));
@@ -1503,7 +1527,8 @@ final class TutorialGuias {
                 "Da clic en la tarjeta del área, o arrástralos a ella",
                 "Te pide el motivo y quién los recibe (el cargo se llena solo); salen de su resguardo anterior y se crea el nuevo",
                 "Otra vuelta a la misma área ya trae el motivo y la persona",
-                "Abajo queda lo transferido, con «Deshacer» por si fue un error"),
+                "Abajo queda lo transferido, con «Deshacer» por si fue un error",
+                "Si alguno no se pudo pasar, el aviso dice por qué y sigue en su resguardo de antes"),
                 "Abrir Transferir bienes", () -> { NavigationContext.setPendingTransferir(); ir("movimientos").run(); })));
     }
 

@@ -110,10 +110,8 @@ public class TransferenciaRapidaService {
                 movidos.add(p);
                 if (salida != null) salidas.put(p.getId(), salida);
             } catch (Exception e) {
-                // Said plainly, so whoever reads it knows the bien is now out of that resguardo.
-                errores.add(bien + ": " + (e.getMessage() != null ? e.getMessage() : "error desconocido")
-                    + (quitadoDe != null ? " (ya había salido del resguardo " + quitadoDe.getNumero()
-                        + "; sigue en " + p.getArea() + ", vuelve a transferirlo)" : ""));
+                String porQue = e.getMessage() != null ? e.getMessage() : "error desconocido";
+                errores.add(bien + ": " + porQue + (quitadoDe != null ? devolver(salida, p, destino) : ""));
             }
         }
 
@@ -242,6 +240,23 @@ public class TransferenciaRapidaService {
             }
         }
         return new Deshecho(regresados, errores);
+    }
+
+    /**
+     * A bien whose transfer failed after it had left its resguardo goes back into it (reopened if
+     * that had emptied it): 15-dic-2026, 128 bienes of Obras Públicas were left out of their
+     * resguardos, still in their área and without a resguardante, because every transfer failed
+     * after that step. Said plainly when it can't go back, so whoever reads it knows.
+     */
+    private String devolver(Salida salida, Producto p, String destino) {
+        try {
+            resguardos.regresarBien(salida.resguardo(), salida.renglon(),
+                "no se pudo transferir a " + destino, salida.loCancelo());
+            return " (sigue en " + p.getArea() + " y en su resguardo " + salida.resguardo().getNumero() + ")";
+        } catch (Exception e) {
+            return " (ya había salido del resguardo " + salida.resguardo().getNumero()
+                + " y no se pudo regresar a él; sigue en " + p.getArea() + ", vuelve a transferirlo)";
+        }
     }
 
     /** The bien's renglón as the resguardo has it (same id, descripción and valor),

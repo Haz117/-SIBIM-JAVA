@@ -293,7 +293,7 @@ public class ProductosController {
             });
         // Patrimonio's: they change the accounting values and whose name a bien is in.
         boolean revisa = com.sibim.session.Permisos.editaFichaCompleta();
-        for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnCostosDistintos, btnVidaIguales, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, sepRevisarDatos,
+        for (MenuItem m : new MenuItem[]{btnLoSeguro, btnCompletarDatos, btnCompletarFactura, btnCompletarGrupos, btnFotosCarpeta, btnUnirPersonas, btnQuitarTitulos, btnCostoLotes, btnSeriesRepetidas, btnMismaFactura, btnFolioFiscal, btnFacturasCarpeta, btnSiacorExcel, btnCostosDistintos, btnVidaIguales, btnResidual, btnUnirProveedores, btnJuntarBienes, btnFotosRepetidas, sepRevisarDatos,
                 secFactura, sepEscrito, secEscrito, sepRepetidos, secRepetidos})
             if (m != null) m.setVisible(revisa);
         // 15-dic-2026: the direcciones and secretarías print the labels of their own bienes too.
@@ -479,6 +479,7 @@ public class ProductosController {
             case "seguro"    -> Platform.runLater(this::onLoSeguro);
             case "fotoscarpeta" -> Platform.runLater(this::onFotosCarpeta);
             case "facturascarpeta" -> Platform.runLater(this::onFacturasCarpeta);
+            case "siacorexcel" -> Platform.runLater(this::onSiacorExcel);
             // 24-nov-2026: 691 bienes without color said it in their name; straight to the review.
             case "colores"   -> Platform.runLater(() -> conInventario(bienes -> com.sibim.controller.dialogs.CompletarDatosDialog.showTomarColores(bienes, this::alCorregirDatos)));
             case "unir"      -> Platform.runLater(this::onUnirPersonas);
@@ -917,6 +918,7 @@ public class ProductosController {
     @FXML private MenuItem btnCostosDistintos;
     @FXML private MenuItem btnVidaIguales;
     @FXML private MenuItem btnFacturasCarpeta;
+    @FXML private MenuItem btnSiacorExcel;
     @FXML private MenuItem btnUnirProveedores;
     @FXML private MenuItem btnFotosRepetidas;
     @FXML private MenuItem btnCostoLotes;
@@ -1149,6 +1151,49 @@ public class ProductosController {
                 },
                 ex -> NotificacionUtil.error(scene, "No se igualaron los costos: " + com.sibim.util.MensajeError.de(ex)));
         });
+    }
+
+    /** 16-dic-2026: the claves of SIACOR's Excel that no bien has yet, put with one click each. */
+    @FXML
+    private void onSiacorExcel() {
+        javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+        fc.setTitle("El inventario de SIACOR en Excel");
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel", "*.xlsx", "*.xls"));
+        java.io.File antes = com.sibim.util.CarpetaRecordada.SIACOR.ultima();
+        if (antes != null) fc.setInitialDirectory(antes);
+        java.io.File excel = fc.showOpenDialog(table.getScene().getWindow());
+        if (excel == null) return;
+        com.sibim.util.CarpetaRecordada.SIACOR.recordar(excel);
+        javafx.scene.Scene scene = table.getScene();
+        conInventario(bienes -> DialogUtil.runAsyncWithProgress(scene, "Leyendo " + excel.getName() + "…",
+            () -> {
+                var lectura = com.sibim.service.SiacorExcel.leer(excel);
+                return java.util.Map.entry(lectura, com.sibim.service.SiacorPorPoner.proponer(lectura, bienes));
+            },
+            leido -> {
+                var propuesta = leido.getValue();
+                if (propuesta.pendientes().isEmpty()) {
+                    NotificacionUtil.info(scene, "Todas las claves de " + excel.getName() + " ya las tiene un bien ("
+                        + propuesta.yaPuestas() + ")");
+                    return;
+                }
+                List<String> puestas = com.sibim.controller.dialogs.ClavesSiacorExcelDialog.show(excel.getName(), leido.getKey(),
+                    propuesta, productoService::cambiarClaveSiacor);
+                if (puestas.isEmpty()) return;
+                alCorregirDatos();
+                NotificacionUtil.exitoConAccion(scene, "Clave SIACOR puesta en " + FormatUtils.plural(puestas.size(), "bien", "bienes"),
+                    "Deshacer", () -> {
+                        java.util.LinkedHashMap<String, String> sinClave = new java.util.LinkedHashMap<>();
+                        for (int i = puestas.size() - 1; i >= 0; i--) sinClave.put(puestas.get(i), null);
+                        DialogUtil.runAsync(() -> productoService.volverClavesSiacor(sinClave),
+                            () -> {
+                                alCorregirDatos();
+                                NotificacionUtil.info(scene, "Se quitaron las " + FormatUtils.plural(puestas.size(), "clave puesta", "claves puestas"));
+                            },
+                            ex -> NotificacionUtil.error(scene, "No se pudo deshacer: " + com.sibim.util.MensajeError.de(ex)));
+                    });
+            },
+            ex -> NotificacionUtil.error(scene, "No se pudo leer " + excel.getName() + ": " + com.sibim.util.MensajeError.de(ex))));
     }
 
     /** Bienes › Más and Inicio › Por hacer: bienes with the same name and different vida útil, equalled

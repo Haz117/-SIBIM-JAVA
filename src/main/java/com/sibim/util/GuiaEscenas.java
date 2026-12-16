@@ -170,6 +170,9 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.66 (16-dic-2026)
+        para(GuiaEscenas::clavesDesdeElExcel, "Claves SIACOR desde su Excel");
+        para(GuiaEscenas::siUnaTransferenciaFalla, "Si un bien no se puede transferir, no se pierde");
         // 1.0.64 (15-dic-2026, tarde)
         para(GuiaEscenas::masEtiquetasPorHoja, "Más etiquetas en cada hoja");
         para(GuiaEscenas::imprimirResguardo, "Las áreas imprimen sus resguardos y etiquetas", "Imprime el resguardo de cada persona", "Desde tu Inicio, de un clic");
@@ -1799,6 +1802,48 @@ final class GuiaEscenas {
         Pieza hallado = e.oculto(e.chip(264, 70, 134, "TES/20 ESCRITORIO", VERDE_F, VERDE));
         e.espera(300).junto(() -> e.aparece(etiqueta), () -> e.aparece(clave)).late(clave)
             .espera(200).escribe(buscar, "5110010049I").sube(hallado);
+        return e;
+    }
+
+    // ── 1.0.66 (16-dic-2026) ──────────────────────────────────────────────────
+
+    /** Next to a clave of SIACOR's Excel, the bien without clave most like it and why; «Poner» saves it there. */
+    private static GuiaEscena clavesDesdeElExcel() {
+        GuiaEscena e = new GuiaEscena("junto a cada clave del Excel, el bien sin clave que más se le parece y por qué; «Poner» la guarda en ese bien");
+        e.caja(12, 4, 180, 58, "white", LINEA, 8);
+        e.icono(20, 10, "mdi2k-key-outline", 14, GUINDA);
+        e.texto(40, 10, 146, "5150010045I", 11, true, TINTA);
+        e.texto(20, 28, 166, "LAP TOP HP", 10, false, TINTA);
+        e.texto(20, 44, 166, "En SIACOR: serie AB12CD3", 9.5, false, GRIS);
+        Pieza bien = e.oculto(e.caja(204, 4, 132, 26, "white", LINEA, 6));
+        Pieza nombre = e.oculto(e.texto(212, 9, 120, "PRES/08 · LAPTOP", 10.5, true, TINTA));
+        Pieza poner = e.oculto(e.boton(342, 2, 58, "Poner", null, true));
+        Pieza porque = e.oculto(e.texto(204, 38, 196, "Clara: misma serie, mismo costo", 10, true, VERDE));
+        Pieza puesta = e.oculto(e.chip(204, 36, 196, "Puesta en PRES/08", VERDE_F, VERDE));
+        e.caja(12, 74, 180, 52, "white", LINEA, 8);
+        e.icono(20, 80, "mdi2k-key-outline", 14, GUINDA);
+        e.texto(40, 80, 146, "5650140001I", 11, true, TINTA);
+        e.texto(20, 100, 166, "RADIO PORTÁTIL · serie RA01", 9.5, false, GRIS);
+        Pieza otra = e.oculto(e.chip(204, 88, 196, "Otra serie: tú eliges", AMBAR_F, AMBAR));
+        e.espera(250).junto(() -> e.aparece(bien), () -> e.aparece(nombre)).aparece(porque).aparece(poner)
+            .clic(poner).desaparece(porque).aparece(puesta).late(puesta).aparece(otra);
+        return e;
+    }
+
+    /** A bien that can't be transferred goes back to its resguardo; the other one goes. */
+    private static GuiaEscena siUnaTransferenciaFalla() {
+        GuiaEscena e = new GuiaEscena("al transferir, el bien que no se puede pasar regresa a su resguardo de antes; los demás sí pasan");
+        e.texto(12, 6, 186, "Parque · RSG-2026-000050", 11, true, TINTA);
+        e.caja(208, 4, 192, 92, ROSA, null, 10);
+        e.icono(218, 10, "mdi2o-office-building-outline", 16, GUINDA);
+        e.texto(240, 10, 150, "Comunicación", 11, true, GUINDA_D);
+        Fila a = e.fila(12, 30, 180, "PARQ/01", "ESCRITORIO", null);
+        Fila b = e.fila(12, 62, 180, "PARQ/02", "SILLA", null);
+        Pieza paso = e.oculto(e.chip(12, 104, 186, "PARQ/01 pasó", VERDE_F, VERDE));
+        Pieza sigue = e.oculto(e.chip(206, 104, 194, "PARQ/02 sigue en su resguardo", AMBAR_F, AMBAR));
+        e.espera(300).junto(() -> e.lleva(a, 214, 34, 700), () -> e.lleva(b, 214, 64, 700))
+            .espera(150).lleva(b, 12, 62, 600)
+            .aparece(paso).aparece(sigue).late(sigue);
         return e;
     }
 

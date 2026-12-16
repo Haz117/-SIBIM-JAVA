@@ -101,6 +101,9 @@
                 <MenuItem fx:id="btnFacturasCarpeta" text="Leer las facturas de una carpeta…" onAction="#onFacturasCarpeta">
                     <graphic><FontIcon iconLiteral="mdi2f-file-document-multiple-outline"/></graphic>
                 </MenuItem>
+                <MenuItem fx:id="btnSiacorExcel" text="Claves SIACOR desde su Excel…" onAction="#onSiacorExcel">
+                    <graphic><FontIcon iconLiteral="mdi2k-key-chain-variant"/></graphic>
+                </MenuItem>
                 <MenuItem fx:id="btnMismaFactura" text="Copiar datos de la misma factura" onAction="#onMismaFactura">
                     <graphic><FontIcon iconLiteral="mdi2r-receipt"/></graphic>
                 </MenuItem>

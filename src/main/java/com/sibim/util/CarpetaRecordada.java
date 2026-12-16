@@ -7,7 +7,7 @@ import java.util.prefs.Preferences;
  *  a visit, or the facturas of a month, are all in one folder (24-nov-2026: 418 photos for 241
  *  bienes in four days, each one looked for again from the start). */
 public enum CarpetaRecordada {
-    FOTOS("sibim/fotos"), FACTURAS("sibim/facturas");
+    FOTOS("sibim/fotos"), FACTURAS("sibim/facturas"), SIACOR("sibim/siacor");
 
     private static final String CLAVE = "carpeta";
     private final String nodo;

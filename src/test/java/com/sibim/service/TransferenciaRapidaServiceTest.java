@@ -145,19 +145,65 @@ class TransferenciaRapidaServiceTest {
         verifyNoInteractions(movimientos);
     }
 
-    /** If the transfer fails once the bien left its resguardo, the message says so. */
+    /** 15-dic-2026: the transfer failed once the bien had left its resguardo, and 128 bienes were
+     *  left without one. Now it goes back into it — reopened, as taking it out had emptied it. */
     @Test
-    void siFallaDespuesDeQuitarloDelResguardo_loDice() throws Exception {
+    void siFallaDespuesDeQuitarloDelResguardo_regresaASuResguardo() throws Exception {
+        Producto p = bien("p-1", "PARQ/12");
+        when(resguardos.getByProductoId("p-1")).thenReturn(List.of(vigente()));
+        when(resguardos.quitarBien(any(), any(), anyString())).thenReturn(true);
+        when(movimientos.registrar(any(), any(), anyInt(), any(), any(), any()))
+            .thenThrow(new java.sql.SQLException("Sin conexión"));
+
+        var r = service.transferir(List.of(p), "Comunicación Social", "reasignación", "Ana López", "Auxiliar");
+
+        var orden = inOrder(resguardos, movimientos);
+        orden.verify(resguardos).quitarBien(any(), argThat(it -> "p-1".equals(it.getProductoId())), anyString());
+        orden.verify(movimientos).registrar(any(), any(), anyInt(), any(), any(), any());
+        orden.verify(resguardos).regresarBien(argThat(x -> "r-1".equals(x.getId())),
+            argThat(it -> "p-1".equals(it.getProductoId())), eq("no se pudo transferir a Comunicación Social"), eq(true));
+        verify(resguardos, never()).crear(any(), any(), any(), anyList(), any());
+        assertTrue(r.hechos().isEmpty());
+        assertEquals(1, r.errores().size());
+        assertTrue(r.errores().get(0).contains("Sin conexión"), r.errores().get(0));
+        assertTrue(r.errores().get(0).contains("sigue en Parque Municipal y en su resguardo RSG-2026-000050"), r.errores().get(0));
+    }
+
+    /** If it can't even go back, the message says where it was left. */
+    @Test
+    void siTampocoPuedeRegresar_loDice() throws Exception {
         Producto p = bien("p-1", "PARQ/12");
         when(resguardos.getByProductoId("p-1")).thenReturn(List.of(vigente()));
         when(movimientos.registrar(any(), any(), anyInt(), any(), any(), any()))
             .thenThrow(new java.sql.SQLException("Sin conexión"));
+        doThrow(new java.sql.SQLException("Sin conexión")).when(resguardos).regresarBien(any(), any(), anyString(), anyBoolean());
 
         var r = service.transferir(List.of(p), "Comunicación Social", "reasignación", null, null);
 
         assertEquals(1, r.errores().size());
         assertTrue(r.errores().get(0).contains("ya había salido del resguardo RSG-2026-000050"), r.errores().get(0));
+        assertTrue(r.errores().get(0).contains("no se pudo regresar"), r.errores().get(0));
         assertTrue(r.errores().get(0).contains("sigue en Parque Municipal"));
+    }
+
+    /** One that failed goes back; the rest go on and only they enter the new resguardo. */
+    @Test
+    void unoFallaYRegresa_losDemasPasan() throws Exception {
+        when(resguardos.getByProductoId(anyString())).thenReturn(List.of(vigente()));
+        when(movimientos.registrar(eq("p-1"), any(), anyInt(), anyString(), any(), anyString()))
+            .thenThrow(new java.sql.SQLException("violates foreign key constraint"));
+        when(movimientos.registrar(eq("p-2"), any(), anyInt(), anyString(), any(), anyString())).thenReturn(movidoA("COMS/08"));
+
+        var r = service.transferir(List.of(bien("p-1", "PARQ/01"), bien("p-2", "PARQ/02")),
+            "Comunicación Social", "reasignación", "Ana López", "");
+
+        verify(resguardos).regresarBien(any(), argThat(it -> "p-1".equals(it.getProductoId())), anyString(), anyBoolean());
+        verify(resguardos, never()).regresarBien(any(), argThat(it -> "p-2".equals(it.getProductoId())), anyString(), anyBoolean());
+        @SuppressWarnings("unchecked") ArgumentCaptor<List<ResguardoItem>> items = ArgumentCaptor.forClass(List.class);
+        verify(resguardos).crear(eq("Ana López"), any(), eq("Comunicación Social"), items.capture(), anyString());
+        assertEquals(List.of("p-2"), items.getValue().stream().map(ResguardoItem::getProductoId).toList());
+        assertEquals(1, r.hechos().size());
+        assertFalse(r.salidas().containsKey("p-1"), "el que regresó no se deshace después");
     }
 
     private static Movimiento hecho(String id, String productoId, String antes, String despues) {

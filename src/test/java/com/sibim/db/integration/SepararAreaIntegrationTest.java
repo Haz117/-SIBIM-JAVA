@@ -96,6 +96,36 @@ class SepararAreaIntegrationTest extends IntegrationTestBase {
         assertEquals("3", valor("SELECT count(*) FROM movements WHERE tipo = 'transferencia'"));
     }
 
+    /** 15-dic-2026: a separation run with a user that isn't in the users table made the área and
+     *  took every bien out of its resguardo, but each transfer failed (movements.usuario_id) and
+     *  128 bienes were left in their área without a resguardo. Now they stay in it. */
+    @Test
+    void siLasTransferenciasFallan_losBienesSiguenEnSuResguardo() throws Exception {
+        Usuario inventado = new Usuario();
+        inventado.setId("no-existe-en-users"); inventado.setUsername("inventado"); inventado.setNombre("Inventado");
+        inventado.setRol(Rol.ADMIN);
+        SessionManager.setCurrentUser(inventado);
+        Areas.usar(AreaCatalog.PREDETERMINADO);
+        ProductoRepository productos = new ProductoRepository();
+        List<Producto> suyos = List.of(productos.findById("j1").orElseThrow(), productos.findById("j2").orElseThrow());
+        AreaCatalog.Entrada mercado = new AreaCatalog.Entrada("Mercado Municipal", AreaCatalog.Grupo.DIRECCION,
+            "Secretaría General Municipal", "MM");
+
+        SepararArea.Resultado r = SepararArea.aplicar(mercado,
+            List.of(new SepararArea.Grupo("JUAN CARLOS FICTICIO CORTES", "TESORERO DEL MERCADO", suyos)),
+            SepararArea.motivo("Mercado Municipal", ORIGEN), new AreaService()::guardar, new TransferenciaRapidaService());
+
+        assertEquals(0, r.bienes());
+        assertEquals(2, r.errores().size(), r.errores().toString());
+        assertTrue(r.errores().get(0).contains("en su resguardo RSG-2026-000177"), r.errores().get(0));
+        assertEquals("0", valor("SELECT count(*) FROM movements"));
+        assertEquals("ACTIVO|2", valor("SELECT estado || '|' || (SELECT count(*) FROM resguardo_items i WHERE i.resguardo_id = r.id)"
+            + " FROM resguardos r WHERE id = 'r-177'"), "su resguardo sigue vigente, con los dos");
+        assertEquals("2", valor("SELECT count(*) FROM products WHERE area = '" + ORIGEN + "' AND resguardante = 'JUAN CARLOS FICTICIO CORTES'"
+            + " AND codigo IN ('RCE/01', 'RCE/02')"), "siguen en su área, con su resguardante");
+        assertTrue(r.resguardos().isEmpty());
+    }
+
     private void sql(String... sentencias) throws SQLException {
         try (Connection c = getConnection(); Statement st = c.createStatement()) {
             for (String s : sentencias) st.execute(s);
