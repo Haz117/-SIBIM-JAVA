@@ -1,7 +1,6 @@
 package com.sibim.service;
 
 import com.sibim.model.Producto;
-import com.sibim.repository.ProductoFiltro;
 import com.sibim.util.Busqueda;
 
 import java.math.BigDecimal;
@@ -77,8 +76,9 @@ public final class SiacorPorPoner {
         List<Producto> libres = new ArrayList<>();
         for (Producto p : inventario) {
             if (p.isDadoDeBaja()) continue;
-            String c = ProductoFiltro.claveSiacor(p.getClaveSiacor());
-            if (c != null) puestas.add(c);
+            // Each one of a bien of several pieces (RMP/52: 40 sillas, 40 claves) is already put.
+            List<String> suyas = com.sibim.util.ClavesSiacor.lista(p.getClaveSiacor());
+            if (!suyas.isEmpty()) puestas.addAll(suyas);
             else libres.add(p);
         }
         Map<String, Datos> datos = new HashMap<>();

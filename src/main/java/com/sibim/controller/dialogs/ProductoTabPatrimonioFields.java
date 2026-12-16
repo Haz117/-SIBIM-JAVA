@@ -210,6 +210,9 @@ class ProductoTabPatrimonioFields {
         // Its number in SIACOR (9-dic-2026): written as SIACOR has it, in capitals.
         fClaveSiacor = new TextField(existing != null && existing.getClaveSiacor() != null ? existing.getClaveSiacor() : "");
         fClaveSiacor.setPromptText("Ej. 5110010049I");
+        // A bien of several pieces, one clave per piece (16-dic-2026).
+        fClaveSiacor.setTooltip(new Tooltip("Varias piezas: sepáralas con un espacio, o escribe la primera y la última "
+            + "(5110130109I a 5110130148I)"));
         fClaveSiacor.getStyleClass().add("form-input");
         fClaveSiacor.setId("claveSiacor");
 

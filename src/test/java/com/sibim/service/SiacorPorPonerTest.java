@@ -57,6 +57,22 @@ class SiacorPorPonerTest {
         assertTrue(r.pendientes().get(0).candidatos().stream().noneMatch(c -> c.bien() == conClave));
     }
 
+    /** 16-dic-2026: RMP/52, 40 sillas with their 40 claves; none of them is still «por poner». */
+    @Test
+    void lasClavesDeUnBienDeVariasPiezas_yaEstanPuestas() {
+        Producto sillas = bien("a", "RMP/52", "SILLA PLEGABLE", null, null, "450.00", "5110130109I 5110130110I 5110130111I");
+        Producto otra = bien("b", "RMP/53", "SILLA PLEGABLE", null, null, "450.00", null);
+        var r = SiacorPorPoner.proponer(lectura(
+            renglon("5110130109I", "SILLA PLEGABLE", "", "450.00", "", ""),
+            renglon("5110130110I", "SILLA PLEGABLE", "", "450.00", "", ""),
+            renglon("5110130111I", "SILLA PLEGABLE", "", "450.00", "", ""),
+            renglon("5110130112I", "SILLA PLEGABLE", "", "450.00", "", "")), List.of(sillas, otra));
+
+        assertEquals(3, r.yaPuestas());
+        assertEquals(List.of("5110130112I"), r.pendientes().stream().map(x -> x.renglon().clave()).toList());
+        assertTrue(r.pendientes().get(0).candidatos().stream().noneMatch(c -> c.bien() == sillas), "ya tiene las suyas");
+    }
+
     @Test
     void soloPorPersonaYCosto_unaSillaNoEsUnEscritorio() {
         Producto silla = bien("a", "SOP/01", "SILLA OPERATIVA", null, "DAVID PRUEBA RUIZ", "9499.99", null);

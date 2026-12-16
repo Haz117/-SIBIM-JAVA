@@ -58,6 +58,31 @@ class MismaFacturaTest {
         assertNull(MismaFactura.clave(null));
     }
 
+    /** 16-dic-2026: six IdeaCentre of factura N00046, from $11,948.10 to $17,142.86: the correction of one
+     *  reached one twin; three more, written with other spaces or a centavo apart, were done by hand. */
+    @Test
+    void elCostoCorregido_llegaATodosLosIgualesDeSuCompra() {
+        LocalDate fecha = LocalDate.of(2017, 10, 11);
+        String nombre = "EQUIPO DE COMPUTO, IDEA CENTRE AIO 21.5\" AMD A 9-9410 6G, 1 TB, COLOR BLANCO";
+        Producto antes = con(bien(nombre, "N00046"), null, "11948.10");
+        Producto igual = con(bien(nombre, "N00046"), null, "11948.10");
+        Producto otroEspacio = con(bien("EQUIPO DE COMPUTO, IDEA CENTRE AIO 21.5\" AMD A9-94106G, 1TB, COLOR BLANCO.", "N00046"), null, "11948.10");
+        Producto pegado = con(bien("EQUIPO DE COMPUTO IDEA CENTRE AIO21.5\"AMD A 9-9410 6G,1 TB, COLOR BLANCO", "N00046"), null, "11948.10");
+        Producto unCentavo = con(bien(nombre, "N00046"), null, "11948.09");
+        Producto yaBien = con(bien(nombre, "N00046"), null, "17142.85");
+        Producto otraCosa = con(bien("ESCRITORIO EJECUTIVO", "N00046"), null, "11948.10");
+        for (Producto p : List.of(antes, igual, otroEspacio, pegado, unCentavo, yaBien, otraCosa)) p.setFechaAdquisicion(fecha);
+        Producto despues = antes.copia();
+        despues.setPrecioCompra(new BigDecimal("17142.86"));
+
+        Cambio costo = de(MismaFactura.proponer(antes, despues,
+            List.of(antes, igual, otroEspacio, pegado, unCentavo, yaBien, otraCosa)), Dato.COSTO);
+        assertNotNull(costo);
+        assertEquals(new TreeSet<>(List.of(igual.getCodigo(), otroEspacio.getCodigo(), pegado.getCodigo(), unCentavo.getCodigo())),
+            codigos(costo), "los del mismo nombre con el costo de antes; el que ya lo tiene y otra cosa, no");
+        assertEquals(0, new BigDecimal("17142.86").compareTo((BigDecimal) costo.nuevo()));
+    }
+
     @Test
     void unNumeroDeFacturaCortoNoJuntaCosasQueNoSeCompraronJuntas() {
         Producto grua = bien("GRUA INTERNATIONAL", "139");

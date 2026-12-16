@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.68";
+    public static final String VERSION_NOVEDADES = "1.0.69";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -147,6 +147,9 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
+            // 16-dic-2026 (tarde): 1.0.69, the 40 claves of one bien, and the costo corrected for its whole factura.
+            p.add(probar(clavesDeVariasPiezas(), "Abrir Bienes", ir("productos")));
+            p.add(probar(costoATodaLaFactura(), "Abrir Bienes", ir("productos")));
             // 16-dic-2026 (tarde): 1.0.68, the labels always with their número, modelo and serie.
             p.add(probar(etiquetasSiempreAlDia(true), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
             // 16-dic-2026 (tarde): 1.0.67, the baja from the área's aviso and the claves still to put, to Excel.
@@ -168,9 +171,8 @@ final class TutorialGuias {
             p.add(probar(conOSinSiacor(), "Abrir Bienes", ir("productos")));
             p.add(probar(avisarALasAreas(), "Abrir el Organigrama", abrir("organigrama", "avance")));
             p.add(probar(facturasConSuPdf(), "Leer las facturas", abrir("productos", "facturascarpeta")));
-            // 12-dic-2026: 1.0.60.
-            p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
-            p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
+            // 1.0.60 (the áreas answer when they update a bien; Inicio and Alertas say more) went to «Pantallas
+            // más claras» (F2) with 1.0.69: at most 16 steps.
             // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own). The connection of each PC
             // and «Equipos y errores» went to «Pantallas más claras» (F2) with 1.0.66: at most 16 steps.
             // «Separar un área: sin entrega física» (1.0.56) went to «Pantallas más claras» with 1.0.67, and
@@ -352,6 +354,26 @@ final class TutorialGuias {
             "«Sacar a Excel» (1.0.67): las que faltan, con lo que dice SIACOR y el bien que más se parece; las «Sin parecido» son las que hay que ir a buscar");
     }
 
+    // ── 1.0.69 (16-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** RMP/52, 40 sillas plegables: Patrimonio typed its 40 claves three times, and SIBIM read them as one. */
+    private static Paso clavesDeVariasPiezas() {
+        return paso("mdi2f-format-list-numbered", GUINDA, GUINDA_D, "Varias claves SIACOR en un bien", "productos", "#btnMasBienes",
+            "Un bien que son varias piezas (40 sillas de un lote) lleva la clave SIACOR de cada una",
+            "En su ficha, «Cambiar» junto a la clave SIACOR: sepáralas con un espacio, o escribe la primera y la última: 5110130109I a 5110130148I",
+            "Se ve en un renglón, «5110130109I a 5110130148I (40 claves)», y al pasar el mouse, todas",
+            "Cada una cuenta sola: no se puede poner en otro bien, sale en «Clave SIACOR repetida» y «Claves SIACOR desde su Excel» ya no la ofrece");
+    }
+
+    /** The six IdeaCentre of factura N00046, from $11,948.10 to $17,142.86: five edits in 36 minutes. */
+    private static Paso costoATodaLaFactura() {
+        return paso("mdi2r-receipt", GUINDA, GUINDA_D, "El costo corregido, a todos los iguales de su factura", "productos", "#btnMasBienes",
+            "Al corregir el costo de un bien, «Lo mismo para la factura» ofrece el costo nuevo a los iguales de su factura que tenían el de antes",
+            "Ya cuentan como iguales aunque el nombre esté escrito con otros espacios o signos («AMD A9-94106G» y «AMD A 9-9410 6G»)",
+            "Y aunque su costo de antes difiera en centavos ($11,948.09 y $11,948.10)",
+            "Revisas, quitas la marca de lo que no quieras pasar y «Pasar»; el valor residual del 15 % sigue al costo");
+    }
+
     // ── 1.0.68 (16-dic-2026, tarde) ───────────────────────────────────────────
 
     /** A bien with a new número kept «ya tiene su etiqueta»; four real labels lost the row of modelo and
@@ -374,7 +396,8 @@ final class TutorialGuias {
             "En los avisos «No es del área» (Inicio › Por hacer › «Revisar avisos»), si el área dice que se dio de baja sale «Darlo de baja»",
             "Abre la baja con lo que escribió el área como motivo; revisas, completas el dictamen si lo tienes y confirmas",
             "El bien sale de los avisos y queda en Bajas; «Deshacer» lo regresa como estaba",
-            "Las áreas ya contestan de un clic: «Se dio de baja», «Lo tiene otra área» o «No lo encuentro»");
+            "Las áreas ya contestan de un clic: «Se dio de baja», «Lo tiene otra área» o «No lo encuentro»",
+            "Si el aviso dice qué área lo tiene («Lo tiene otra área: DEPORTES»), «Pasar a otra área» abre Transferir con la Dirección del Deporte ya buscada");
     }
 
     /** The áreas wrote the same three answers again and again, each one in its own way. */
@@ -382,6 +405,7 @@ final class TutorialGuias {
         return paso("mdi2c-comment-question-outline", VERDE, VERDE_D, "«No es de mi área», de un clic", "productos", "#pestanas",
             "Al contestar que un bien no es tuyo, arriba de donde escribes salen tres botones: «Se dio de baja», «Lo tiene otra área» y «No lo encuentro»",
             "Un clic escribe la respuesta; puedes agregar el año, a qué área se fue o dónde lo viste",
+            "«Lo tiene otra área» abre la lista de las áreas: eliges la que lo tiene y Patrimonio sabe a cuál pasarlo",
             "«Avisar a Patrimonio» le manda el aviso, como siempre");
     }
 
@@ -895,6 +919,9 @@ final class TutorialGuias {
             // In the Novedades until 1.0.66 and 1.0.67.
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
+            // In the Novedades until 1.0.68.
+            p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
+            p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
             // In the Novedades until 1.0.61 («los PDF, algunos se pierden: la parte de Ixmiquilpan»).
             p.add(pdfSinFotos());
             p.add(probar(logoEnLosPdf(true), "Abrir Reportes", ir("reportes")));

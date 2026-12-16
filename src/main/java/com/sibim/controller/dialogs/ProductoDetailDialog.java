@@ -424,7 +424,7 @@ public final class ProductoDetailDialog {
         boolean conSiacor = FichaSecciones.hay(p.getClaveSiacor());
         if (p.getFechaBaja() == null && com.sibim.session.Permisos.editaFichaCompleta()) {
             // Put or corrected from here (12-dic-2026), without going through the whole form.
-            Label clave = conSiacor ? FichaSecciones.mono(p.getClaveSiacor()) : FichaSecciones.valor("Sin clave");
+            Label clave = conSiacor ? clavesSiacor(p) : FichaSecciones.valor("Sin clave");
             clave.setMaxWidth(javafx.scene.layout.Region.USE_COMPUTED_SIZE);
             Hyperlink cambiar = new Hyperlink(conSiacor ? "Cambiar" : "Poner");
             cambiar.setId("cambiarSiacor");
@@ -441,7 +441,7 @@ public final class ProductoDetailDialog {
             fila.setAlignment(Pos.CENTER_LEFT);
             datos.add(new FichaSecciones.Dato("mdi2p-pound", "Clave SIACOR", fila));
         } else if (conSiacor) {
-            datos.add(new FichaSecciones.Dato("mdi2p-pound", "Clave SIACOR", FichaSecciones.mono(p.getClaveSiacor())));
+            datos.add(new FichaSecciones.Dato("mdi2p-pound", "Clave SIACOR", clavesSiacor(p)));
         }
         if (FichaSecciones.hay(p.getClaveArmonizada())) {
             datos.add(new FichaSecciones.Dato("mdi2b-book-outline", "Cuenta CONAC", FichaSecciones.mono(p.getClaveArmonizada())));
@@ -919,5 +919,14 @@ public final class ProductoDetailDialog {
         dlg.getDialogPane().setContent(new VBox(lightboxContent));   // keeps its padding (the pane's content has 0)
         refresh.run();
         dlg.showAndWait();
+    }
+
+    /** Its clave SIACOR; a bien of several pieces in one line («5110130109I a 5110130148I (40 claves)»),
+     *  each one in the tooltip (16-dic-2026). */
+    static Label clavesSiacor(Producto p) {
+        Label l = FichaSecciones.mono(com.sibim.util.ClavesSiacor.resumen(p.getClaveSiacor()));
+        if (com.sibim.util.ClavesSiacor.cuantas(p.getClaveSiacor()) > 1)
+            l.setTooltip(new Tooltip(String.join("\n", com.sibim.util.ClavesSiacor.lista(p.getClaveSiacor()))));
+        return l;
     }
 }

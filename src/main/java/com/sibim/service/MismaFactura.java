@@ -171,7 +171,7 @@ public final class MismaFactura {
             if (vacio(nuevo) || igual(nuevo, viejo) || !compartible(d, nuevo)) continue;
             List<Producto> reciben = hermanos.stream()
                 .filter(o -> d.deTodaLaFactura || mismoNombre(o, despues))
-                .filter(o -> !igual(d.de(o), nuevo) && (vacio(d.de(o)) || (!vacio(viejo) && igual(d.de(o), viejo))))
+                .filter(o -> !igual(d, d.de(o), nuevo) && (vacio(d.de(o)) || (!vacio(viejo) && igual(d, d.de(o), viejo))))
                 .toList();
             if (!reciben.isEmpty()) out.add(new Cambio(d, factura, nuevo, reciben));
         }
@@ -309,12 +309,23 @@ public final class MismaFactura {
         return Objects.equals(comparable(a), comparable(b));
     }
 
-    private static boolean mismoNombre(Producto a, Producto b) {
+    /** The same {@code d}: two costos up to {@link CostoDeSuCompra#CENTAVOS} apart are one costo rounded
+     *  otherwise (16-dic-2026: RCE/04 had $11,948.09 and its five twins $11,948.10, and the correction of
+     *  one didn't reach it). */
+    static boolean igual(Dato d, Object a, Object b) {
+        if (d == Dato.COSTO && a instanceof BigDecimal x && b instanceof BigDecimal y && !vacio(x) && !vacio(y))
+            return x.subtract(y).abs().compareTo(CostoDeSuCompra.CENTAVOS) <= 0;
+        return igual(a, b);
+    }
+
+    /** The same name, however spaced and punctuated: «AMD A 9-9410 6G, 1 TB», «AMD A9-94106G, 1TB» and
+     *  «AIO21.5"AMD» are the IdeaCentre of factura N00046 (16-dic-2026: three of six were corrected by hand). */
+    static boolean mismoNombre(Producto a, Producto b) {
         return nombre(a).equals(nombre(b));
     }
 
     private static String nombre(Producto p) {
-        return sinAcentos(Objects.requireNonNullElse(p.getNombre(), ""));
+        return sinAcentos(Objects.requireNonNullElse(p.getNombre(), "")).replace(" ", "");
     }
 
     private static String sinAcentos(String s) {

@@ -207,10 +207,11 @@ class TutorialGuiasTest extends ApplicationTest {
      *  16-dic-2026 (1.0.68): the labels always with their número, for everybody; «La ficha del bien, por
      *  secciones» goes to the guides. */
     @Test
-    void lasNovedades_de1068_patrimonioYLasAreasVenLoSuyo() {
-        assertEquals("1.0.68", TutorialGuias.VERSION_NOVEDADES);
+    void lasNovedades_de1069_patrimonioYLasAreasVenLoSuyo() {
+        assertEquals("1.0.69", TutorialGuias.VERSION_NOVEDADES);
         entrarComo(Rol.ADMIN);
-        assertEquals(List.of("Las etiquetas, siempre con su número", "Darlo de baja desde el aviso del área", "Claves SIACOR desde su Excel", "Si un bien no se puede transferir, no se pierde",
+        assertEquals(List.of("Varias claves SIACOR en un bien", "El costo corregido, a todos los iguales de su factura",
+                "Las etiquetas, siempre con su número", "Darlo de baja desde el aviso del área", "Claves SIACOR desde su Excel", "Si un bien no se puede transferir, no se pierde",
                 "Más etiquetas en cada hoja", "Las áreas imprimen sus resguardos y etiquetas"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList());
         assertEquals(List.of("La versión nueva, a la vista", "Una clave SIACOR, un solo bien", "Qué versión tiene cada área",
@@ -218,7 +219,8 @@ class TutorialGuiasTest extends ApplicationTest {
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo())).map(TutorialGuias.Paso::title).toList().subList(0, 6));
         assertTrue(TutorialGuias.novedades().pasos().size() <= 16, "" + TutorialGuias.novedades().pasos().size());
         String texto = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
-        for (String dice : List.of("vuelve solo a «Sin etiqueta»", "«Darlo de baja»", "«Sacar a Excel»", "«Claves SIACOR desde su Excel…»", "«Poner»", "«Deshacer»", "resguardo de antes",
+        for (String dice : List.of("5110130109I a 5110130148I", "«Lo mismo para la factura»", "ya buscada",
+                "vuelve solo a «Sin etiqueta»", "«Darlo de baja»", "«Sacar a Excel»", "«Claves SIACOR desde su Excel…»", "«Poner»", "«Deshacer»", "resguardo de antes",
                 "«¿Dónde empiezo?»", "«Seguir en esa hoja»", "«Imprimir etiquetas oficiales (PDF)»", "«Resguardo»",
                 "«Actualizar ahora»", "«Pasársela a este»", "«Clave SIACOR repetida»", "«Errores de equipos»",
                 "«SIACOR: todos»", "«Avisarles»"))
@@ -227,7 +229,7 @@ class TutorialGuiasTest extends ApplicationTest {
             .reduce("", (a, b) -> a + "\n" + b);
         for (String sigue : List.of("«Elegir el archivo de Patrimonio…»", "«Equipos por cuenta»", "«Claves SIACOR desde su Excel…»",
                 "sigue en su resguardo de antes", "«Sin entrega física»", "también sale «Darlo de baja»",
-                "su detalle va por secciones"))
+                "su detalle va por secciones", "«¿Este bien es de tu área?»", "«Actividad reciente»"))
             assertTrue(guias.contains(sigue), "en las guías (F2): " + sigue);
         for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
             entrarComo(rol);
@@ -247,6 +249,9 @@ class TutorialGuiasTest extends ApplicationTest {
                 assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
             assertTrue(deArea.contains("«Agregar mantenimiento»"), rol.name());
             assertTrue(deArea.contains("«Se dio de baja»") && deArea.contains("«No lo encuentro»"), rol.name());
+            assertTrue(deArea.contains("la lista de las áreas"), rol.name());
+            for (String noEsSuyo : List.of("5110130109I", "«Lo mismo para la factura»"))
+                assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
             assertFalse(deArea.contains("2,982"), rol + ": la revisión de todas las etiquetas es de Patrimonio");
             String guiasDeArea = TutorialGuias.disponibles().stream().flatMap(x -> x.pasos().stream())
                 .flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);

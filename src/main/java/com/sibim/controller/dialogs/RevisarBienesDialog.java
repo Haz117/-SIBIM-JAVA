@@ -583,8 +583,10 @@ public final class RevisarBienesDialog {
     /** Patrimonio, on an aviso «No es del área»: move it, send it back, or look at its ficha. */
     private Node celdaAtender(Producto p) {
         if (!p.isObservadoPorArea()) return new Region();
+        String laTiene = areaQueLoTiene(p);
         Button aOtra = boton("Pasar a otra área", "mdi2s-swap-horizontal", "revisar-pasar",
-            "Está en otra área: se transfiere con su número y su resguardo nuevos, y esa área lo revisa");
+            (laTiene != null ? "Según el área, lo tiene " + laTiene + ": se abre Transferir con ella ya buscada. " : "Está en otra área: ")
+                + "Se transfiere con su número y su resguardo nuevos, y esa área lo revisa");
         aOtra.setOnAction(e -> pasarAOtraArea(List.of(p)));
         Button suyo = boton("Es suyo", "mdi2k-keyboard-return", "revisar-es-suyo",
             "Regresarlo a «Por revisar» de " + Objects.requireNonNullElse(p.getArea(), "su área") + ", con lo que le quieras decir");
@@ -730,9 +732,21 @@ public final class RevisarBienesDialog {
         String nota = bienes.size() == 1 ? bienes.get(0).getRevisionAreaNota() : null;
         String motivo = (area != null ? "Aviso de " + area : "Aviso de las áreas") + ": "
             + (nota != null && !nota.isBlank() ? nota.trim() : bienes.size() == 1 ? "no es suyo" : "no son suyos");
+        // The área it named, already searched on the board; of several, the one all of them name.
+        Set<String> nombradas = new HashSet<>();
+        bienes.forEach(b -> nombradas.add(areaQueLoTiene(b)));
+        String destino = nombradas.size() == 1 ? nombradas.iterator().next() : null;
         TransferenciaArrastreDialog.show(inventario.isEmpty() ? new ArrayList<>(todos) : inventario,
-            bienes.stream().map(Producto::getId).toList(), motivo, () -> cambio = true);
+            bienes.stream().map(Producto::getId).toList(), motivo, destino, () -> cambio = true);
         cargar();
+    }
+
+    /** The área that has it according to the aviso of its área («Lo tiene otra área: DEPORTES»), if the
+     *  aviso names one and it is not its own; null if not. */
+    static String areaQueLoTiene(Producto p) {
+        if (p == null || !p.isObservadoPorArea()) return null;
+        String a = com.sibim.util.AreaNombrada.en(p.getRevisionAreaNota(), com.sibim.config.Areas.getAllAreaNames());
+        return a == null || a.equals(p.getArea()) ? null : a;
     }
 
     /** The área of all of them, or null when they are from several. */
@@ -777,14 +791,38 @@ public final class RevisarBienesDialog {
         editor.setPrefColumnCount(36);
         // The three answers the áreas wrote most (16-dic-2026), one click each; the text stays editable
         // to add the year, the área or where it went.
+        // «Lo tiene otra área»: which one, from the list, so Patrimonio knows where to pass it
+        // (16-dic-2026: «DEPORTES», «Planeacion»); writing it stays possible.
+        ComboBox<String> cual = new ComboBox<>();
+        cual.setId("otraAreaNota");
+        cual.getItems().setAll(com.sibim.config.Areas.getAllAreaNames().stream().sorted().toList());
+        com.sibim.controller.FiltroArea.conIconos(cual);
+        com.sibim.util.FiltroEscribible.instalar(cual, "¿Cuál área? Escribe o elige");
+        cual.setMaxWidth(Double.MAX_VALUE);
+        cual.setAccessibleText("Área que lo tiene");
+        cual.setVisible(false);
+        cual.setManaged(false);
+        cual.valueProperty().addListener((o, a, area) -> {
+            if (area == null || area.isBlank()) return;
+            String t = "Lo tiene otra área: " + area;
+            editor.setText(t);
+            editor.positionCaret(t.length());
+        });
+        Button otraArea = motivoRapido("Lo tiene otra área", "mdi2s-swap-horizontal", "Lo tiene otra área: ", editor);
+        otraArea.addEventHandler(javafx.event.ActionEvent.ACTION, e -> {
+            cual.setVisible(true);
+            cual.setManaged(true);
+            if (d.getDialogPane().getScene() != null) d.getDialogPane().getScene().getWindow().sizeToScene();
+            Platform.runLater(cual::requestFocus);
+        });
         HBox rapidas = new HBox(6,
             motivoRapido("Se dio de baja", "mdi2d-delete-outline", "Se dio de baja", editor),
-            motivoRapido("Lo tiene otra área", "mdi2s-swap-horizontal", "Lo tiene otra área: ", editor),
+            otraArea,
             motivoRapido("No lo encuentro", "mdi2m-magnify", "No lo encuentro en la oficina", editor));
         rapidas.setAlignment(Pos.CENTER_LEFT);
         Label pregunta = new Label("¿Por qué? (Patrimonio lo revisa)");
         pregunta.setLabelFor(editor);
-        VBox contenido = new VBox(8, pregunta, rapidas, editor);
+        VBox contenido = new VBox(8, pregunta, rapidas, cual, editor);
         // Inline: the content of a dialog takes the stylesheet's padding over setPadding.
         contenido.setStyle("-fx-padding: 14 22 8 22;");
         d.getDialogPane().setContent(contenido);

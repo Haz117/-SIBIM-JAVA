@@ -112,7 +112,7 @@ public final class ProductosCeldas {
                 for (javafx.scene.Node x : new javafx.scene.Node[]{barras, codigo}) { x.setVisible(hayCodigo); x.setManaged(hayCodigo); }
                 String d = detalle(p, conPiezas);
                 if (conSiacor.getAsBoolean() && p.getClaveSiacor() != null && !p.getClaveSiacor().isBlank())
-                    d = "SIACOR " + p.getClaveSiacor().trim() + (d.isEmpty() ? "" : " · " + d);
+                    d = "SIACOR " + com.sibim.util.ClavesSiacor.resumen(p.getClaveSiacor()) + (d.isEmpty() ? "" : " · " + d);
                 detalle.setText(d.isEmpty() ? "" : (hayCodigo ? "· " : "") + d);
                 boolean dos = hayCodigo || !d.isEmpty();
                 linea2.setVisible(dos);

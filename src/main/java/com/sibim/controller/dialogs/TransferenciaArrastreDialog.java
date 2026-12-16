@@ -98,9 +98,14 @@ public final class TransferenciaArrastreDialog {
      *  aviso «no es nuestro» says why it goes (RevisarBienesDialog, 9-nov-2026). */
     private final String motivoSugerido;
 
-    private TransferenciaArrastreDialog(Runnable alTransferir, String motivoSugerido) {
+    /** The área the aviso says has it (16-dic-2026: «Lo tiene otra área: DEPORTES»): the board opens
+     *  searched for it. Null for none. */
+    private final String destinoSugerido;
+
+    private TransferenciaArrastreDialog(Runnable alTransferir, String motivoSugerido, String destinoSugerido) {
         this.alTransferir = alTransferir;
         this.motivoSugerido = motivoSugerido == null || motivoSugerido.isBlank() ? null : motivoSugerido.trim();
+        this.destinoSugerido = destinoSugerido == null || destinoSugerido.isBlank() ? null : destinoSugerido;
     }
 
     /** @param alTransferir run after each batch, to refresh the screen behind */
@@ -116,7 +121,13 @@ public final class TransferenciaArrastreDialog {
 
     /** @param motivo written in for the first transfer, to change if wanted (null for none) */
     public static void show(List<Producto> productos, List<String> preseleccion, String motivo, Runnable alTransferir) {
-        new TransferenciaArrastreDialog(alTransferir, motivo).abrir(productos, preseleccion);
+        show(productos, preseleccion, motivo, null, alTransferir);
+    }
+
+    /** @param destino the área that receives them, already searched on the board (null for none) */
+    public static void show(List<Producto> productos, List<String> preseleccion, String motivo, String destino,
+                            Runnable alTransferir) {
+        new TransferenciaArrastreDialog(alTransferir, motivo, destino).abrir(productos, preseleccion);
     }
 
     private void abrir(List<Producto> productos, List<String> preseleccion) {
@@ -303,6 +314,7 @@ public final class TransferenciaArrastreDialog {
         }
         mostrarPasos();
         cargarResguardos();
+        if (destinoSugerido != null) buscarArea.setText(destinoSugerido);
         dialog.showAndWait();
     }
 

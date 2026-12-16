@@ -102,6 +102,17 @@ public class ProductoRepository {
     /** The clave SIACOR as {@link ProductoFiltro#claveSiacor} compares it, of the row {@code x}. */
     private static final String SIACOR_SQL = "UPPER(REGEXP_REPLACE(COALESCE(x.clave_siacor, ''), '\\s', '', 'g'))";
 
+    /** Each clave SIACOR of the row {@code x}, as {@link com.sibim.util.ClavesSiacor#lista} reads them: SIACOR's
+     *  own (ten digits and a letter), however separated or run together; any other, split where it is
+     *  separated. One bien may have several: the pieces SIACOR counts one by one (16-dic-2026). */
+    private static final String CLAVES_SQL;
+    static {
+        String junto = "UPPER(REGEXP_REPLACE(COALESCE(x.clave_siacor, ''), '[\\s,;/]', '', 'g'))";
+        CLAVES_SQL = "(CASE WHEN " + junto + " ~ '^([0-9]{10}[A-Z])+$'"
+            + " THEN regexp_split_to_array(TRIM(regexp_replace(" + junto + ", '([0-9]{10}[A-Z])', '\\1 ', 'g')), ' ')"
+            + " ELSE regexp_split_to_array(UPPER(TRIM(COALESCE(x.clave_siacor, ''))), '[\\s,;/]+') END)";
+    }
+
     /** Builds a WHERE clause (with leading space) and populates {@code params}
      *  for all server-side filter queries. */
     private static String buildFiltroWhere(ProductoFiltro f, List<Object> params) {
@@ -141,8 +152,11 @@ public class ProductoRepository {
         if (f.desdeReg() != null) { conds.add("p.created_at >= ?"); params.add(Timestamp.valueOf(f.desdeReg().atStartOfDay())); }
         if (f.hastaReg() != null) { conds.add("p.created_at < ?"); params.add(Timestamp.valueOf(f.hastaReg().plusDays(1).atStartOfDay())); }
         if (f.siacor() == ProductoFiltro.Siacor.REPETIDA)
-            conds.add(SIACOR_SQL.replace("x.", "p.") + " IN (SELECT " + SIACOR_SQL + " FROM products x WHERE x.fecha_baja IS NULL"
-                + " AND COALESCE(TRIM(x.clave_siacor), '') <> '' GROUP BY 1 HAVING COUNT(*) > 1)");
+            // A clave that two bienes in use have, alone or among the claves of a bien of several pieces.
+            conds.add("p.id IN (SELECT x.id FROM products x CROSS JOIN LATERAL unnest(" + CLAVES_SQL + ") AS c(clave)"
+                + " WHERE x.fecha_baja IS NULL AND c.clave <> '' AND c.clave IN (SELECT c2.clave FROM products y"
+                + " CROSS JOIN LATERAL unnest(" + CLAVES_SQL.replace("x.", "y.") + ") AS c2(clave)"
+                + " WHERE y.fecha_baja IS NULL AND c2.clave <> '' GROUP BY c2.clave HAVING COUNT(DISTINCT y.id) > 1))");
         else if (f.siacor() != null)
             conds.add("COALESCE(TRIM(p.clave_siacor), '') " + (f.siacor() == ProductoFiltro.Siacor.CON_CLAVE ? "<>" : "=") + " ''");
         if (f.pendiente() != null) conds.add(condicion(f.pendiente()));
@@ -496,7 +510,7 @@ public class ProductoRepository {
                 || (f.siacor() == ProductoFiltro.Siacor.CON_CLAVE) == (p.getClaveSiacor() != null && !p.getClaveSiacor().isBlank()));
         if (f.siacor() == ProductoFiltro.Siacor.REPETIDA) {
             java.util.Set<String> repetidas = siacorRepetidas(all);
-            stream = stream.filter(p -> repetidas.contains(ProductoFiltro.claveSiacor(p.getClaveSiacor())));
+            stream = stream.filter(p -> com.sibim.util.ClavesSiacor.lista(p.getClaveSiacor()).stream().anyMatch(repetidas::contains));
         }
         if (f.desdeReg() != null) stream = stream.filter(p -> p.getCreadoEn() != null && !p.getCreadoEn().toLocalDate().isBefore(f.desdeReg()));
         if (f.hastaReg() != null) stream = stream.filter(p -> p.getCreadoEn() != null && !p.getCreadoEn().toLocalDate().isAfter(f.hastaReg()));
@@ -1229,31 +1243,52 @@ public class ProductoRepository {
         }
     }
 
-    /** The bien in use, other than {@code exceptoId}, that has {@code clave}; empty if none. */
+    /** The bien in use, other than {@code exceptoId}, that has {@code clave} (one clave), alone or
+     *  among its claves; empty if none. */
     public Optional<ConClaveSiacor> quienTieneClaveSiacor(String clave, String exceptoId) throws SQLException {
         String buscada = ProductoFiltro.claveSiacor(clave);
         if (buscada == null) return Optional.empty();
+        return quienTieneAlgunaClaveSiacor(List.of(buscada), exceptoId).map(ClaveDeOtro::bien);
+    }
+
+    /** A clave of {@code claves} and the bien in use, other than {@code exceptoId}, that already has it. */
+    public record ClaveDeOtro(String clave, ConClaveSiacor bien) {}
+
+    /** The first of {@code claves} (each as {@link com.sibim.util.ClavesSiacor#lista} gives it) that a bien
+     *  in use other than {@code exceptoId} has, alone or among its claves; empty if none. One query for
+     *  the 40 claves of a lote. */
+    public Optional<ClaveDeOtro> quienTieneAlgunaClaveSiacor(java.util.Collection<String> claves, String exceptoId) throws SQLException {
+        if (claves.isEmpty()) return Optional.empty();
         LocalDataStore local = DatabaseConfig.getLocalDataStore();
-        if (local != null)
-            return local.findAllProductos(null).stream()
-                .filter(p -> !p.isDadoDeBaja() && !p.getId().equals(exceptoId) && buscada.equals(ProductoFiltro.claveSiacor(p.getClaveSiacor())))
-                .findFirst().map(p -> new ConClaveSiacor(p.getId(), p.getCodigo(), p.getNombre(), p.getNumeroSerie(), p.getArea()));
-        String sql = "SELECT id, codigo, nombre, numero_serie, area FROM products x WHERE x.fecha_baja IS NULL"
-            + " AND x.id IS DISTINCT FROM ? AND " + SIACOR_SQL + " = ? ORDER BY codigo LIMIT 1";
+        if (local != null) {
+            for (Producto p : local.findAllProductos(null)) {
+                if (p.isDadoDeBaja() || p.getId().equals(exceptoId)) continue;
+                List<String> suyas = com.sibim.util.ClavesSiacor.lista(p.getClaveSiacor());
+                for (String c : claves)
+                    if (suyas.contains(c))
+                        return Optional.of(new ClaveDeOtro(c, new ConClaveSiacor(p.getId(), p.getCodigo(), p.getNombre(), p.getNumeroSerie(), p.getArea())));
+            }
+            return Optional.empty();
+        }
+        String sql = "SELECT c.clave, x.id, x.codigo, x.nombre, x.numero_serie, x.area FROM products x"
+            + " CROSS JOIN LATERAL unnest(" + CLAVES_SQL + ") AS c(clave)"
+            + " WHERE x.fecha_baja IS NULL AND x.id IS DISTINCT FROM ? AND c.clave = ANY(?) ORDER BY x.codigo, c.clave LIMIT 1";
         try (Connection c = DatabaseConfig.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, exceptoId);
-            ps.setString(2, buscada);
+            ps.setArray(2, c.createArrayOf("text", claves.toArray()));
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(new ConClaveSiacor(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)))
+                return rs.next() ? Optional.of(new ClaveDeOtro(rs.getString(1),
+                        new ConClaveSiacor(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6))))
                     : Optional.empty();
             }
         }
     }
 
-    /** The claves SIACOR that more than one bien in use has (as {@link ProductoFiltro#claveSiacor}). */
+    /** The claves SIACOR that more than one bien in use has, each one alone (a bien of several pieces
+     *  has several, {@link com.sibim.util.ClavesSiacor#lista}). */
     public static java.util.Set<String> siacorRepetidas(java.util.Collection<Producto> bienes) {
         java.util.Map<String, Long> cuantos = bienes.stream().filter(p -> !p.isDadoDeBaja())
-            .map(p -> ProductoFiltro.claveSiacor(p.getClaveSiacor())).filter(java.util.Objects::nonNull)
+            .flatMap(p -> com.sibim.util.ClavesSiacor.lista(p.getClaveSiacor()).stream())
             .collect(java.util.stream.Collectors.groupingBy(c -> c, java.util.stream.Collectors.counting()));
         return cuantos.entrySet().stream().filter(e -> e.getValue() > 1).map(java.util.Map.Entry::getKey)
             .collect(java.util.stream.Collectors.toSet());

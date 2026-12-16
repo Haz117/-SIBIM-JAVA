@@ -409,6 +409,8 @@ public class ProductoService {
         // imports and reports still read it) but always mirrors the purchase
         // price, which is what every valuation uses (Producto#getValorTotal).
         p.setPrecioVenta(p.getPrecioCompra());
+        // Its claves SIACOR as they are compared: in capitals, one space between each (16-dic-2026).
+        p.setClaveSiacor(com.sibim.util.ClavesSiacor.texto(p.getClaveSiacor()));
 
         BigDecimal prevCompra = null;
         Producto antes = null;
@@ -695,14 +697,18 @@ public class ProductoService {
             throw new ValidationException("Solo Recursos Materiales y Patrimonio puede cambiar la clave SIACOR");
         Producto p = productoRepo.findById(id)
             .orElseThrow(() -> new ValidationException("Ese bien ya no está en el inventario")).copia();
-        p.setClaveSiacor(com.sibim.repository.ProductoFiltro.claveSiacor(clave));
+        p.setClaveSiacor(com.sibim.util.ClavesSiacor.texto(clave));
         return save(p, unica);
     }
 
     /** The clave SIACOR that {@code deId} has goes to {@code aId} (15-dic-2026): first taken away
-     *  from the one that had it, so it is never on two. Each change has its line in the Auditoría. */
+     *  from the one that had it, so it is never on two. Each change has its line in the Auditoría.
+     *  A bien of several pieces keeps its other claves (16-dic-2026). */
     public Producto pasarClaveSiacor(String aId, String clave, String deId) throws SQLException, ValidationException {
-        if (deId != null && !deId.equals(aId)) cambiarClaveSiacor(deId, null, true);
+        if (deId != null && !deId.equals(aId)) {
+            String tenia = productoRepo.findById(deId).map(Producto::getClaveSiacor).orElse(null);
+            cambiarClaveSiacor(deId, com.sibim.util.ClavesSiacor.sin(tenia, clave), true);
+        }
         return cambiarClaveSiacor(aId, clave, true);
     }
 
@@ -715,12 +721,15 @@ public class ProductoService {
      *  which their serie in SIACOR's list says is not theirs). Only when it is put or changed: a
      *  bien that already shares one is saved as it is, so editing its other data never stops. */
     private void claveSiacorDeNadieMas(Producto antes, Producto p) throws SQLException, ValidationException {
-        String nueva = com.sibim.repository.ProductoFiltro.claveSiacor(p.getClaveSiacor());
-        if (nueva == null || p.isDadoDeBaja()) return;
-        if (antes != null && nueva.equals(com.sibim.repository.ProductoFiltro.claveSiacor(antes.getClaveSiacor()))) return;
-        var otro = productoRepo.quienTieneClaveSiacor(nueva, p.getId());
+        if (p.isDadoDeBaja()) return;
+        // Each one that is new on it: a bien of several pieces has one per piece (16-dic-2026).
+        java.util.List<String> tenia = antes == null ? java.util.List.of() : com.sibim.util.ClavesSiacor.lista(antes.getClaveSiacor());
+        java.util.List<String> nuevas = com.sibim.util.ClavesSiacor.lista(p.getClaveSiacor()).stream()
+            .filter(c -> !tenia.contains(c)).toList();
+        if (nuevas.isEmpty()) return;
+        var otro = productoRepo.quienTieneAlgunaClaveSiacor(nuevas, p.getId());
         if (otro.isPresent())
-            throw new ValidationException("La clave SIACOR " + nueva + " ya la tiene " + otro.get().describir()
+            throw new ValidationException("La clave SIACOR " + otro.get().clave() + " ya la tiene " + otro.get().bien().describir()
                 + ". Una clave es de un solo bien: en Bienes, clic derecho en este › «Clave SIACOR…» se la pasa");
     }
 

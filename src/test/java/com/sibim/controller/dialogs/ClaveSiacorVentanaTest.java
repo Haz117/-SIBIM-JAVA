@@ -120,4 +120,28 @@ class ClaveSiacorVentanaTest extends ApplicationTest {
         aceptar(panel);
         assertEquals(List.of("null"), guardado);
     }
+
+    /** 16-dic-2026: RMP/52, 40 sillas: the first and the last clave make the 40, and the window says so. */
+    @Test
+    void variasPiezas_laPrimeraYLaUltima() throws Exception {
+        DialogPane panel = abrir(c);
+        TextField campo = (TextField) panel.lookup("#claveSiacor");
+        Label varias = (Label) panel.lookup("#clavesVarias");
+        Label repetida = (Label) panel.lookup("#claveRepetida");
+        assertFalse(varias.isVisible(), "con una sola clave no se dice nada");
+        interact(() -> campo.setText("5110130109i a 5110130148i"));
+        assertTrue(varias.isVisible());
+        assertEquals("40 claves: 5110130109I a 5110130148I", varias.getText());
+        assertFalse(repetida.isVisible());
+        // One of them is TES/04's.
+        interact(() -> campo.setText("5110010048I 5110010049I"));
+        assertEquals("2 claves: 5110010048I y 5110010049I", varias.getText());
+        assertTrue(repetida.isVisible());
+        assertTrue(repetida.getText().startsWith("La clave 5110010049I ya la tiene TES/04"), repetida.getText());
+        interact(() -> campo.setText("5110130109I a 5110130111I"));
+        aceptar(panel);
+        assertEquals(List.of("5110130109I 5110130110I 5110130111I"), guardado);
+        assertEquals("Claves SIACOR de TES/06: 5110130109I a 5110130111I (3 claves)",
+            ClaveSiacorDialog.aviso(c, "5110130109I 5110130110I 5110130111I"));
+    }
 }

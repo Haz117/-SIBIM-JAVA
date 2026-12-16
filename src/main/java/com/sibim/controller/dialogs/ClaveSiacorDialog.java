@@ -4,6 +4,7 @@ import com.sibim.model.Producto;
 import com.sibim.service.ProductoService;
 import com.sibim.session.Permisos;
 import com.sibim.util.AppColors;
+import com.sibim.util.ClavesSiacor;
 import com.sibim.util.DialogUtil;
 import com.sibim.util.MensajeError;
 import com.sibim.util.NotificacionUtil;
@@ -15,14 +16,15 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
  * The clave SIACOR of one bien, put, corrected or taken away without opening the whole form
  * (12-dic-2026: «poder modificar el número de SIACOR»). From the ficha («Cambiar») and from the
  * right click in Bienes. If another bien already has that clave it says which one, with both series,
- * and saving passes it to this one (15-dic-2026: a clave left on two laptops). Patrimonio only.
+ * and saving passes it to this one (15-dic-2026: a clave left on two laptops). A bien of several
+ * pieces has one per piece, separated by spaces or as the first and the last (16-dic-2026: the 40
+ * of RMP/52 were typed three times). Patrimonio only.
  */
 public final class ClaveSiacorDialog {
 
@@ -69,21 +71,26 @@ public final class ClaveSiacorDialog {
 
     static String aviso(Producto p, String clave) {
         return clave == null || clave.isBlank() ? p.getCodigo() + " quedó sin clave SIACOR"
-            : "Clave SIACOR de " + p.getCodigo() + ": " + clave;
+            : (ClavesSiacor.cuantas(clave) > 1 ? "Claves SIACOR de " : "Clave SIACOR de ") + p.getCodigo() + ": " + ClavesSiacor.resumen(clave);
     }
 
-    /** As SIACOR writes it: in capitals and without spaces; null when nothing is left. */
+    /** As SIACOR writes it: in capitals, each clave once and separated by a space; null when nothing is left. */
     static String limpia(String escrita) {
-        String s = escrita == null ? "" : escrita.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
-        return s.isEmpty() ? null : s;
+        return ClavesSiacor.texto(escrita);
     }
 
-    /** The bien that already has {@code clave}, other than {@code p}; null if none. */
+    /** The bien that already has one of the claves of {@code clave}, other than {@code p}; null if none. */
     static Producto quienLaTiene(String clave, Producto p, List<Producto> todos) {
-        String buscada = limpia(clave);
-        if (buscada == null) return null;
-        return todos.stream().filter(x -> !x.getId().equals(p.getId()) && buscada.equals(limpia(x.getClaveSiacor())))
+        if (limpia(clave) == null) return null;
+        return todos.stream().filter(x -> !x.getId().equals(p.getId()) && !x.isDadoDeBaja()
+                && ClavesSiacor.enComun(clave, x.getClaveSiacor()) != null)
             .findFirst().orElse(null);
+    }
+
+    /** Under the field when there is more than one: «40 claves: 5110130109I a 5110130148I». */
+    static String cuantasTexto(String escrita) {
+        int n = ClavesSiacor.cuantas(escrita);
+        return n < 2 ? "" : n + " claves: " + ClavesSiacor.resumen(escrita).replaceAll(" \\(\\d+ claves\\)$", "");
     }
 
     /** «TES/05 · LAPTOP… · serie AB12CD3 · Tesorería Municipal»: what tells two equal bienes apart. */
@@ -96,7 +103,12 @@ public final class ClaveSiacorDialog {
 
     /** What the window says when the clave is another's: both bienes, to compare them. */
     static String repetidaTexto(Producto otro, Producto p) {
-        return "Esa clave ya la tiene " + quien(otro) + ".\nEste bien: " + quien(p) + ".\n"
+        return repetidaTexto(otro, p, null);
+    }
+
+    /** @param clave the one they share when this one has several; null to say «Esa clave» */
+    static String repetidaTexto(Producto otro, Producto p, String clave) {
+        return (clave == null ? "Esa clave" : "La clave " + clave) + " ya la tiene " + quien(otro) + ".\nEste bien: " + quien(p) + ".\n"
             + "Una clave SIACOR es de un solo bien: si es de este, «Pasársela a este» se la quita a " + otro.getCodigo()
             + ". Si no, revisa la serie en el listado de SIACOR.";
     }
@@ -118,9 +130,13 @@ public final class ClaveSiacorDialog {
         TextField campo = new TextField(tiene ? p.getClaveSiacor().trim() : "");
         campo.setId("claveSiacor");
         campo.setPromptText("Ej. 5110010049I");
+        campo.setTooltip(new Tooltip("Varias piezas: sepáralas con un espacio, o escribe la primera y la última "
+            + "(5110130109I a 5110130148I)"));
         campo.getStyleClass().add("form-input");
         campo.setAccessibleText("Clave SIACOR");
         Label ayuda = new Label("El número del bien en SIACOR, el sistema de contabilidad. No cambia su número de inventario."
+            + " Si son varias piezas con su clave cada una (sillas de un lote), sepáralas con un espacio "
+            + "o escribe la primera y la última: 5110130109I a 5110130148I."
             + (tiene ? " Si lo dejas vacío, el bien se queda sin clave." : ""));
         ayuda.getStyleClass().addAll("field-hint", "muted-sm");
         ayuda.setWrapText(true);
@@ -133,8 +149,14 @@ public final class ClaveSiacorDialog {
         repetida.setVisible(false);
         repetida.setManaged(false);
         repetida.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2a-alert-outline"));
+        Label varias = new Label();
+        varias.setId("clavesVarias");
+        varias.getStyleClass().addAll("field-hint", "muted-sm");
+        varias.setGraphic(new org.kordamp.ikonli.javafx.FontIcon("mdi2f-format-list-numbered"));
+        varias.setWrapText(true);
+        varias.setMinHeight(Region.USE_PREF_SIZE);
 
-        VBox cuerpo = new VBox(6, DialogUtil.fieldLabel("Clave SIACOR"), campo, repetida, ayuda);
+        VBox cuerpo = new VBox(6, DialogUtil.fieldLabel("Clave SIACOR"), campo, varias, repetida, ayuda);
         cuerpo.setPadding(new Insets(6, 22, 16, 22));
         dialog.getDialogPane().setContent(new VBox(10, header, cuerpo));
 
@@ -145,7 +167,12 @@ public final class ClaveSiacorDialog {
         java.util.function.Consumer<String> revisar = t -> {
             btn.setDisable(Objects.equals(limpia(t), limpia(p.getClaveSiacor())));
             Producto otro = quienLaTiene(t, p, todos);
-            repetida.setText(otro == null ? "" : repetidaTexto(otro, p));
+            String varias0 = cuantasTexto(t);
+            varias.setText(varias0);
+            varias.setVisible(!varias0.isEmpty());
+            varias.setManaged(!varias0.isEmpty());
+            repetida.setText(otro == null ? "" : repetidaTexto(otro, p,
+                ClavesSiacor.cuantas(t) > 1 ? ClavesSiacor.enComun(t, otro.getClaveSiacor()) : null));
             repetida.setVisible(otro != null);
             repetida.setManaged(otro != null);
             btn.setText(otro == null ? "Guardar" : "Pasársela a este");

@@ -177,4 +177,46 @@ class ClaveSiacorIntegrationTest extends IntegrationTestBase {
         otroDato.setNombre("LAPTOP DELL");
         assertDoesNotThrow(() -> servicio.save(otroDato));
     }
+
+    /** 16-dic-2026: RMP/52 is 40 sillas plegables with 40 claves SIACOR. Each one counts: it is found,
+     *  it repeats with another bien, it can't be put on another, and passing one leaves it the rest. */
+    @Test
+    void unBienDeVariasPiezas_tieneUnaClavePorPieza() throws Exception {
+        var servicio = new com.sibim.service.ProductoService();
+        bien("v1", "RMP/952", "5110130109I 5110130110I 5110130111I");
+        assertEquals("RMP/952", productos.quienTieneClaveSiacor("5110130110i", "otro").orElseThrow().codigo());
+        assertTrue(productos.quienTieneClaveSiacor("5110130112I", "otro").isEmpty());
+        assertTrue(productos.quienTieneClaveSiacor("5110130110I", "v1").isEmpty(), "las suyas no cuentan");
+
+        // One of its claves on another bien: both come out as repeated.
+        bien("v2", "RMP/953", "5110130110I");
+        ProductoFiltro rep = ProductoFiltro.vacio().conSiacor(ProductoFiltro.Siacor.REPETIDA);
+        assertEquals(List.of("v1", "v2"), productos.findAllFiltrado(rep).stream().map(Producto::getId).sorted().toList());
+        assertEquals(2, productos.countFiltrado(rep));
+        assertEquals(java.util.Set.of("5110130110I"), ProductoRepository.siacorRepetidas(productos.findAll(false)));
+        servicio.cambiarClaveSiacor("v2", null);
+        assertEquals(0, productos.countFiltrado(rep));
+
+        // Not on another one, alone or among others.
+        bien("v3", "RMP/954", null);
+        var e = assertThrows(com.sibim.service.ProductoService.ValidationException.class,
+            () -> servicio.cambiarClaveSiacor("v3", "5110130120I 5110130111I"));
+        assertTrue(e.getMessage().contains("La clave SIACOR 5110130111I ya la tiene RMP/952"), e.getMessage());
+
+        // The first and the last: all of them, saved one space apart.
+        servicio.cambiarClaveSiacor("v3", "5110130112i a 5110130114i");
+        assertEquals("5110130112I 5110130113I 5110130114I", productos.findById("v3").orElseThrow().getClaveSiacor());
+
+        // Run together through the form: saved separated.
+        Producto delForm = productos.findById("v2").orElseThrow();
+        delForm.setClaveSiacor("5110130115I5110130116I");
+        servicio.save(delForm);
+        assertEquals("5110130115I 5110130116I", productos.findById("v2").orElseThrow().getClaveSiacor());
+
+        // «Pasársela a este»: RMP/952 keeps the other two.
+        bien("v4", "RMP/955", null);
+        servicio.pasarClaveSiacor("v4", "5110130109I", "v1");
+        assertEquals("5110130109I", productos.findById("v4").orElseThrow().getClaveSiacor());
+        assertEquals("5110130110I 5110130111I", productos.findById("v1").orElseThrow().getClaveSiacor());
+    }
 }

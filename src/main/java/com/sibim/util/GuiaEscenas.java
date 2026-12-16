@@ -170,6 +170,9 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.69 (16-dic-2026, tarde)
+        para(GuiaEscenas::clavesDeVariasPiezas, "Varias claves SIACOR en un bien");
+        para(GuiaEscenas::costoATodaLaFactura, "El costo corregido, a todos los iguales de su factura");
         // 1.0.68 (16-dic-2026, tarde)
         para(GuiaEscenas::etiquetasSiempreAlDia, "Las etiquetas, siempre con su número");
         // 1.0.67 (16-dic-2026, tarde)
@@ -1813,6 +1816,36 @@ final class GuiaEscenas {
     // ── 1.0.68 (16-dic-2026, tarde) ───────────────────────────────────────────
 
     /** The bien goes to another área with a new número: its label no longer says it, so it is «Sin etiqueta». */
+    // ── 1.0.69 (16-dic-2026, tarde) ───────────────────────────────────────────
+
+    /** 40 sillas in one bien: the first and the last clave, and the 40 are there; none goes to another bien. */
+    private static GuiaEscena clavesDeVariasPiezas() {
+        GuiaEscena e = new GuiaEscena("un bien de 40 sillas: escribes la primera y la última clave y quedan las 40; ninguna se puede poner en otro bien");
+        e.icono(12, 4, "mdi2p-pound", 16, GUINDA);
+        e.texto(34, 4, 366, "RMP/52 · 40 SILLAS PLEGABLES", 11, true, TINTA);
+        Campo clave = e.campo(12, 28, 388, "", "Ej. 5110010049I");
+        Pieza cuantas = e.oculto(e.chip(12, 70, 282, "40 claves: 5110130109I a 5110130148I", ROSA, GUINDA_D));
+        Pieza guardar = e.oculto(e.boton(302, 68, 98, "Guardar", null, true));
+        Pieza otro = e.oculto(e.chip(12, 104, 388, "En otro bien, 5110130120I: «ya la tiene RMP/52»", AMBAR_F, AMBAR));
+        e.espera(300).escribe(clave, "5110130109I a 5110130148I").aparece(cuantas).aparece(guardar).late(guardar)
+            .clic(guardar).espera(300).aparece(otro);
+        return e;
+    }
+
+    /** The costo of one IdeaCentre corrected: its twins of the factura take it, however their name is written. */
+    private static GuiaEscena costoATodaLaFactura() {
+        GuiaEscena e = new GuiaEscena("corriges el costo de una computadora: sus iguales de la factura lo reciben, aunque su nombre esté escrito distinto o difieran en un centavo");
+        e.texto(12, 0, 388, "Lo mismo para la factura N00046 · Costo", 11, true, TINTA);
+        Fila a = e.fila(12, 20, 388, "SERM/12", "IDEA CENTRE A 9-9410 6G", "$11,948.10");
+        Fila b = e.fila(12, 48, 388, "CONT/04", "IDEA CENTRE A9-94106G", "$11,948.10");
+        Fila c = e.fila(12, 76, 388, "RCE/04", "IDEA CENTRE AIO21.5\"AMD", "$11,948.09");
+        Pieza pasar = e.oculto(e.boton(290, 106, 110, "Pasar", null, true));
+        e.espera(300).aparece(pasar).late(pasar).clic(pasar)
+            .cascada(200, () -> e.cambia(a.persona, "$17,142.86", VERDE), () -> e.cambia(b.persona, "$17,142.86", VERDE),
+                () -> e.cambia(c.persona, "$17,142.86", VERDE));
+        return e;
+    }
+
     private static GuiaEscena etiquetasSiempreAlDia() {
         GuiaEscena e = new GuiaEscena("el bien pasó a otra área con número nuevo: su etiqueta ya no sirve y vuelve a «Sin etiqueta»");
         e.caja(14, 6, 150, 84, "white", "#C0504D", 6);
