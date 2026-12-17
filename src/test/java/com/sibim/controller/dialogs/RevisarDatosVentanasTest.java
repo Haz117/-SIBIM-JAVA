@@ -720,4 +720,18 @@ class RevisarDatosVentanasTest extends ApplicationTest {
         assertFalse(tabla.getItems().contains(primero), "ya no está por revisar");
         assertEquals(segundo.getId(), tabla.getSelectionModel().getSelectedItem().getId(), "sigue en el siguiente");
     }
+
+    /** 17-dic-2026: «Sin serie» is the seventh filter; at the window's width, none of them is cut. */
+    @Test
+    void revisar_losSieteFiltrosCabenSinCortarse() throws Exception {
+        Platform.runLater(() -> RevisarBienesDialog.show(null, RevisarBienesDialog.Vista.TODOS, null));
+        DialogPane panel = abierto();
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> panel.lookupAll(".filter-chip").stream()
+            .anyMatch(n -> ((ToggleButton) n).getText().startsWith("Sin serie (")));
+        WaitForAsyncUtils.waitForFxEvents();
+        List<ToggleButton> chips = panel.lookupAll(".filter-chip").stream().map(n -> (ToggleButton) n).toList();
+        assertEquals(7, chips.size());
+        for (ToggleButton c : chips)
+            assertTrue(c.getWidth() + 0.5 >= c.prefWidth(-1), c.getText() + ": " + c.getWidth() + " < " + c.prefWidth(-1));
+    }
 }

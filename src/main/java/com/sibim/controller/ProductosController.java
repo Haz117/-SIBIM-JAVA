@@ -474,6 +474,12 @@ public class ProductosController {
             // The bienes the secretarías gave de alta, from the bell or «Por hacer» (8-dic-2026).
             case "altas"     -> Platform.runLater(() -> com.sibim.controller.dialogs.SolicitudesDialog.show(table.getScene(),
                 com.sibim.controller.dialogs.SolicitudesDialog.ALTAS, () -> { refreshing = true; loadData(); }));
+            // The marca, modelo, serie or color the áreas wrote, from the bell or «Por hacer» (17-dic-2026).
+            case "datosareas" -> Platform.runLater(() -> com.sibim.controller.dialogs.DatosDeAreasDialog.show(
+                table.getScene(), () -> { refreshing = true; loadData(); }));
+            // What an área wrote and what Patrimonio said, from its bell (17-dic-2026).
+            case "misdatos"  -> Platform.runLater(() -> com.sibim.controller.dialogs.SolicitudesDialog.show(table.getScene(),
+                com.sibim.controller.dialogs.SolicitudesDialog.DATOS, null));
             case "grupos"    -> Platform.runLater(this::onCompletarGrupos);
             case "porfactura" -> Platform.runLater(this::onCompletarFactura);
             case "seguro"    -> Platform.runLater(this::onLoSeguro);

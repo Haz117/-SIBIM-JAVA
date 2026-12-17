@@ -109,6 +109,81 @@ public final class TitularesArea {
         return out;
     }
 
+    // ── A titular who already handed over (17-dic-2026) ───────────────────────
+
+    /** The titular of {@code area} handed over all their bienes there with «Pasar a otra persona» and
+     *  is still the one the formatos print. On 17-dic-2026 Reglamentos still printed its director, who
+     *  left on 7-dic: his bienes went to one person and, two days later, to another.
+     *  @param fecha    the day the note of their resguardo says («07/12/2026»)
+     *  @param aQuien   to whom their bienes went
+     *  @param sugerido who holds them now in the área, following the hand-overs that came after (the
+     *                  same as {@code aQuien} when it stopped there); null when nobody has them there */
+    public record YaEntrego(String area, String titular, String fecha, String aQuien, String sugerido) {
+        /** «entregó sus bienes el 07/12/2026 a ANA LÓPEZ». */
+        public String texto() {
+            return "entregó sus bienes el " + fecha + " a " + aQuien;
+        }
+    }
+
+    /** What «Pasar a otra persona» writes on the cancelled resguardo (ResguardoService#pasarAOtraPersona):
+     *  «sus bienes pasaron a X en el resguardo …», or, when X already had resguardos there,
+     *  «se juntó en el resguardo … de X, que recibe los bienes de …». */
+    private static final java.util.regex.Pattern PASARON = java.util.regex.Pattern.compile(
+        "(\\d{2}/\\d{2}/\\d{4}): (?:sus bienes pasaron a (.+?) en el resguardo RSG-"
+            + "|se juntó en el resguardo RSG-[0-9-]+ de (.+?), que recibe los bienes de)");
+
+    /** The titulares with no resguardo in force in their área whose resguardo there says their bienes
+     *  went to somebody else, by área. A titular who never had a resguardo there is not one of them: the
+     *  bienes of Cultura have no resguardos at all, and nothing says its director left. */
+    public static Map<String, YaEntrego> yaEntregaron(Map<String, String> titulares,
+                                                       java.util.Collection<com.sibim.model.Resguardo> resguardos) {
+        Map<String, YaEntrego> out = new java.util.TreeMap<>();
+        titulares.forEach((area, titular) -> {
+            if (titular == null || titular.isBlank()) return;
+            if (vigente(resguardos, area, titular)) return;
+            String[] paso = entrego(resguardos, area, titular);
+            if (paso == null) return;
+            // Who has them now: the next ones may have handed them over too.
+            String ahora = paso[1];
+            java.util.Set<String> vistos = new java.util.HashSet<>(java.util.Set.of(ResguardoService.clavePersona(titular)));
+            while (ahora != null && !vigente(resguardos, area, ahora) && vistos.add(ResguardoService.clavePersona(ahora))) {
+                String[] siguiente = entrego(resguardos, area, ahora);
+                ahora = siguiente == null ? null : siguiente[1];
+            }
+            String sugerido = ahora != null && vigente(resguardos, area, ahora)
+                && !ResguardoService.mismaPersona(ahora, titular) ? ahora : null;
+            out.put(area, new YaEntrego(area, titular, paso[0], paso[1], sugerido));
+        });
+        return out;
+    }
+
+    /** Whether {@code persona} has a resguardo in force in {@code area}. */
+    private static boolean vigente(java.util.Collection<com.sibim.model.Resguardo> resguardos, String area, String persona) {
+        return resguardos.stream().anyMatch(r -> r.isActivo() && java.util.Objects.equals(r.getResguardanteArea(), area)
+            && ResguardoService.mismaPersona(r.getResguardanteNombre(), persona));
+    }
+
+    /** {day, to whom} of the last time {@code persona} handed over their bienes in {@code area}; null if never. */
+    private static String[] entrego(java.util.Collection<com.sibim.model.Resguardo> resguardos, String area, String persona) {
+        String[] ultimo = null;
+        java.time.LocalDate cuando = null;
+        for (var r : resguardos) {
+            if (r.isActivo() || !java.util.Objects.equals(r.getResguardanteArea(), area)
+                    || !ResguardoService.mismaPersona(r.getResguardanteNombre(), persona) || r.getObservaciones() == null) continue;
+            java.util.regex.Matcher m = PASARON.matcher(r.getObservaciones());
+            while (m.find()) {
+                String aQuien = (m.group(2) != null ? m.group(2) : m.group(3)).trim();
+                // The receiver's own resguardos get the same note: they didn't hand anything over.
+                if (ResguardoService.mismaPersona(aQuien, persona)) continue;
+                java.time.LocalDate f;
+                try { f = java.time.LocalDate.parse(m.group(1), java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")); }
+                catch (java.time.format.DateTimeParseException e) { continue; }
+                if (cuando == null || !f.isBefore(cuando)) { cuando = f; ultimo = new String[]{m.group(1), aQuien}; }
+            }
+        }
+        return ultimo;
+    }
+
     /** Whether the cargo says the área's own words ("DIRECTOR DE CATASTRO" for "Dirección de Catastro"). */
     static boolean nombraArea(String cargo, String area) {
         java.util.Set<String> enCargo = new java.util.HashSet<>(java.util.Arrays.asList(plano(cargo).split("[^A-Z0-9]+")));

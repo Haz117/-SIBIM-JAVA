@@ -74,6 +74,25 @@ class SolicitudesDeBajaTextosTest {
         assertEquals("Revisado", SolicitudesDialog.estadoTexto(revisada));
     }
 
+    /** 17-dic-2026: the marca or serie an área wrote, in its list with Patrimonio's answer. */
+    @Test
+    void datosDeUnArea_enEsperaPuestosYNoPuestos() {
+        Solicitud datos = new Solicitud("s", Solicitud.TIPO_DATOS, "b-1", "Laptop", "DCAT/22", "Dirección de Catastro",
+            "Ana · Catastro", null, "Ana · Catastro", null, "Marca: HP\nSerie: 8CC1234", null, Solicitud.ESTADO_PENDIENTE,
+            null, null, null, null, LocalDateTime.now());
+        assertEquals("En espera", SolicitudesDialog.estadoTexto(datos));
+        assertEquals("Datos", datos.tipoTexto());
+        assertNull(SolicitudesDialog.formatoTexto(datos));
+        String detalle = SolicitudesDialog.detalleTexto(datos);
+        assertTrue(detalle.startsWith("Dirección de Catastro · Marca: HP · Serie: 8CC1234\nEscrito por Ana · Catastro el "), detalle);
+        assertEquals("Puestos", SolicitudesDialog.estadoTexto(new Solicitud("s", Solicitud.TIPO_DATOS, "b-1", "Laptop", "DCAT/22",
+            "Dirección de Catastro", "Ana", null, "Ana", null, "Serie: 8CC1234", null, Solicitud.ESTADO_APROBADA,
+            null, "Datos puestos", "Patrimonio", LocalDateTime.now(), LocalDateTime.now())));
+        assertEquals("No se pusieron", SolicitudesDialog.estadoTexto(new Solicitud("s", Solicitud.TIPO_DATOS, "b-1", "Laptop", "DCAT/22",
+            "Dirección de Catastro", "Ana", null, "Ana", null, "Serie: 8CC1234", null, Solicitud.ESTADO_RECHAZADA,
+            "Es la del cargador", null, "Patrimonio", LocalDateTime.now(), LocalDateTime.now())));
+    }
+
     private static Solicitud conFormato(Solicitud s) {
         return new Solicitud(s.id(), s.tipo(), s.productoId(), s.productoNombre(), s.productoCodigo(), s.area(),
             s.solicitante(), s.areaDestino(), s.responsable(), s.cargo(), s.motivo(), s.fechaDevolucion(), s.estado(),

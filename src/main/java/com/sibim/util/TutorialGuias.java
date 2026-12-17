@@ -63,7 +63,7 @@ final class TutorialGuias {
      *  version that only fixes things (1.0.23) would open the same steps
      *  again, now labelled as new. Move it when {@link #novedades()} gets new
      *  steps. */
-    public static final String VERSION_NOVEDADES = "1.0.69";
+    public static final String VERSION_NOVEDADES = "1.0.70";
 
     /** Goes to the screen and opens one of its windows (read by its controller on loading). */
     private static Runnable abrir(String vista, String accion) {
@@ -147,9 +147,16 @@ final class TutorialGuias {
                 "Cada paso de las guías (F2) trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Nada se guarda hasta que tú lo confirmas dentro de cada ventana",
                 "Lo de versiones anteriores está en las guías (F2), por tema"));
-            // 16-dic-2026 (tarde): 1.0.69, the 40 claves of one bien, and the costo corrected for its whole factura.
+            // 17-dic-2026: 1.0.70, the datos the áreas write, the titular who hands over his bienes and who uses
+            // the administrator's account.
+            p.add(probar(datosDeLasAreas(), "Ver los datos de las áreas", abrir("productos", "datosareas")));
+            p.add(probar(titularQueEntrega(), "Abrir «Datos de los formatos»", abrir("configuracion", "titulares")));
+            p.add(quienUsaLaCuenta());
+            // 16-dic-2026 (tarde): 1.0.69 (never published), the 40 claves of one bien, and the costo corrected for
+            // its whole factura.
             p.add(probar(clavesDeVariasPiezas(), "Abrir Bienes", ir("productos")));
             p.add(probar(costoATodaLaFactura(), "Abrir Bienes", ir("productos")));
+            int deEstaVersion = p.size();
             // 16-dic-2026 (tarde): 1.0.68, the labels always with their número, modelo and serie.
             p.add(probar(etiquetasSiempreAlDia(true), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
             // 16-dic-2026 (tarde): 1.0.67, the baja from the área's aviso and the claves still to put, to Excel.
@@ -161,16 +168,14 @@ final class TutorialGuias {
             // resguardos»; 1.0.65, «las etiquetas a los directores y secretarios». Patrimonio's PCs have 1.0.61: new too.
             p.add(probar(masEtiquetasPorHoja(), "Abrir Etiquetas por área", abrir("productos", "etiquetas")));
             p.add(lasAreasImprimenSuResguardo(true));
-            int deEstaVersion = p.size();
             // 15-dic-2026: 1.0.63.
             p.add(versionNuevaALaVista(true));
             p.add(probar(unaClaveUnBien(), "Abrir Bienes", ir("productos")));
             p.add(probar(versionDeCadaArea(), "Abrir el Organigrama", abrir("organigrama", "avance")));
             // 14-dic-2026: 1.0.62.
             p.add(probar(buscarMasFacil(true), "Abrir Bienes", ir("productos")));
-            p.add(probar(conOSinSiacor(), "Abrir Bienes", ir("productos")));
-            p.add(probar(avisarALasAreas(), "Abrir el Organigrama", abrir("organigrama", "avance")));
-            p.add(probar(facturasConSuPdf(), "Leer las facturas", abrir("productos", "facturascarpeta")));
+            // The rest of 1.0.62 (with or without clave SIACOR, «Avisarles», the facturas of a folder) went to
+            // «Pantallas más claras» (F2) with 1.0.70: at most 16 steps.
             // 1.0.60 (the áreas answer when they update a bien; Inicio and Alertas say more) went to «Pantallas
             // más claras» (F2) with 1.0.69: at most 16 steps.
             // 11-dic-2026: 1.0.53 to 1.0.57 (none of them had Novedades of their own). The connection of each PC
@@ -179,7 +184,8 @@ final class TutorialGuias {
             // «La ficha del bien, por secciones» (1.0.55) with 1.0.68: at most 16 steps.
             // 1.0.50 and 1.0.51 (the forms, the factura in PDF, erasing a bien registered by mistake and the
             // clave SIACOR) went to the guides, F2: at most 16 steps.
-            // What is new (1.0.64 to 1.0.68) and what came from 1.0.60 to 1.0.63; the rest is in the guides (F2).
+            // What is new (1.0.70, and 1.0.69 that was never published) and what came from 1.0.62 to 1.0.68; the
+            // rest is in the guides (F2).
             enGrupo(p, 1, deEstaVersion, NUEVO);
             enGrupo(p, deEstaVersion, p.size(), ANTERIOR);
         } else {
@@ -188,13 +194,15 @@ final class TutorialGuias {
                 "Lo de antes está en las guías (F2): «Las pantallas, más claras» y «Mantener al día los bienes de mi área»",
                 "Cada paso de las guías trae una animación que lo enseña; el botón de su esquina la pausa o la repite",
                 "Cada paso te lleva a la pantalla y marca dónde está"));
+            // 17-dic-2026: 1.0.70, the marca, modelo, serie and color, for Patrimonio to put.
+            p.add(probar(escribeLaMarcaYLaSerie(), "Abrir Bienes", ir("productos")));
+            int deEstaVersionArea = p.size();
             // 16-dic-2026 (tarde): 1.0.68 and 1.0.67.
             p.add(probar(etiquetasSiempreAlDia(false), "Imprimir etiquetas", abrir("productos", "etiquetas")));
             p.add(probar(noEsDeMiAreaDeUnClic(), "Abrir Bienes", ir("productos")));
             // 15-dic-2026 (tarde): 1.0.64 and 1.0.65 (1.0.64 was never published).
             p.add(probar(lasAreasImprimenSuResguardo(false), "Abrir Inicio", ir("dashboard")));
             p.add(probar(imprimeTusEtiquetas(), "Imprimir etiquetas", abrir("productos", "etiquetas")));
-            int deEstaVersionArea = p.size();
             // 15-dic-2026: 1.0.63.
             p.add(versionNuevaALaVista(false));
             p.add(tuNombreYaEscrito());
@@ -203,8 +211,8 @@ final class TutorialGuias {
             // 12-dic-2026: 1.0.60.
             p.add(probar(contestarAlActualizar(false), "Abrir Bienes", ir("productos")));
             p.add(probar(inicioYAlertas(false), "Abrir Alertas", ir("alertas")));
-            // 11-dic-2026: 1.0.55 to 1.0.57.
-            p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
+            // 11-dic-2026: 1.0.55 to 1.0.57 (the maintenance of its bienes) went to «Las pantallas, más claras»
+            // with 1.0.70: at most 12 steps.
             // «La ficha del bien, por secciones» (1.0.55) went to «Las pantallas, más claras» with 1.0.68.
             // 1.0.50 and 1.0.51 (the forms, the factura in PDF and the clave SIACOR) went to «Las pantallas,
             // más claras», F2: at most 12 steps.
@@ -226,6 +234,8 @@ final class TutorialGuias {
      *  Patrimonio's screens: «Abrir Movimientos» did nothing (12-dic-2026). */
     private static Guia pantallasDeLasAreas() {
         List<Paso> p = new ArrayList<>();
+        // In their Novedades until 1.0.69.
+        p.add(probar(mantenimientoDeTusBienes(), "Abrir Bienes", ir("productos")));
         // In their Novedades until 1.0.67.
         p.add(probar(fichaPorSecciones(false), "Abrir Bienes", ir("productos")));
         // 9-dic-2026 and 10-dic-2026: 1.0.50 and 1.0.51; in their Novedades until 1.0.63 and 1.0.64.
@@ -352,6 +362,46 @@ final class TutorialGuias {
             "Revisa y «Poner»: se guarda en ese bien y ya no se ofrece para otra clave. «Claras» son las de su misma serie o su número de antes, y nada más se le parece tanto",
             "Si su serie es otra, lo dice y nunca sale como clara. Al cerrar, «Deshacer» quita todas las que pusiste",
             "«Sacar a Excel» (1.0.67): las que faltan, con lo que dice SIACOR y el bien que más se parece; las «Sin parecido» son las que hay que ir a buscar");
+    }
+
+    // ── 1.0.70 (17-dic-2026) ──────────────────────────────────────────────────
+
+    /** 17-dic-2026: 1,292 bienes without marca and 1,595 without serie, typed by Patrimonio one at a time
+     *  (287 colores in December), while the áreas, who have them in front of them, couldn't write them. */
+    private static Paso datosDeLasAreas() {
+        return paso("mdi2t-tag-text-outline", GUINDA, GUINDA_D, "La marca y la serie que escriben las áreas", "dashboard", null,
+            "Las áreas ya escriben la marca, el modelo, la serie y el color de sus bienes en «Actualizar datos»: los tienen enfrente",
+            "El bien no cambia hasta que tú decides: te llega en la campana y en Inicio › Por hacer › «Ponerlos»",
+            "Ves lo que tiene y lo que escribió el área («Serie: — → 8CC1234»); «Poner los datos» lo guarda y queda en la Auditoría",
+            "En «Revisar los bienes de las áreas», «Sin serie» enseña los equipos que no la tienen (los muebles no cuentan)",
+            "«No» pide el motivo, y el área lo lee al volver a abrir el bien; «Poner todos», para la lista entera");
+    }
+
+    /** Reglamentos kept as titular the one who handed over his bienes on 7-dic-2026: the formats still said him. */
+    private static Paso titularQueEntrega() {
+        return paso("mdi2a-account-arrow-right-outline", GUINDA, GUINDA_D, "Cuando el titular entrega sus bienes", "configuracion", null,
+            "Al pasar todos los bienes del titular de un área a otra persona (Resguardos › «Pasar todo a otra persona»), sale marcada «Desde hoy … es titular de …»",
+            "Así los formatos y los resguardos salen con el nombre nuevo; si no es así, quita la casilla",
+            "Si un titular ya entregó sus bienes y sigue en los formatos, Inicio › Por hacer › «Cambiar titular» te lo dice",
+            "En «Datos de los formatos», junto a su nombre: a quién y cuándo los entregó, y «Poner a …» de un clic");
+    }
+
+    /** Patrimonio's PCs entered with one account: the Auditoría said «Administrador del Sistema» for every change. */
+    private static Paso quienUsaLaCuenta() {
+        return paso("mdi2a-account-edit-outline", GUINDA, GUINDA_D, "Quién usa la cuenta de Patrimonio", "dashboard", null,
+            "Si la cuenta de administrador se usó en dos o más computadoras este mes, al entrar pregunta tu nombre, como las cuentas de las áreas",
+            "Tu nombre ya sale escrito: solo das «Aceptar»",
+            "La Auditoría dice quién hizo cada cambio, no solo «Administrador del Sistema»",
+            "Si alguien más se sienta sin cerrar la sesión: menú de tu nombre › «Cambiar quién usa la cuenta…»");
+    }
+
+    /** The áreas' side of {@link #datosDeLasAreas}. */
+    private static Paso escribeLaMarcaYLaSerie() {
+        return paso("mdi2t-tag-text-outline", VERDE, VERDE_D, "Escribe la marca y la serie de tus bienes", "productos", null,
+            "En «Actualizar datos» (y en «Completar» de «Revisar mis bienes») ya están la marca, el modelo, la serie y el color",
+            "Si falta o está mal, escríbelo como viene en el equipo: le llega a Patrimonio para ponerlo",
+            "En «Revisar mis bienes», «Sin serie» enseña tus equipos, vehículos y herramientas que no la tienen (los muebles no cuentan)",
+            "Mientras lo revisa, el bien dice lo de antes; si no lo pone, la campana y el bien te dicen por qué");
     }
 
     // ── 1.0.69 (16-dic-2026, tarde) ───────────────────────────────────────────
@@ -919,6 +969,10 @@ final class TutorialGuias {
             // In the Novedades until 1.0.66 and 1.0.67.
             p.add(probar(sinEntregaFisica(), "Abrir «Por recibir»", porRecibir()));
             p.add(probar(fichaPorSecciones(true), "Abrir Bienes", ir("productos")));
+            // In the Novedades until 1.0.69.
+            p.add(probar(conOSinSiacor(), "Abrir Bienes", ir("productos")));
+            p.add(probar(avisarALasAreas(), "Abrir el Organigrama", abrir("organigrama", "avance")));
+            p.add(probar(facturasConSuPdf(), "Leer las facturas", abrir("productos", "facturascarpeta")));
             // In the Novedades until 1.0.68.
             p.add(probar(contestarAlActualizar(true), "Abrir el Organigrama", ir("organigrama")));
             p.add(probar(inicioYAlertas(true), "Abrir Alertas", ir("alertas")));
@@ -1638,6 +1692,7 @@ final class TutorialGuias {
                 "Selecciona el bien y «Actualizar datos» (Ctrl+E)",
                 "Arriba contestas si es de tu área: al guardar queda revisado, aunque no cambies nada más",
                 "Cambias ubicación, estado físico, descripción y fotos",
+                "La marca, el modelo, la serie y el color: si faltan o están mal, escríbelos como vienen en el equipo y Patrimonio los pone",
                 com.sibim.session.Permisos.daDeAltaBienes()
                     ? "Un bien que llegó nuevo lo das de alta tú (guía «Dar de alta un bien nuevo»); dar de baja y los movimientos los hace Patrimonio"
                     : "Un bien nuevo lo dan de alta Patrimonio o tu secretaría; dar de baja y los movimientos los hace Patrimonio")),

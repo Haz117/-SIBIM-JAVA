@@ -46,6 +46,20 @@ class BajasSolicitudesAvisoTest {
         assertEquals(2, con.get(0).cantidad());
     }
 
+    /** 17-dic-2026: the marca, modelo, serie or color the áreas wrote, in «Atiende primero» after the altas;
+     *  the titulares who handed over their bienes, with what is still to capture. */
+    @Test
+    void porHacer_losDatosQueEscribieronLasAreas_yLosTitulares() {
+        var resto = List.of(new com.sibim.service.CalidadDatosService.PorHacer(5, "bienes sin foto", "Completar datos", "productos", "completar:FOTO"));
+        assertSame(resto, PorHacerPanel.conDatos(0, resto));
+        var con = PorHacerPanel.conAltas(1, PorHacerPanel.conDatos(2, resto));
+        assertEquals(List.of("altas", "datosareas", "completar:FOTO"), con.stream().map(p -> p.abrir()).toList());
+        assertEquals("Ponerlos", con.get(1).accion());
+        assertEquals(PorHacerPanel.Grupo.PRIMERO, PorHacerPanel.grupo(con.get(1)));
+        assertEquals(PorHacerPanel.Grupo.CAPTURA, PorHacerPanel.grupo(
+            new com.sibim.service.CalidadDatosService.PorHacer(1, "titular", "Cambiar titular", "configuracion", "titulares")));
+    }
+
     /** 8-dic-2026: the bienes the secretarías gave de alta, in «Atiende primero» after the bajas. */
     @Test
     void porHacer_losBienesNuevosDeLasSecretarias() {

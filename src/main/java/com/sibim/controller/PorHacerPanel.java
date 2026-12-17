@@ -31,7 +31,8 @@ import java.util.Set;
 final class PorHacerPanel {
 
     private record Datos(List<Producto> bienes, List<Resguardo> resguardos, Set<String> distintas, Map<String, String> config,
-                         int solicitudesBaja, int altas, int pcsAtrasadas, int separaciones, int areasSinEntrar) {}
+                         int solicitudesBaja, int altas, int datosAreas, int pcsAtrasadas, int separaciones,
+                         int areasSinEntrar) {}
 
     private final VBox seccion;
 
@@ -44,11 +45,11 @@ final class PorHacerPanel {
             () -> {
                 List<Producto> bienes = new ProductoService().getAll();
                 Datos d = new Datos(bienes, new ResguardoService().getAll(),
-                    calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), altas(), pcsAtrasadas(),
+                    calidad.personasDistintas(), new ConfiguracionRepository().findAll(), solicitudesBaja(), altas(), datosAreas(), pcsAtrasadas(),
                     separacionesPorCerrar(), areasSinEntrar(bienes));
                 return conEquipos(d.pcsAtrasadas(), conAreas(d.areasSinEntrar(), conSeparaciones(d.separaciones(),
-                    conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(),
-                        CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config()))))));
+                    conSolicitudes(d.solicitudesBaja(), conAltas(d.altas(), conDatos(d.datosAreas(),
+                        CalidadDatosService.porHacer(d.bienes(), d.resguardos(), d.distintas(), d.config())))))));
             },
             this::pintar,
             e -> { /* It is a shortcut: without it, Inicio is what it was. */ });
@@ -68,6 +69,16 @@ final class PorHacerPanel {
     private static int altas() {
         try {
             return new com.sibim.service.SolicitudService().countPendientes(com.sibim.model.Solicitud.TIPO_ALTA);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** The bienes whose marca, modelo, serie or color an área wrote (17-dic-2026); 0 offline, in the
+     *  demo or if they can't be counted. */
+    private static int datosAreas() {
+        try {
+            return new com.sibim.service.SolicitudService().bienesConDatosPorPoner();
         } catch (Exception e) {
             return 0;
         }
@@ -145,6 +156,17 @@ final class PorHacerPanel {
         List<PorHacer> todo = new java.util.ArrayList<>();
         todo.add(new PorHacer(n, n == 1 ? "bien nuevo de una secretaría por revisar" : "bienes nuevos de las secretarías por revisar",
             "Revisarlos", "productos", "altas"));
+        todo.addAll(resto);
+        return todo;
+    }
+
+    /** What an área wrote of a bien it has (17-dic-2026): one click and it is on the bien. */
+    static List<PorHacer> conDatos(int n, List<PorHacer> resto) {
+        if (n <= 0) return resto;
+        List<PorHacer> todo = new java.util.ArrayList<>();
+        todo.add(new PorHacer(n, n == 1 ? "bien con marca, modelo, serie o color que escribió su área"
+                                        : "bienes con marca, modelo, serie o color que escribieron sus áreas",
+            "Ponerlos", "productos", "datosareas"));
         todo.addAll(resto);
         return todo;
     }
@@ -361,16 +383,16 @@ final class PorHacerPanel {
     static Grupo grupo(PorHacer p) {
         String a = p.abrir();
         // The late backup, an área waiting for an answer, bienes an área says aren't its own.
-        if (a == null || "solicitudes".equals(a) || "altas".equals(a) || "observados".equals(a)) return Grupo.PRIMERO;
-        if (a.startsWith("completar:") || Set.of("formatos", "facturascarpeta", "porfactura", "grupos", "fotoscarpeta").contains(a)) return Grupo.CAPTURA;
+        if (a == null || "solicitudes".equals(a) || "altas".equals(a) || "datosareas".equals(a) || "observados".equals(a)) return Grupo.PRIMERO;
+        if (a.startsWith("completar:") || Set.of("formatos", "titulares", "facturascarpeta", "porfactura", "grupos", "fotoscarpeta").contains(a)) return Grupo.CAPTURA;
         if (Set.of("lote", "juntar", "etiquetas", "vehiculos", "por-recibir", "equipos", "avance").contains(a)) return Grupo.SEGUIMIENTO;
         return Grupo.RAPIDO;
     }
 
     /** Inside a kind: what SIBIM does without a doubt first (the folio fiscal to its place among it,
      *  because then «misma factura» copies more), then what is reviewed. */
-    private static final List<String> ORDEN = List.of("solicitudes", "altas", "observados", "seguro", "proveedores", "mismonombre", "factura",
-        "costos", "vidaiguales", "residual", "unir", "titulos", "series", "siacorrepetidas", "facturascarpeta", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "avance", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
+    private static final List<String> ORDEN = List.of("solicitudes", "altas", "datosareas", "observados", "seguro", "proveedores", "mismonombre", "factura",
+        "costos", "vidaiguales", "residual", "unir", "titulos", "series", "siacorrepetidas", "facturascarpeta", "porfactura", "grupos", "completar:FOLIO_REVISAR", "formatos", "titulares", "avance", "por-recibir", "lote", "juntar", "etiquetas", "vehiculos", "equipos");
 
     static int orden(PorHacer p) {
         int i = p.abrir() == null ? -1 : ORDEN.indexOf(p.abrir());

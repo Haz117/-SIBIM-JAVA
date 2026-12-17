@@ -19,8 +19,11 @@ import java.util.stream.Collectors;
  *  of whoever receives, with what is going to happen said before it happens. */
 public final class PasarResguardoDialog {
 
-    /** @param temporal held only until whoever takes the post of who hands them over arrives */
-    public record Datos(String motivo, String cargo, boolean temporal) {}
+    /** @param temporal       held only until whoever takes the post of who hands them over arrives
+     *  @param cambiarTitular whoever receives becomes the área's titular in the formatos */
+    public record Datos(String motivo, String cargo, boolean temporal, boolean cambiarTitular) {
+        public Datos(String motivo, String cargo, boolean temporal) { this(motivo, cargo, temporal, false); }
+    }
 
     static final List<String> MOTIVOS = List.of("Se dio de baja", "Renuncia", "Cambio de adscripción",
         "Jubilación", "Licencia");
@@ -33,6 +36,11 @@ public final class PasarResguardoDialog {
      * @param delQueRecibe  the resguardos in force that person already has in the área
      */
     public static Optional<Datos> pedir(List<Resguardo> suyos, String aQuien, List<Resguardo> delQueRecibe) {
+        return pedir(suyos, aQuien, delQueRecibe, null);
+    }
+
+    /** @param titular the área's titular in the formatos, or null when there is none written */
+    public static Optional<Datos> pedir(List<Resguardo> suyos, String aQuien, List<Resguardo> delQueRecibe, String titular) {
         Resguardo uno = suyos.get(0);
         int bienes = suyos.stream().mapToInt(r -> r.getItems() == null ? 0 : r.getItems().size()).sum();
         String area = Objects.requireNonNullElse(uno.getResguardanteArea(), "su área");
@@ -83,6 +91,22 @@ public final class PasarResguardoDialog {
         notaTemporal.visibleProperty().bind(temporal.selectedProperty());
         notaTemporal.managedProperty().bind(temporal.selectedProperty());
 
+        // 17-dic-2026: Reglamentos printed for ten days the director who had handed over his bienes.
+        boolean esTitular = titular != null && !titular.isBlank()
+            && com.sibim.service.ResguardoService.mismaPersona(titular, uno.getResguardanteNombre());
+        CheckBox cambiarTitular = new CheckBox("Desde hoy " + aQuien + " es titular de " + area);
+        cambiarTitular.setId("cambiarTitular");
+        cambiarTitular.setWrapText(true);
+        cambiarTitular.setSelected(esTitular);
+        cambiarTitular.setVisible(esTitular);
+        cambiarTitular.setManaged(esTitular);
+        Label notaTitular = new Label(uno.getResguardanteNombre() + " es quien sale como titular del área en los formatos "
+            + "(Anexo V.4, resguardo del área, actas). Déjalo marcado si " + aQuien + " ocupa su lugar.");
+        notaTitular.getStyleClass().add("muted-sm");
+        notaTitular.setWrapText(true);
+        notaTitular.setVisible(esTitular);
+        notaTitular.setManaged(esTitular);
+
         Label lMotivo = new Label("Motivo *");
         lMotivo.setLabelFor(motivo);
         Label lCargo = new Label("Cargo de quien recibe");
@@ -95,7 +119,7 @@ public final class PasarResguardoDialog {
         motivo.valueProperty().addListener((o, a, b) -> validar.run());
         validar.run();
 
-        VBox form = new VBox(8, queSucede, lMotivo, motivo, lCargo, cargo, temporal, notaTemporal);
+        VBox form = new VBox(8, queSucede, lMotivo, motivo, lCargo, cargo, temporal, notaTemporal, cambiarTitular, notaTitular);
         form.setPadding(new Insets(16, 24, 8, 24));
         dlg.getDialogPane().setContent(new VBox(header, form));
         dlg.getDialogPane().setPrefWidth(460);
@@ -105,12 +129,14 @@ public final class PasarResguardoDialog {
         String textoJunta = queSucede.getText();
         temporal.selectedProperty().addListener((o, a, si) -> {
             cargo.setText(si ? com.sibim.service.ResguardoService.cargoDeEncargado(uno) : cargoPropio);
+            // An encargado holds them until someone arrives: the titular isn't changed unless they say so.
+            if (esTitular) cambiarTitular.setSelected(!si);
             queSucede.setText(si ? "Se cancela" + (suyos.size() == 1 ? " el resguardo " : "n los resguardos ") + folios
                 + " (quedan como se firmaron, con una nota de a quién pasaron) y se hace uno aparte a nombre de " + aQuien
                 + " como encargado, para que lo firme." : textoJunta);
         });
         dlg.setResultConverter(bt -> bt != pasar ? null
-            : new Datos(texto(motivo).trim(), cargo.getText().trim(), temporal.isSelected()));
+            : new Datos(texto(motivo).trim(), cargo.getText().trim(), temporal.isSelected(), esTitular && cambiarTitular.isSelected()));
         return dlg.showAndWait();
     }
 

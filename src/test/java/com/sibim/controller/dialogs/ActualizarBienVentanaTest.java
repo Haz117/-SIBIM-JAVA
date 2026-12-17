@@ -63,7 +63,11 @@ class ActualizarBienVentanaTest extends ApplicationTest {
     private final CompletableFuture<Optional<ActualizarBienDialog.Captura>> respuesta = new CompletableFuture<>();
 
     private DialogPane abrir(Producto p) throws Exception {
-        Platform.runLater(() -> respuesta.complete(ActualizarBienDialog.show(p, List.of(), List.of())));
+        return abrir(p, List.of());
+    }
+
+    private DialogPane abrir(Producto p, List<com.sibim.model.Solicitud> propuestas) throws Exception {
+        Platform.runLater(() -> respuesta.complete(ActualizarBienDialog.show(p, List.of(), List.of(), propuestas)));
         WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> Window.getWindows().stream().anyMatch(w -> w.getScene().getRoot() instanceof DialogPane));
         WaitForAsyncUtils.waitForFxEvents();
         return (DialogPane) Window.getWindows().stream().filter(w -> w.getScene().getRoot() instanceof DialogPane).findFirst().orElseThrow().getScene().getRoot();
@@ -72,6 +76,56 @@ class ActualizarBienVentanaTest extends ApplicationTest {
     private ActualizarBienDialog.Captura guardar(DialogPane p) throws Exception {
         Platform.runLater(((Button) p.lookupButton(ButtonType.OK))::fire);
         return respuesta.get(10, TimeUnit.SECONDS).orElseThrow();
+    }
+
+    // ── 17-dic-2026: marca, modelo, serie y color, para que Patrimonio los ponga ──
+
+    @Test
+    void escribeLaSerie_ySoloVaLoQueCambio_elBienNoCambia() throws Exception {
+        DatabaseConfig.setDemoMode(false);   // with a server: Patrimonio has to receive them
+        Producto p = bien();
+        p.setMarca("HP");
+        p.setModelo("SIN MODELO");
+        DialogPane panel = abrir(p);
+        assertEquals("HP", ((TextField) panel.lookup("#proponeMarca")).getText());
+        assertEquals("", ((TextField) panel.lookup("#proponeModelo")).getText(), "«SIN MODELO» es que falta");
+        interact(() -> ((TextField) panel.lookup("#proponeSerie")).setText(" 8cc1234 "));
+        ActualizarBienDialog.Captura c = guardar(panel);
+        assertEquals(java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.SERIE, "8CC1234"), c.datos());
+        assertNull(c.bien().getNumeroSerie(), "el bien no cambia: Patrimonio lo pone");
+    }
+
+    @Test
+    void loQueYaEnvio_seVeEnSuCampo_yNoSeVuelveAEnviar() throws Exception {
+        DatabaseConfig.setDemoMode(false);
+        var enviada = new com.sibim.model.Solicitud("s1", com.sibim.model.Solicitud.TIPO_DATOS, "b1", "ESCRITORIO", "DJ/24", AREA,
+            "Prueba", null, "Prueba", null, "Color: NOGAL", null, com.sibim.model.Solicitud.ESTADO_PENDIENTE,
+            null, null, null, null, LocalDateTime.now());
+        DialogPane panel = abrir(bien(), List.of(enviada));
+        assertEquals("NOGAL", ((TextField) panel.lookup("#proponeColor")).getText());
+        assertTrue(textos(panel).contains("Patrimonio todavía no revisa lo que enviaste"));
+        assertEquals(java.util.Map.of(), guardar(panel).datos());
+    }
+
+    @Test
+    void siPatrimonioNoLoPuso_elAreaLeePorQue() throws Exception {
+        DatabaseConfig.setDemoMode(false);
+        var rechazada = new com.sibim.model.Solicitud("s1", com.sibim.model.Solicitud.TIPO_DATOS, "b1", "ESCRITORIO", "DJ/24", AREA,
+            "Prueba", null, "Prueba", null, "Color: AZUL", null, com.sibim.model.Solicitud.ESTADO_RECHAZADA,
+            "Es gris: lo vimos en la visita", null, null, null, LocalDateTime.now());
+        DialogPane panel = abrir(bien(), List.of(rechazada));
+        assertEquals("", ((TextField) panel.lookup("#proponeColor")).getText());
+        assertTrue(textos(panel).contains("«Es gris: lo vimos en la visita»"));
+    }
+
+    @Test
+    void sinServidor_niPatrimonio_noSeOfrecen() throws Exception {
+        assertNull(abrir(bien()).lookup("#proponeSerie"), "en la demostración no hay a quién enviarlos");
+    }
+
+    private static String textos(DialogPane panel) {
+        return panel.lookupAll(".label").stream().filter(n -> n instanceof Label).map(n -> ((Label) n).getText())
+            .filter(java.util.Objects::nonNull).reduce("", (a, b) -> a + "\n" + b);
     }
 
     @Test

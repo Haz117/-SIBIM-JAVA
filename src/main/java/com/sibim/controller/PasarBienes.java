@@ -48,20 +48,46 @@ final class PasarBienes {
             .filter(r -> r.isActivo() && Objects.equals(r.getResguardanteArea(), area)
                 && !suyos.contains(r) && ResguardoService.mismaPersona(r.getResguardanteNombre(), aQuien))
             .toList();
-        PasarResguardoDialog.pedir(suyos, aQuien, delQueRecibe).ifPresent(d ->
+        // The área's titular, to offer «Desde hoy … es titular» when it is the one handing over.
+        DialogUtil.runAsync(
+            () -> com.sibim.service.TitularesArea.todos(new com.sibim.repository.ConfiguracionRepository()).get(area),
+            titular -> pedir(suyos, aQuien, delQueRecibe, titular, area, bienes, scene, alTerminar),
+            e -> pedir(suyos, aQuien, delQueRecibe, null, area, bienes, scene, alTerminar));
+    }
+
+    private static void pedir(List<Resguardo> suyos, String aQuien, List<Resguardo> delQueRecibe, String titular,
+                              String area, int bienes, Scene scene, Consumer<Resguardo> alTerminar) {
+        PasarResguardoDialog.pedir(suyos, aQuien, delQueRecibe, titular).ifPresent(d ->
             DialogUtil.runAsyncWithProgress(scene, "Pasando los bienes…",
-                () -> new ResguardoService().pasarAOtraPersona(suyos, aQuien, d.cargo(), d.motivo(), d.temporal()),
+                () -> {
+                    Resguardo nuevo = new ResguardoService().pasarAOtraPersona(suyos, aQuien, d.cargo(), d.motivo(), d.temporal());
+                    if (d.cambiarTitular()) cambiarTitular(area, titular, nuevo.getResguardanteNombre());
+                    return nuevo;
+                },
                 nuevo -> {
                     int n = nuevo.getItems() == null ? bienes : nuevo.getItems().size();
                     NotificacionUtil.exito(scene, FormatUtils.plural(n, "bien pasó", "bienes pasaron") + " a "
                         + nuevo.getResguardanteNombre() + " en el resguardo " + nuevo.getNumero()
-                        + (d.temporal() ? ", como temporales" : ""));
+                        + (d.temporal() ? ", como temporales" : "")
+                        + (d.cambiarTitular() ? "; ahora es titular de " + area : ""));
                     if (ConfirmacionUtil.elegir("Resguardo " + nuevo.getNumero(),
                             "¿Abrir el PDF para que " + nuevo.getResguardanteNombre() + " lo firme?", "Abrir el PDF", "Ahora no"))
                         FichaPersona.generarUno(nuevo, scene);
                     alTerminar.accept(nuevo);
                 },
                 e -> NotificacionUtil.error(scene, "No se pasaron los bienes: " + com.sibim.util.MensajeError.de(e))));
+    }
+
+    /** The bienes are already passed: if the titular can't be changed, the formatos still say the one
+     *  who left, which is what «Datos de los formatos» and Inicio › Por hacer then point out. */
+    private static void cambiarTitular(String area, String antes, String ahora) {
+        try {
+            com.sibim.service.TitularesArea.guardar(new com.sibim.repository.ConfiguracionRepository(), area, ahora);
+            new com.sibim.repository.AuditLogRepository().log("configuracion", com.sibim.service.TitularesArea.clave(area), area,
+                "actualizar", "Titular de " + area + ": " + antes + " → " + ahora + " (recibió sus bienes)");
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(PasarBienes.class).warn("No se cambió el titular de {}: {}", area, e.getMessage());
+        }
     }
 
     /** All a person holds: one área after another, then what is in their name without a resguardo.

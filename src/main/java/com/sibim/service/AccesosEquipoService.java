@@ -79,6 +79,29 @@ public class AccesosEquipoService {
         }
     }
 
+    /** Days within which another PC that signed in with the same account makes it a shared one. */
+    public static final int DIAS_COMPARTIDA = 30;
+
+    /** How many PCs signed in with {@code userId} in the last {@code dias} days, this one included
+     *  (17-dic-2026: Patrimonio's two PCs and this one all enter as «superusuario», and the Auditoría
+     *  said «Administrador del Sistema» for everything). 1 offline, in the demo or if it can't be told. */
+    public int equiposRecientes(String userId, int dias) {
+        if (userId == null || DatabaseConfig.isDemoMode() || DatabaseConfig.isOfflineMode()) return 1;
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT COUNT(DISTINCT equipo) FROM accesos_equipo WHERE user_id = ? AND equipo <> ? "
+                 + "AND ultimo_acceso > NOW() - (? * INTERVAL '1 day')")) {
+            ps.setString(1, userId);
+            ps.setString(2, esteEquipo());
+            ps.setInt(3, dias);
+            try (ResultSet rs = ps.executeQuery()) {
+                return 1 + (rs.next() ? rs.getInt(1) : 0);
+            }
+        } catch (SQLException e) {
+            return 1;
+        }
+    }
+
     /** A PC that last opened SIBIM with an older version than this one. */
     public record Atrasado(String equipo, String version, LocalDateTime ultimoAcceso) {}
 

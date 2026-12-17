@@ -74,14 +74,18 @@ public final class DatosFormatosDialog {
     private final Map<String, Label> marcas = new HashMap<>();
     private final Map<Seccion, ToggleButton> tarjetas = new EnumMap<>(Seccion.class);
     private final Map<String, List<Candidato>> candidatos;
+    /** 17-dic-2026: the titulares who already handed over their bienes in their área. */
+    private final Map<String, TitularesArea.YaEntrego> yaEntregaron;
     private final List<String> areas;
     private final boolean editable;
     private final Runnable alGuardar;
     private Button guardar;
 
     private DatosFormatosDialog(Map<String, String> config, Map<String, List<Candidato>> candidatos,
+                                Map<String, TitularesArea.YaEntrego> yaEntregaron,
                                 List<String> areas, boolean editable, Runnable alGuardar) {
         this.candidatos = candidatos;
+        this.yaEntregaron = yaEntregaron;
         this.areas = areas;
         this.editable = editable;
         this.alGuardar = alGuardar;
@@ -111,8 +115,14 @@ public final class DatosFormatosDialog {
     /** Opens with data already read (also what the screenshots use). */
     public static void mostrar(Map<String, String> config, List<Resguardo> resguardos, Seccion seccion, Runnable alGuardar) {
         boolean editable = !DatabaseConfig.isDemoMode() && !DatabaseConfig.isOfflineMode();
-        new DatosFormatosDialog(config, TitularesArea.candidatos(resguardos), new ArrayList<>(Areas.getAllAreaNames()),
-            editable, alGuardar).show(seccion);
+        List<String> areas = new ArrayList<>(Areas.getAllAreaNames());
+        Map<String, String> titulares = new HashMap<>();
+        for (String a : areas) {
+            String t = config.get(TitularesArea.clave(a));
+            if (t != null && !t.isBlank()) titulares.put(a, t.trim());
+        }
+        new DatosFormatosDialog(config, TitularesArea.candidatos(resguardos), TitularesArea.yaEntregaron(titulares, resguardos),
+            areas, editable, alGuardar).show(seccion);
     }
 
     private void show(Seccion inicial) {
@@ -343,11 +353,12 @@ public final class DatosFormatosDialog {
         buscar.getStyleClass().add("search-field");
         buscar.setPrefWidth(260);
         buscar.setAccessibleText("Buscar área");
-        long sinTitular = areas.stream().filter(a -> vacio(TitularesArea.clave(a))).count();
+        long sinTitular = areas.stream().filter(this::faltaTitular).count();
         ToggleButton soloFaltan = new ToggleButton("Solo las que faltan");
         soloFaltan.getStyleClass().add("filter-chip");
         soloFaltan.setSelected(sinTitular > 0 && sinTitular < areas.size());
-        Tooltip.install(soloFaltan, new Tooltip("Muestra solo las áreas sin titular (se actualiza al buscar o al volver a pulsarlo)"));
+        Tooltip.install(soloFaltan, new Tooltip("Muestra solo las áreas sin titular o cuyo titular ya entregó sus bienes "
+            + "(se actualiza al buscar o al volver a pulsarlo)"));
         HBox barra = new HBox(10, buscar, soloFaltan);
         com.sibim.util.ConIconos.campo(buscar, "mdi2m-magnify");
         barra.setAlignment(Pos.CENTER_LEFT);
@@ -374,7 +385,7 @@ public final class DatosFormatosDialog {
         Runnable pintar = () -> {
             String t = plano(buscar.getText());
             List<String> visibles = areas.stream()
-                .filter(a -> !soloFaltan.isSelected() || vacio(TitularesArea.clave(a)))
+                .filter(a -> !soloFaltan.isSelected() || faltaTitular(a))
                 .filter(a -> t.isEmpty() || plano(a).contains(t) || plano(Areas.dependenciaDe(a)).contains(t))
                 .toList();
             lista.getChildren().clear();
@@ -459,6 +470,8 @@ public final class DatosFormatosDialog {
         String clave = TitularesArea.clave(area);
         TextField campo = campo(clave, "Nombre del titular", "Titular de " + area);
         VBox derecha = new VBox(6, campoConMarca(clave, campo));
+        Node yaEntrego = yaEntrego(area, clave, campo);
+        if (yaEntrego != null) derecha.getChildren().add(yaEntrego);
         Node s = sugerencias(candidatos.getOrDefault(area, List.of()), campo, 3);
         if (s != null) derecha.getChildren().add(s);
         HBox.setHgrow(derecha, Priority.ALWAYS);
@@ -466,6 +479,40 @@ public final class DatosFormatosDialog {
         h.setAlignment(Pos.TOP_LEFT);
         h.getStyleClass().add("formatos-fila");
         return h;
+    }
+
+    /** Without a titular, or with one who already handed over their bienes there and is still written. */
+    private boolean faltaTitular(String area) {
+        String clave = TitularesArea.clave(area);
+        if (vacio(clave)) return true;
+        TextField t = campos.get(clave);
+        return yaEntregaron.containsKey(area) && t != null && t.getText().trim().equals(originales.getOrDefault(clave, ""));
+    }
+
+    /** «MARÍA LÓPEZ entregó sus bienes el 07/12/2026 a ANA RUIZ: ¿sigue siendo la titular?», with
+     *  «Poner a …» for whoever has them now; it goes away once the field says somebody else. */
+    private Node yaEntrego(String area, String clave, TextField campo) {
+        TitularesArea.YaEntrego y = yaEntregaron.get(area);
+        if (y == null) return null;
+        FontIcon icono = new FontIcon("mdi2a-alert-outline");
+        icono.getStyleClass().add("notif-item-icon-warning");
+        Label aviso = new Label(y.titular() + " " + y.texto() + ": ¿sigue en los formatos?", icono);
+        aviso.getStyleClass().add("muted-sm");
+        aviso.setWrapText(true);
+        aviso.setMinHeight(Region.USE_PREF_SIZE);
+        FlowPane f = new FlowPane(8, 6, aviso);
+        f.setAlignment(Pos.CENTER_LEFT);
+        if (y.sugerido() != null && editable) {
+            Button poner = new Button("Poner a " + y.sugerido());
+            poner.getStyleClass().add("formatos-sugerencia");
+            poner.setGraphic(new FontIcon("mdi2a-account-arrow-right-outline"));
+            poner.setTooltip(new Tooltip(y.sugerido() + " tiene hoy los bienes que eran de " + y.titular() + " en " + area));
+            poner.setOnAction(e -> { campo.setText(y.sugerido()); campo.requestFocus(); campo.end(); });
+            f.getChildren().add(poner);
+        }
+        f.visibleProperty().bind(campo.textProperty().map(t -> t.trim().equals(originales.getOrDefault(clave, ""))));
+        f.managedProperty().bind(f.visibleProperty());
+        return f;
     }
 
     // ── Fields and suggestions ────────────────────────────────────────────────

@@ -56,6 +56,9 @@ public final class RevisarBienesDialog {
         OBSERVADOS("No son del área", Producto::isObservadoPorArea),
         SIN_ETIQUETA("Sin etiqueta", p -> !p.isEtiquetado()),
         FALTAN_DATOS("Faltan datos", p -> !AvanceAreasService.conDatos(p)),
+        /** 17-dic-2026: some 500 equipos (chalecos, radios, herramientas, cómputo) without serie; the furniture
+         *  doesn't count. «Completar» takes the serie, and Patrimonio puts it. */
+        SIN_SERIE("Sin serie", com.sibim.service.PropuestaDatos::faltaSerie),
         TODOS("Todos", p -> true);
 
         final String texto;
@@ -145,6 +148,9 @@ public final class RevisarBienesDialog {
             chip.getStyleClass().add("filter-chip");
             if (v == Vista.OBSERVADOS) chip.getStyleClass().add("filter-chip-amber");
             if (v == Vista.REVISADOS) chip.getStyleClass().add("filter-chip-teal");
+            if (v == Vista.SIN_SERIE) chip.setTooltip(new Tooltip(admin
+                ? "Equipos, vehículos y herramientas sin serie (los muebles no cuentan). Las áreas la escriben con «Completar»"
+                : "Equipos, vehículos y herramientas sin serie (los muebles no cuentan). Escríbela con «Completar», como viene en el equipo"));
             chip.setToggleGroup(grupo);
             chip.setOnAction(e -> filtrar());
             chips.put(v, chip);
@@ -334,7 +340,7 @@ public final class RevisarBienesDialog {
               + "transfiere con su número y su resguardo nuevos, y esa área lo revisa. Si sí es suyo, «Es suyo» se lo regresa "
               + "a «Por revisar» con lo que le quieras decir. «Ver» muestra quién lo tenía y sus movimientos."
             : "Responde con los botones de cada renglón. Para responder varios a la vez, márcalos con su casilla "
-              + "y usa los botones de abajo. «Completar» le pone foto, ubicación y estado físico. "
+              + "y usa los botones de abajo. «Completar» le pone foto, ubicación y estado físico, y la marca o la serie que falten (Patrimonio las revisa). "
               + "Con el teclado: ↑↓ para moverte, S «Sí es», N «No es», E «Ya la tiene», Espacio marca y Enter completa.");
         List<Producto> base = todos.stream().filter(v.filtro).toList();
         Set<Producto> coinciden = new HashSet<>(DialogUtil.coincidencias(base,
@@ -646,7 +652,7 @@ public final class RevisarBienesDialog {
         }
         Label l = new Label(falta);
         l.getStyleClass().add("revisar-bien-detalle");
-        Button b = boton("Completar", "mdi2p-pencil-outline", "revisar-completar", "Ponerle foto, ubicación y estado físico");
+        Button b = boton("Completar", "mdi2p-pencil-outline", "revisar-completar", "Ponerle foto, ubicación y estado físico; marca, modelo, serie o color le llegan a Patrimonio");
         b.setOnAction(e -> completar(p));
         VBox v = new VBox(2, l, b);
         v.setAlignment(Pos.CENTER_LEFT);

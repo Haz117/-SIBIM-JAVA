@@ -26,6 +26,9 @@ public record Solicitud(
     public static final String TIPO_BAJA      = "baja";
     /** A secretaría gave de alta a bien (V39): the bien is already in the inventory. */
     public static final String TIPO_ALTA      = "alta";
+    /** An área proposes marca, modelo, serie or color of one of its bienes (V46, 17-dic-2026): Patrimonio
+     *  puts them with one click or says why not. They go in {@code motivo}, one per line (PropuestaDatos). */
+    public static final String TIPO_DATOS     = "datos";
 
     public static final String ESTADO_PENDIENTE = "PENDIENTE";
     public static final String ESTADO_APROBADA  = "APROBADA";
@@ -46,11 +49,14 @@ public record Solicitud(
     public boolean esPrestamo()  { return TIPO_PRESTAMO.equals(tipo); }
     public boolean esBaja()      { return TIPO_BAJA.equals(tipo); }
     public boolean esAlta()      { return TIPO_ALTA.equals(tipo); }
+    public boolean esDatos()     { return TIPO_DATOS.equals(tipo); }
     public boolean isPendiente() { return ESTADO_PENDIENTE.equals(estado); }
 
     /** A baja in wait whose signed formato hasn't reached Recursos Materiales y Patrimonio. */
     public boolean faltaFormato() { return esBaja() && isPendiente() && formatoRecibidoEn == null; }
 
-    /** "Préstamo" / "Resguardo" / "Baja" / "Alta", for titles and messages. */
-    public String tipoTexto() { return esPrestamo() ? "Préstamo" : esBaja() ? "Baja" : esAlta() ? "Alta" : "Resguardo"; }
+    /** "Préstamo" / "Resguardo" / "Baja" / "Alta" / "Datos", for titles and messages. */
+    public String tipoTexto() {
+        return esPrestamo() ? "Préstamo" : esBaja() ? "Baja" : esAlta() ? "Alta" : esDatos() ? "Datos" : "Resguardo";
+    }
 }

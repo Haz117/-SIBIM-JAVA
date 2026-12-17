@@ -147,6 +147,43 @@ public class SolicitudRepository {
         }
     }
 
+    /** Bienes with datos from their área still waiting (V46): one per bien, however many it sent. */
+    public int countBienesConDatosPendientes() throws SQLException {
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(DISTINCT producto_id) FROM solicitudes "
+                 + "WHERE estado = 'PENDIENTE' AND tipo = 'datos'");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
+    /** Datos of these áreas that Patrimonio didn't put in the last {@code dias} days: what their bell says. */
+    public int countDatosNoPuestos(String[] areas, int dias) throws SQLException {
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM solicitudes WHERE tipo = 'datos' "
+                 + "AND estado = 'RECHAZADA' AND area = ANY(?) AND resuelto_en > NOW() - (? * INTERVAL '1 day')")) {
+            ps.setArray(1, c.createArrayOf("text", areas));
+            ps.setInt(2, dias);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    /** The datos an área proposed for one bien (V46, 17-dic-2026), newest first, waiting or answered. */
+    public List<Solicitud> findDatosDelBien(String productoId) throws SQLException {
+        List<Solicitud> lista = new ArrayList<>();
+        try (Connection c = DatabaseConfig.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNAS + " FROM solicitudes "
+                 + "WHERE producto_id = ? AND tipo = 'datos' ORDER BY creado_en DESC LIMIT 20")) {
+            ps.setString(1, productoId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) lista.add(map(rs));
+            }
+        }
+        return lista;
+    }
+
     /** Closes a pending request. Returns false if someone else already did. */
     public boolean resolver(String id, String estado, String respuesta, String documento, String resueltoPor)
             throws SQLException {

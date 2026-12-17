@@ -13,6 +13,7 @@ import com.sibim.session.SessionManager;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Préstamos and resguardos are registered only by the administrator
@@ -255,6 +256,114 @@ public class SolicitudService {
             }
         }
         return n;
+    }
+
+    // ── Datos que proponen las áreas (V46, 17-dic-2026) ──────────────────────
+
+    /** «Datos puestos»: what a proposal says once Patrimonio put it on the bien. */
+    public static final String DATOS_PUESTOS = "Datos puestos";
+
+    /**
+     * An área writes marca, modelo, serie or color of one of its bienes: what differs from what the
+     * bien has goes to Patrimonio as one solicitud. The bien doesn't change until Patrimonio puts them.
+     * @return what was sent; empty when nothing differs (nothing is sent)
+     */
+    public Map<PropuestaDatos.Campo, String> proponerDatos(Producto bien, Map<PropuestaDatos.Campo, String> escritos)
+            throws SQLException {
+        if (bien == null || bien.getId() == null || escritos == null || escritos.isEmpty()) return Map.of();
+        if (SessionManager.isAdmin())
+            throw new IllegalStateException("Patrimonio cambia esos datos en el formulario del bien");
+        DatabaseConfig.exigirServidor("Enviar datos a Patrimonio");
+        Producto actual = productoRepo.findById(bien.getId()).orElse(bien);
+        if (!com.sibim.session.Permisos.esAreaPropia(actual.getArea()))
+            throw new SecurityException("Solo se proponen datos de los bienes de tu área");
+        Map<PropuestaDatos.Campo, String> cambios = PropuestaDatos.cambios(actual, escritos);
+        if (cambios.isEmpty()) return Map.of();
+        String quien = yo();
+        repo.save(new Solicitud(null, Solicitud.TIPO_DATOS, actual.getId(), actual.getNombre(), actual.getCodigo(),
+            actual.getArea(), quien, null, quien != null ? quien : actual.getArea(), null,
+            PropuestaDatos.escribir(cambios), null, Solicitud.ESTADO_PENDIENTE, null, null, null, null, null));
+        auditRepo.log("solicitud", actual.getId(), actual.getNombre(), "crear",
+            "Datos propuestos a Patrimonio · " + (actual.getCodigo() != null ? actual.getCodigo() : actual.getNombre())
+                + " · " + PropuestaDatos.escribir(cambios).replace('\n', ' ').replace(": ", " ").trim());
+        return cambios;
+    }
+
+    /** One bien with the datos its área wrote, still waiting: {@code bien} null when it is no longer
+     *  in the inventory (only «No» is left). */
+    public record DatosDeArea(Producto bien, List<Solicitud> propuestas) {
+        public Map<PropuestaDatos.Campo, String> datos() { return PropuestaDatos.juntas(propuestas); }
+        public Solicitud primera() { return propuestas.get(0); }
+    }
+
+    /** Patrimonio's list: each bien once, with all its proposals still waiting, oldest first. */
+    public List<DatosDeArea> datosPorPoner() throws SQLException {
+        if (!disponible() || !com.sibim.session.Permisos.atiendeSolicitudes()) return List.of();
+        Map<String, List<Solicitud>> porBien = new java.util.LinkedHashMap<>();
+        for (Solicitud s : repo.findPendientes())
+            if (s.esDatos() && s.productoId() != null)
+                porBien.computeIfAbsent(s.productoId(), k -> new java.util.ArrayList<>()).add(s);
+        List<DatosDeArea> out = new java.util.ArrayList<>();
+        for (var e : porBien.entrySet())
+            out.add(new DatosDeArea(productoRepo.findById(e.getKey()).orElse(null), List.copyOf(e.getValue())));
+        return out;
+    }
+
+    /** How many bienes have datos from their área waiting for Patrimonio (one card, however many
+     *  times the área saved); 0 for an área or without connection. */
+    public int bienesConDatosPorPoner() throws SQLException {
+        if (!disponible() || !com.sibim.session.Permisos.atiendeSolicitudes()) return 0;
+        return repo.countBienesConDatosPendientes();
+    }
+
+    /** For an área: how many of the datos it wrote Patrimonio didn't put in the last {@code dias} days (its
+     *  bell lists them, with why); 0 for Patrimonio or without connection. */
+    public int datosNoPuestos(int dias) throws SQLException {
+        if (!disponible() || SessionManager.isAdmin()) return 0;
+        java.util.Set<String> areas = SessionManager.getAccessibleAreas();
+        if (areas == null || areas.isEmpty()) return 0;
+        return repo.countDatosNoPuestos(areas.toArray(new String[0]), dias);
+    }
+
+    /** The datos proposed for one bien, newest first, waiting or answered; empty without connection. */
+    public List<Solicitud> datosDelBien(String productoId) throws SQLException {
+        if (!disponible() || productoId == null) return List.of();
+        return repo.findDatosDelBien(productoId);
+    }
+
+    /**
+     * Patrimonio puts on the bien what its área proposed — all its proposals still waiting, the
+     * newest of each dato — through the usual save (its line in the Auditoría says what changed), and
+     * every one of them is closed as «Datos puestos».
+     * @return the bien as it was saved
+     */
+    public Producto ponerDatos(List<Solicitud> delBien) throws Exception {
+        List<Solicitud> esperan = delBien.stream().filter(s -> s.esDatos() && s.isPendiente()).toList();
+        if (esperan.isEmpty()) throw new IllegalStateException("Esos datos ya se atendieron");
+        Solicitud una = pendiente(esperan.get(0).id());
+        Producto p = productoRepo.findById(una.productoId())
+            .orElseThrow(() -> new IllegalArgumentException("El bien ya no está en el inventario")).copia();
+        Map<PropuestaDatos.Campo, String> datos = PropuestaDatos.juntas(esperan);
+        datos.forEach((campo, valor) -> campo.poner(p, valor));
+        Producto guardado = new ProductoService().save(p);
+        for (Solicitud s : esperan) repo.resolver(s.id(), Solicitud.ESTADO_APROBADA, null, DATOS_PUESTOS, yo());
+        auditRepo.log("solicitud", una.id(), una.productoNombre(), "aprobar",
+            "Datos de " + una.area() + " puestos · " + (una.productoCodigo() != null ? una.productoCodigo() : una.productoNombre())
+                + " · " + PropuestaDatos.escribir(datos).replace('\n', ' ').replace(": ", " ").trim());
+        return guardado;
+    }
+
+    /** Patrimonio doesn't put them, and says why: the área reads it next to the bien. */
+    public void rechazarDatos(List<Solicitud> delBien, String motivo) throws SQLException {
+        if (motivo == null || motivo.isBlank())
+            throw new IllegalArgumentException("Escribe por qué no: el área lo verá");
+        List<Solicitud> esperan = delBien.stream().filter(s -> s.esDatos() && s.isPendiente()).toList();
+        if (esperan.isEmpty()) throw new IllegalStateException("Esos datos ya se atendieron");
+        Solicitud una = pendiente(esperan.get(0).id());
+        for (Solicitud s : esperan) repo.resolver(s.id(), Solicitud.ESTADO_RECHAZADA, motivo.trim(), null, yo());
+        auditRepo.log("solicitud", una.id(), una.productoNombre(), "rechazar",
+            "Datos de " + una.area() + " no puestos · " + (una.productoCodigo() != null ? una.productoCodigo() : una.productoNombre())
+                + " · " + motivo.trim());
     }
 
     /** What the caller's áreas have asked for, with Patrimonio's answer. */

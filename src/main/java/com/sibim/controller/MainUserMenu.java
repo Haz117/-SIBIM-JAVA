@@ -52,14 +52,19 @@ class MainUserMenu {
         var yo = com.sibim.session.SessionManager.getCurrentUser();
         boolean compartida = yo != null
             && com.sibim.service.CuentasAreaService.CARGO_COMPARTIDA.equals(yo.getCargo());
+        // 17-dic-2026: an administrator account used on several PCs also says who is using it; its
+        // password is still changed here.
+        boolean conOperador = compartida || com.sibim.session.SessionManager.getOperador() != null;
         if (!compartida) menu.getItems().add(miPassword);
-        else {
+        if (conOperador) {
             // Asked at every sign-in; whoever sits down without signing out changes it here.
             MenuItem miOperador = new MenuItem("Cambiar quién usa la cuenta…");
             miOperador.setGraphic(new FontIcon("mdi2a-account-edit-outline"));
-            miOperador.setOnAction(e -> OperadorDialog.preguntar(
-                    com.sibim.session.SessionManager.getNombreCuenta(),
-                    com.sibim.session.SessionManager.getOperador())
+            miOperador.setOnAction(e -> (compartida
+                    ? OperadorDialog.preguntar(com.sibim.session.SessionManager.getNombreCuenta(),
+                        com.sibim.session.SessionManager.getOperador())
+                    : OperadorDialog.preguntarAdmin(com.sibim.session.SessionManager.getNombreCuenta(),
+                        com.sibim.session.SessionManager.getOperador()))
                 .ifPresent(n -> {
                     com.sibim.session.SessionManager.setOperador(n);
                     com.sibim.session.OperadorRecordado.recordar(yo.getId(), n);

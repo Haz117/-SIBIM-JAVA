@@ -97,6 +97,24 @@ class AccesosEquipoServiceIntegrationTest extends IntegrationTestBase {
         }
     }
 
+    /** 17-dic-2026: Patrimonio's two PCs entered with one administrator account, and the Auditoría said
+     *  «Administrador del Sistema» for every change: on how many PCs an account was used lately. */
+    @Test
+    void enCuantosEquiposSeUsoLaCuenta_ultimamente() throws Exception {
+        var servicio = new AccesosEquipoService();
+        assertEquals(1, servicio.equiposRecientes("test-admin", 30), "solo esta");
+        servicio.registrar("test-admin");
+        assertEquals(1, servicio.equiposRecientes("test-admin", 30), "esta PC no se cuenta dos veces");
+        try (java.sql.Connection c = dataSource.getConnection(); java.sql.Statement st = c.createStatement()) {
+            st.execute("INSERT INTO accesos_equipo (user_id, equipo, version) VALUES ('test-admin', 'PC-PATRIMONIO-2', '1.0.70')");
+            st.execute("INSERT INTO accesos_equipo (user_id, equipo, version, ultimo_acceso) "
+                + "VALUES ('test-admin', 'PC-DE-HACE-UN-ANO', '1.0.1', NOW() - INTERVAL '365 days')");
+        }
+        assertEquals(2, servicio.equiposRecientes("test-admin", 30), "la de hace un año no");
+        assertEquals(1, servicio.equiposRecientes("cuenta-sin-accesos", 30), "lo de otra cuenta no cuenta");
+        assertEquals(1, servicio.equiposRecientes(null, 30));
+    }
+
     private static void entrarComoAdmin() {
         Usuario admin = new Usuario();
         admin.setId("test-admin");

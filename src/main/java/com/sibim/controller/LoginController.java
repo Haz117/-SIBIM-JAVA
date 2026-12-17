@@ -249,8 +249,15 @@ public class LoginController {
         setLoading(true);
 
         Task<com.sibim.service.AuthService.LoginResult> task = new Task<>() {
+            /** For an administrator: on how many PCs the account was used lately (17-dic-2026). */
+            private volatile int equipos = 1;
             @Override protected com.sibim.service.AuthService.LoginResult call() throws Exception {
-                return authService.login(username, password);
+                com.sibim.service.AuthService.LoginResult r = authService.login(username, password);
+                Usuario u = SessionManager.getCurrentUser();
+                if (u != null && SessionManager.isAdmin())
+                    equipos = new com.sibim.service.AccesosEquipoService()
+                        .equiposRecientes(u.getId(), com.sibim.service.AccesosEquipoService.DIAS_COMPARTIDA);
+                return r;
             }
             @Override protected void succeeded() {
                 com.sibim.service.AuthService.LoginResult result = getValue();
@@ -272,7 +279,7 @@ public class LoginController {
                             passwordField.clear();
                         });
                 } else {
-                    if (!pedirOperador(user)) {
+                    if (!pedirOperador(user, equipos)) {
                         setLoading(false);
                         SessionManager.logout();
                         passwordField.clear();
@@ -325,11 +332,17 @@ public class LoginController {
      *  the records. Asked at every sign-in, with the last name used on this PC
      *  already typed in — remembered without asking, the changes of whoever
      *  sat down next went under the previous person's name. False if they
-     *  cancel the question (back to the login). */
-    private boolean pedirOperador(Usuario user) {
-        if (user == null || !com.sibim.service.CuentasAreaService.CARGO_COMPARTIDA.equals(user.getCargo())) return true;
+     *  cancel the question (back to the login).
+     *  17-dic-2026: also an administrator account used on several PCs.
+     *  @param equipos on how many PCs the account was used lately (1 for an área's) */
+    private boolean pedirOperador(Usuario user, int equipos) {
+        if (user == null) return true;
+        boolean deArea = com.sibim.service.CuentasAreaService.CARGO_COMPARTIDA.equals(user.getCargo());
+        boolean adminCompartida = OperadorDialog.esAdminCompartida(user, equipos);
+        if (!deArea && !adminCompartida) return true;
         String recordado = com.sibim.session.OperadorRecordado.paraOfrecer(user.getId());
-        var nombre = OperadorDialog.preguntar(user.getNombre(), recordado);
+        var nombre = deArea ? OperadorDialog.preguntar(user.getNombre(), recordado)
+                            : OperadorDialog.preguntarAdmin(user.getNombre(), equipos, recordado);
         nombre.ifPresent(n -> {
             SessionManager.setOperador(n);
             com.sibim.session.OperadorRecordado.recordar(user.getId(), n);

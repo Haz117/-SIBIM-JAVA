@@ -220,6 +220,9 @@ public class ConfiguracionController {
             // «Completar datos» in the Inicio's Por hacer opens the window right away.
             String abrir = com.sibim.session.NavigationContext.consumePendingAbrir();
             if ("formatos".equals(abrir)) javafx.application.Platform.runLater(() -> abrirDatosFormatos(null));
+            // 17-dic-2026: a titular who already handed over their bienes, straight to the titulares.
+            if ("titulares".equals(abrir)) javafx.application.Platform.runLater(
+                () -> abrirDatosFormatos(com.sibim.controller.dialogs.DatosFormatosDialog.Seccion.TITULARES));
             // Inicio › Por hacer › computers with an older SIBIM.
             if ("equipos".equals(abrir)) javafx.application.Platform.runLater(this::onEquiposPorCuenta);
             // The Novedades of 1.0.58 («Probarlo ahora»).

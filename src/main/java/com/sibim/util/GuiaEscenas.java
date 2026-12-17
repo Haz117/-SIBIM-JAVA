@@ -170,6 +170,11 @@ final class GuiaEscenas {
         para(GuiaEscenas::facturaASuCompra, "3. Guarda y pásala a su compra");
         para(GuiaEscenas::verFactura, "4. Ábrela cuando la necesites");
         para(GuiaEscenas::claveSiacor, "La clave SIACOR de cada bien");
+        // 1.0.70 (17-dic-2026)
+        para(GuiaEscenas::datosDeLasAreas, "La marca y la serie que escriben las áreas");
+        para(GuiaEscenas::titularQueEntrega, "Cuando el titular entrega sus bienes");
+        para(GuiaEscenas::quienUsaLaCuenta, "Quién usa la cuenta de Patrimonio");
+        para(GuiaEscenas::escribeLaMarcaYLaSerie, "Escribe la marca y la serie de tus bienes");
         // 1.0.69 (16-dic-2026, tarde)
         para(GuiaEscenas::clavesDeVariasPiezas, "Varias claves SIACOR en un bien");
         para(GuiaEscenas::costoATodaLaFactura, "El costo corregido, a todos los iguales de su factura");
@@ -1816,6 +1821,63 @@ final class GuiaEscenas {
     // ── 1.0.68 (16-dic-2026, tarde) ───────────────────────────────────────────
 
     /** The bien goes to another área with a new número: its label no longer says it, so it is «Sin etiqueta». */
+    // ── 1.0.70 (17-dic-2026) ──────────────────────────────────────────────────
+
+    /** What the área wrote, next to what the bien has: «Poner los datos» and it is on the bien. */
+    private static GuiaEscena datosDeLasAreas() {
+        GuiaEscena e = new GuiaEscena("el área escribió la serie y la marca que faltaban: las ves junto a lo que tiene y las pones de un clic");
+        e.caja(12, 4, 388, 92, "white", LINEA, 8);
+        e.icono(22, 12, "mdi2l-laptop", 16, GUINDA);
+        e.texto(44, 12, 340, "CAT/22 · LAPTOP", 11, true, TINTA);
+        Pieza serie = e.texto(22, 36, 370, "Serie: — → 8CC1234", 10.5, false, TINTA);
+        Pieza marca = e.texto(22, 54, 370, "Marca: — → HP", 10.5, false, TINTA);
+        e.texto(22, 74, 200, "Catastro · escrito por Ana", 9.5, false, GRIS);
+        Pieza poner = e.boton(274, 66, 118, "Poner los datos", null, true);
+        Pieza hecho = e.oculto(e.chip(12, 106, 220, "Datos puestos en CAT/22", VERDE_F, VERDE));
+        e.espera(300).late(poner).clic(poner)
+            .junto(() -> e.cambia(serie, "Serie: 8CC1234", VERDE), () -> e.cambia(marca, "Marca: HP", VERDE))
+            .aparece(hecho);
+        return e;
+    }
+
+    /** The titular hands over all his bienes: the box already marked makes the one who receives them titular. */
+    private static GuiaEscena titularQueEntrega() {
+        GuiaEscena e = new GuiaEscena("el titular pasa sus bienes a otra persona: la casilla ya marcada la hace titular, y los formatos salen con su nombre");
+        e.texto(12, 4, 388, "Pasar todo a otra persona · REGLAMENTOS", 11, true, TINTA);
+        e.persona(12, 26, ANA, "Titular");
+        Pieza flecha = e.oculto(e.icono(136, 46, "mdi2a-arrow-right", 20, GUINDA));
+        e.persona(166, 26, LUIS, "Recibe");
+        Pieza casilla = e.casilla(12, 98);
+        e.texto(34, 97, 366, "Desde hoy LUIS PRUEBA es titular de REGLAMENTOS", 10.5, false, TINTA);
+        Pieza hecho = e.oculto(e.chip(290, 40, 110, "Titular nuevo", VERDE_F, VERDE));
+        e.espera(300).aparece(flecha).marca(casilla).late(casilla).espera(200).aparece(hecho);
+        return e;
+    }
+
+    /** The administrator's account used on two PCs: it asks who it is, and the Auditoría says it. */
+    private static GuiaEscena quienUsaLaCuenta() {
+        GuiaEscena e = new GuiaEscena("la cuenta de Patrimonio se usa en dos computadoras: al entrar pregunta tu nombre y la Auditoría dice quién fue");
+        e.texto(14, 4, 388, "La cuenta «Administrador» se usa en 2 computadoras", 11, true, TINTA);
+        Campo nombre = e.campo(14, 24, 230, "Tu nombre", "Nombre y apellido");
+        Pieza aceptar = e.oculto(e.boton(260, 38, 100, "Aceptar", null, true));
+        Pieza antes = e.oculto(e.chip(14, 78, 386, "Antes: «Administrador del Sistema» cambió la serie", AMBAR_F, AMBAR));
+        Pieza ahora = e.oculto(e.chip(14, 106, 386, "Ahora: «EVA MUESTRA · Administrador» cambió la serie", VERDE_F, VERDE));
+        e.espera(250).pone(nombre, EVA).aparece(aceptar).clic(aceptar).aparece(antes).espera(300).aparece(ahora);
+        return e;
+    }
+
+    /** The área writes the serie it reads on the equipo, and it goes to Patrimonio. */
+    private static GuiaEscena escribeLaMarcaYLaSerie() {
+        GuiaEscena e = new GuiaEscena("escribes la serie como viene en el equipo; le llega a Patrimonio para ponerla");
+        e.texto(12, 4, 388, "Actualizar datos · CAT/22 LAPTOP", 11, true, TINTA);
+        e.campo(12, 24, 186, "Marca", "Marca");
+        Campo serie = e.campo(212, 24, 188, "Serie", "La de la placa del equipo");
+        Pieza guardar = e.oculto(e.boton(300, 72, 100, "Guardar", null, true));
+        Pieza llega = e.oculto(e.chip(12, 106, 330, "Patrimonio recibió lo que escribiste en serie", VERDE_F, VERDE));
+        e.espera(300).escribe(serie, "8CC1234").aparece(guardar).late(guardar).clic(guardar).aparece(llega);
+        return e;
+    }
+
     // ── 1.0.69 (16-dic-2026, tarde) ───────────────────────────────────────────
 
     /** 40 sillas in one bien: the first and the last clave, and the 40 are there; none goes to another bien. */

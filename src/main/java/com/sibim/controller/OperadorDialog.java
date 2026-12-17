@@ -9,13 +9,34 @@ final class OperadorDialog {
 
     private OperadorDialog() {}
 
+    /** An administrator account that signed in on two or more PCs lately: several people use it
+     *  (17-dic-2026: Patrimonio's two PCs and the system's entered as «superusuario», and the
+     *  Auditoría said «Administrador del Sistema» for every change). */
+    static boolean esAdminCompartida(com.sibim.model.Usuario user, int equipos) {
+        return user != null && user.getRol() == com.sibim.model.enums.Rol.ADMIN && equipos >= 2;
+    }
+
     /** @param actual the last name used on this PC, or null if none */
     static Optional<String> preguntar(String nombreCuenta, String actual) {
+        return preguntarPorque("Esta cuenta la comparte todo el personal de " + nombreCuenta + ".", actual);
+    }
+
+    /** The administrator's: it says why it asks, since the account isn't an área's. */
+    static Optional<String> preguntarAdmin(String nombreCuenta, int equipos, String actual) {
+        return preguntarPorque("La cuenta «" + nombreCuenta + "» se usa en " + equipos + " computadoras.", actual);
+    }
+
+    /** From the user menu, without counting the PCs again. */
+    static Optional<String> preguntarAdmin(String nombreCuenta, String actual) {
+        return preguntarPorque("La cuenta «" + nombreCuenta + "» la usan varias personas.", actual);
+    }
+
+    private static Optional<String> preguntarPorque(String porQue, String actual) {
         javafx.scene.control.TextInputDialog dlg = new javafx.scene.control.TextInputDialog(actual != null ? actual : "");
         dlg.setTitle("¿Quién usa la cuenta?");
         // Remembered for good, the name went on every change of whoever sat
         // down next at this PC: now it is confirmed each time, with one key.
-        dlg.setHeaderText("Esta cuenta la comparte todo el personal de " + nombreCuenta + ".\n"
+        dlg.setHeaderText(porQue + "\n"
             + "Escribe tu nombre para que quede registrado quién hace cada cambio."
             + (actual != null ? "\nSi eres " + actual + ", solo presiona Aceptar." : ""));
         dlg.setContentText("Tu nombre:");

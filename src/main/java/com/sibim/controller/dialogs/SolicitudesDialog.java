@@ -51,6 +51,9 @@ public final class SolicitudesDialog {
     public static final Set<String> BAJAS = Set.of(Solicitud.TIPO_BAJA);
     /** What Bienes, the bell and «Por hacer» show to Patrimonio: the secretarías' altas. */
     public static final Set<String> ALTAS = Set.of(Solicitud.TIPO_ALTA);
+    /** The marca, modelo, serie and color an área wrote (17-dic-2026): its list, with Patrimonio's answer.
+     *  Patrimonio's is {@link DatosDeAreasDialog}. */
+    public static final Set<String> DATOS = Set.of(Solicitud.TIPO_DATOS);
 
     /** Préstamos and resguardos, as the list that fits the caller's role. */
     public static void show(Scene scene, Runnable onCambio) {
@@ -64,6 +67,7 @@ public final class SolicitudesDialog {
             return;
         }
         boolean admin = SessionManager.isAdmin();
+        if (admin && tipos.equals(DATOS)) { DatosDeAreasDialog.show(scene, onCambio); return; }
         DialogUtil.runAsync(
             () -> (admin ? SERVICE.pendientes() : SERVICE.deMisAreas()).stream()
                 .filter(s -> tipos.contains(s.tipo())).toList(),
@@ -72,7 +76,7 @@ public final class SolicitudesDialog {
     }
 
     private static void mostrarLista(List<Solicitud> solicitudes, boolean admin, Set<String> tipos, Runnable onCambio) {
-        boolean bajas = tipos.equals(BAJAS), altas = tipos.equals(ALTAS);
+        boolean bajas = tipos.equals(BAJAS), altas = tipos.equals(ALTAS), datos = tipos.equals(DATOS);
         Dialog<ButtonType> dialog = new Dialog<>();
         DialogUtil.applyOwner(dialog);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
@@ -80,7 +84,11 @@ public final class SolicitudesDialog {
         DialogUtil.applyStylesheet(dialog.getDialogPane());
 
         String titulo, subtitulo, vacio;
-        if (altas) {
+        if (datos) {
+            titulo = "Datos que enviaste a Patrimonio";
+            subtitulo = "La marca, el modelo, la serie o el color que escribiste en «Actualizar datos», y lo que dijo Patrimonio";
+            vacio = "Tu área no ha enviado datos";
+        } else if (altas) {
             titulo = admin ? "Bienes nuevos de las secretarías" : "Bienes que dio de alta tu secretaría";
             subtitulo = admin ? "Ya están en el inventario con su número: revisa cada uno y márcalo «Revisado». Lo que no cuadre, corrígelo en Bienes"
                               : "Patrimonio los revisa; ya están en el inventario con su número";
@@ -96,7 +104,7 @@ public final class SolicitudesDialog {
                               : "Lo que tu área ha pedido a Patrimonio";
             vacio = admin ? "No hay solicitudes por atender" : "Tu área no ha enviado solicitudes";
         }
-        String icono = altas ? "mdi2p-plus-box-outline" : bajas ? "mdi2f-file-remove-outline" : "mdi2t-timer-sand";
+        String icono = datos ? "mdi2t-tag-text-outline" : altas ? "mdi2p-plus-box-outline" : bajas ? "mdi2f-file-remove-outline" : "mdi2t-timer-sand";
         HBox header = DialogUtil.gradientHeader(icono, titulo, subtitulo, AppColors.PRIMARY_D, AppColors.INDIGO);
 
         VBox list = new VBox(6);
@@ -163,6 +171,7 @@ public final class SolicitudesDialog {
      *  "Aprobada" / "Rechazada" otherwise. */
     static String estadoTexto(Solicitud s) {
         if (s.esAlta()) return s.isPendiente() ? "Por revisar" : "Revisado";
+        if (s.esDatos()) return s.isPendiente() ? "En espera" : Solicitud.ESTADO_APROBADA.equals(s.estado()) ? "Puestos" : "No se pusieron";
         if (s.faltaFormato()) return "Falta el formato";
         if (s.isPendiente()) return "En espera";
         boolean aprobada = Solicitud.ESTADO_APROBADA.equals(s.estado());
@@ -172,6 +181,10 @@ public final class SolicitudesDialog {
 
     /** The second line of a row: who has it, why, who asked and when. */
     static String detalleTexto(Solicitud s) {
+        if (s.esDatos())
+            return s.area() + (s.motivo() != null ? " · " + s.motivo().replace("\n", " · ") : "")
+                + "\nEscrito por " + (s.solicitante() != null ? s.solicitante() : "—")
+                + " el " + FormatUtils.formatDateTime(s.creadoEn());
         if (s.esAlta())
             return s.area() + (s.motivo() != null ? " · " + s.motivo() : "")
                 + "\nDado de alta por " + (s.solicitante() != null ? s.solicitante() : "—")
@@ -215,7 +228,7 @@ public final class SolicitudesDialog {
         row.setPadding(new Insets(10, 14, 10, 14));
         row.setAlignment(Pos.CENTER_LEFT);
 
-        Label titulo = new Label((s.esBaja() || s.esAlta() ? "" : s.tipoTexto() + " · ") + s.productoNombre()
+        Label titulo = new Label((s.esBaja() || s.esAlta() || s.esDatos() ? "" : s.tipoTexto() + " · ") + s.productoNombre()
             + (s.productoCodigo() != null ? "  [" + s.productoCodigo() + "]" : ""));
         titulo.getStyleClass().add("dlg-detail-value");
         titulo.setWrapText(true);
@@ -237,7 +250,8 @@ public final class SolicitudesDialog {
                 : aprobada ? "cell-badge-success" : "cell-badge-danger");
             estado.setMinWidth(Region.USE_PREF_SIZE);
             row.getChildren().add(estado);
-            String respuesta = aprobada && s.documento() != null
+            String respuesta = aprobada && s.esDatos() ? null
+                : aprobada && s.documento() != null
                 ? (s.esBaja() ? "" : "Documento: ") + s.documento()
                 : s.respuesta() != null ? "Patrimonio: " + s.respuesta() : null;
             if (respuesta != null) {

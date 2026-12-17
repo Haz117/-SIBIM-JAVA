@@ -277,6 +277,82 @@ class SolicitudServiceIntegrationTest extends IntegrationTestBase {
         assertEquals(0, servicio.countPendientes(Solicitud.TIPO_ALTA));
     }
 
+    // ── Marca, modelo, serie y color que escriben las áreas (V46, 17-dic-2026) ──────
+
+    /** 1,595 bienes without serie on 17-dic-2026, and the áreas have them in front of them: the área
+     *  writes it, the bien doesn't change until Patrimonio puts it, with one click. */
+    @Test
+    void elAreaEscribeLaSerie_yPatrimonioLaPoneDeUnClic() throws Exception {
+        var productos = new com.sibim.repository.ProductoRepository();
+        entrarComo(Rol.DIRECCION, AREA);
+        var bien = productos.findById("b-1").orElseThrow();
+        var enviados = servicio.proponerDatos(bien, java.util.Map.of(
+            com.sibim.service.PropuestaDatos.Campo.SERIE, " 8cc  1234 ",
+            com.sibim.service.PropuestaDatos.Campo.MARCA, "SIN MARCA"));
+        assertEquals(java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.SERIE, "8CC 1234"), enviados,
+            "en mayúsculas, un espacio, y «SIN MARCA» no es un dato");
+        assertNull(productos.findById("b-1").orElseThrow().getNumeroSerie(), "el bien no cambia todavía");
+        servicio.proponerDatos(bien, java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.MARCA, "hp",
+            com.sibim.service.PropuestaDatos.Campo.SERIE, "8CC1235"));
+        assertEquals(java.util.Map.of(), servicio.proponerDatos(bien, java.util.Map.of()), "nada escrito, nada enviado");
+        assertEquals(2, servicio.datosDelBien("b-1").size());
+
+        entrarComo(Rol.DIRECCION, OTRA);
+        assertThrows(SecurityException.class, () -> servicio.proponerDatos(bien,
+            java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.COLOR, "NEGRO")), "solo de los bienes de su área");
+        assertEquals(0, servicio.bienesConDatosPorPoner(), "un área no ve el número de Patrimonio");
+
+        entrarComo(Rol.ADMIN, null);
+        assertThrows(IllegalStateException.class, () -> servicio.proponerDatos(bien,
+            java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.COLOR, "NEGRO")), "Patrimonio los cambia en el formulario");
+        assertEquals(1, servicio.bienesConDatosPorPoner(), "un bien, aunque lo enviaron dos veces");
+        var lista = servicio.datosPorPoner();
+        assertEquals(1, lista.size());
+        assertEquals(java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.MARCA, "HP",
+            com.sibim.service.PropuestaDatos.Campo.SERIE, "8CC1235"), lista.get(0).datos(), "lo último de cada dato");
+        var puesto = servicio.ponerDatos(lista.get(0).propuestas());
+        assertEquals("8CC1235", puesto.getNumeroSerie());
+        assertEquals("HP", puesto.getMarca());
+        assertEquals("8CC1235", productos.findById("b-1").orElseThrow().getNumeroSerie());
+        assertEquals(0, servicio.bienesConDatosPorPoner());
+        assertThrows(IllegalStateException.class, () -> servicio.ponerDatos(lista.get(0).propuestas()), "ya atendida");
+        assertEquals(2, contar("SELECT COUNT(*) FROM solicitudes WHERE tipo = 'datos' AND estado = 'APROBADA' "
+            + "AND documento = '" + SolicitudService.DATOS_PUESTOS + "'"));
+        assertEquals(1, contar("SELECT COUNT(*) FROM audit_log WHERE detalle LIKE 'Datos de " + AREA + " puestos%8CC1235%'"));
+    }
+
+    @Test
+    void patrimonioNoLosPone_yElAreaLeePorQue() throws Exception {
+        var productos = new com.sibim.repository.ProductoRepository();
+        entrarComo(Rol.SECRETARIO, AREA);
+        servicio.proponerDatos(productos.findById("b-1").orElseThrow(),
+            java.util.Map.of(com.sibim.service.PropuestaDatos.Campo.COLOR, "Negro"));
+        entrarComo(Rol.ADMIN, null);
+        var d = servicio.datosPorPoner().get(0);
+        assertThrows(IllegalArgumentException.class, () -> servicio.rechazarDatos(d.propuestas(), " "), "con su motivo");
+        servicio.rechazarDatos(d.propuestas(), "Es gris: lo vimos en la visita");
+        assertEquals(0, servicio.bienesConDatosPorPoner());
+        entrarComo(Rol.SECRETARIO, AREA);
+        var ultima = servicio.datosDelBien("b-1").get(0);
+        assertEquals(Solicitud.ESTADO_RECHAZADA, ultima.estado());
+        assertEquals("Es gris: lo vimos en la visita", ultima.respuesta());
+        assertNull(productos.findById("b-1").orElseThrow().getColor());
+        assertEquals(1, servicio.datosNoPuestos(7), "su campana se lo dice");
+        entrarComo(Rol.SECRETARIO, OTRA);
+        assertEquals(0, servicio.datosNoPuestos(7), "a otra área no");
+        entrarComo(Rol.ADMIN, null);
+        assertEquals(0, servicio.datosNoPuestos(7), "a Patrimonio no");
+    }
+
+    /** V46 lets in 'datos' and nothing else new. */
+    @Test
+    void elTipoDatosEntra_yUnoInventadoNo() throws Exception {
+        pendiente(Solicitud.TIPO_DATOS, "b-1", "Laptop", "CAT/01", AREA, null, "Luis Mora");
+        pendiente(Solicitud.TIPO_DATOS, "b-1", "Laptop", "CAT/01", AREA, null, "Luis Mora");
+        SQLException e = assertThrows(SQLException.class, () -> pendiente("inventado", "b-1", "Laptop", "CAT/01", AREA, null, "Luis Mora"));
+        assertEquals("23514", e.getSQLState());
+    }
+
     /** A request as the áreas used to leave it, written straight to the table. */
     private Solicitud pendiente(String tipo, String productoId, String nombre, String codigo, String area,
                                 String areaDestino, String responsable) throws SQLException {

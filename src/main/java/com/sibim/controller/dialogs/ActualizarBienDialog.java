@@ -1,6 +1,8 @@
 package com.sibim.controller.dialogs;
 
 import com.sibim.model.Producto;
+import com.sibim.model.Solicitud;
+import com.sibim.service.PropuestaDatos;
 import com.sibim.session.SessionManager;
 import com.sibim.util.AppColors;
 import com.sibim.util.AutocompleteUtil;
@@ -29,8 +31,20 @@ public final class ActualizarBienDialog {
 
     /** What was captured: the bien with its four fields, and the área's answer to
      *  «¿Es de tu área?» — {@code responde} false when it wasn't asked or it is the
-     *  same one it had already given; {@code nota} null for «sí es», else why not. */
-    public record Captura(Producto bien, boolean responde, String nota) {}
+     *  same one it had already given; {@code nota} null for «sí es», else why not.
+     *  {@code datos}: the marca, modelo, serie and color it wrote (only those it changed),
+     *  for Patrimonio to put (17-dic-2026). */
+    public record Captura(Producto bien, boolean responde, String nota,
+                          java.util.Map<PropuestaDatos.Campo, String> datos) {
+        public Captura(Producto bien, boolean responde, String nota) { this(bien, responde, nota, java.util.Map.of()); }
+    }
+
+    /** Whether to offer marca, modelo, serie and color: an área, with connection (Patrimonio gets
+     *  them as a solicitud). */
+    static boolean proponeDatos() {
+        return !SessionManager.isAdmin() && !com.sibim.db.DatabaseConfig.isOfflineMode()
+            && com.sibim.service.SolicitudService.disponible();
+    }
 
     /** Whether to ask «¿Es de tu área?»: the área is the one answering, it hasn't said yes
      *  yet, and there is connection (Patrimonio has to see the answer). */
@@ -50,6 +64,13 @@ public final class ActualizarBienDialog {
      * @return what was captured, over a copy of {@code bien}, or empty if cancelled
      */
     public static Optional<Captura> show(Producto bien, List<String> fotos, List<String> ubicaciones) {
+        return show(bien, fotos, ubicaciones, List.of());
+    }
+
+    /** @param propuestas what the área already proposed for this bien (newest first): what still
+     *                    waits is shown in the fields, and Patrimonio's last «no» with its reason */
+    public static Optional<Captura> show(Producto bien, List<String> fotos, List<String> ubicaciones,
+                                         List<Solicitud> propuestas) {
         Dialog<Captura> dialog = DialogUtil.create(600);
         dialog.setTitle("Actualizar datos del bien");
         DialogPane pane = dialog.getDialogPane();
@@ -94,9 +115,17 @@ public final class ActualizarBienDialog {
         grid.add(DialogUtil.fieldLabel("Estado físico"), 0, r); grid.add(fEstado,    1, r++);
         grid.add(DialogUtil.fieldLabel("Descripción"),   0, r); grid.add(fDesc,      1, r++);
         grid.add(DialogUtil.fieldLabel("Fotos"),         0, r); grid.add(galeria.nodo, 1, r++);
+        Datos datos = proponeDatos() ? new Datos(bien, propuestas != null ? propuestas : List.of()) : null;
+        if (datos != null) {
+            grid.add(DialogUtil.fieldLabel("Marca y modelo"), 0, r); grid.add(datos.fila(PropuestaDatos.Campo.MARCA, PropuestaDatos.Campo.MODELO), 1, r++);
+            grid.add(DialogUtil.fieldLabel("Serie y color"),  0, r); grid.add(datos.fila(PropuestaDatos.Campo.SERIE, PropuestaDatos.Campo.COLOR), 1, r++);
+            grid.add(datos.aviso, 1, r++);
+        }
 
-        Label nota = new Label("El código, los valores, el resguardante y los demás datos los actualiza "
-            + "Recursos Materiales y Patrimonio.");
+        Label nota = new Label(datos != null
+            ? "El código, los valores y el resguardante los actualiza Recursos Materiales y Patrimonio."
+            : "El código, los valores, el resguardante y los demás datos los actualiza "
+              + "Recursos Materiales y Patrimonio.");
         nota.setWrapText(true);
         nota.getStyleClass().add("muted-sm");
         nota.setPadding(new javafx.geometry.Insets(0, 22, 14, 22));
@@ -123,10 +152,65 @@ public final class ActualizarBienDialog {
             p.setDescripcion(com.sibim.service.SituacionVehiculos.cambiada(bien.getDescripcion(), fDesc.getText(),
                 com.sibim.service.SituacionVehiculos.datos(bien.getDescripcion())));
             p.setFotosUrls(new ArrayList<>(galeria.fotos));
-            return pregunta == null ? new Captura(p, false, null) : pregunta.captura(p);
+            Captura c = pregunta == null ? new Captura(p, false, null) : pregunta.captura(p);
+            return datos == null ? c : new Captura(c.bien(), c.responde(), c.nota(), datos.escritos());
         });
         Platform.runLater(fUbicacion::requestFocus);
         return dialog.showAndWait();
+    }
+
+    /** Marca, modelo, serie and color: the área has the bien in front of it and writes what is
+     *  missing or wrong; Patrimonio gets it and puts it with one click (17-dic-2026). Each field
+     *  starts with what the bien has, or with what the área already sent and still waits. */
+    private static final class Datos {
+        final java.util.Map<PropuestaDatos.Campo, TextField> campos = new java.util.EnumMap<>(PropuestaDatos.Campo.class);
+        final java.util.Map<PropuestaDatos.Campo, String> inicial = new java.util.EnumMap<>(PropuestaDatos.Campo.class);
+        final Label aviso = new Label();
+
+        Datos(Producto bien, List<Solicitud> propuestas) {
+            java.util.Map<PropuestaDatos.Campo, String> esperan = PropuestaDatos.juntas(propuestas);
+            for (PropuestaDatos.Campo c : PropuestaDatos.Campo.values()) {
+                String valor = esperan.containsKey(c) ? esperan.get(c) : c.de(bien);
+                if (valor == null || com.sibim.util.ProductoUtils.esSinDato(valor)) valor = "";
+                TextField f = new TextField(valor);
+                f.setId("propone" + c.etiqueta);
+                f.setPromptText(c.etiqueta + (c == PropuestaDatos.Campo.SERIE ? " (la de la placa del equipo)" : ""));
+                f.setAccessibleText(c.etiqueta);
+                f.getStyleClass().add("form-input");
+                f.setTextFormatter(new TextFormatter<String>(ch -> ch.getControlNewText().length() <= 120 ? ch : null));
+                javafx.scene.layout.HBox.setHgrow(f, javafx.scene.layout.Priority.ALWAYS);
+                f.setMaxWidth(Double.MAX_VALUE);
+                campos.put(c, f);
+                inicial.put(c, valor);
+            }
+            Solicitud ultima = propuestas.isEmpty() ? null : propuestas.get(0);
+            String texto;
+            if (!esperan.isEmpty())
+                texto = "Patrimonio todavía no revisa lo que enviaste. Si cambias algo, le llega también.";
+            else if (ultima != null && Solicitud.ESTADO_RECHAZADA.equals(ultima.estado()) && ultima.respuesta() != null)
+                texto = "Patrimonio no puso lo último que enviaste: «" + ultima.respuesta().trim() + "»";
+            else
+                texto = "Si falta o está mal, escríbelo como viene en el equipo: le llega a Patrimonio para que lo ponga.";
+            aviso.setText(texto);
+            aviso.setGraphic(new org.kordamp.ikonli.javafx.FontIcon(
+                esperan.isEmpty() ? "mdi2i-information-outline" : "mdi2c-clock-outline"));
+            aviso.setWrapText(true);
+            aviso.getStyleClass().add("muted-sm");
+        }
+
+        javafx.scene.Node fila(PropuestaDatos.Campo a, PropuestaDatos.Campo b) {
+            return new javafx.scene.layout.HBox(8, campos.get(a), campos.get(b));
+        }
+
+        /** Only what the área changed here: what was already sent and wasn't touched isn't sent again. */
+        java.util.Map<PropuestaDatos.Campo, String> escritos() {
+            java.util.Map<PropuestaDatos.Campo, String> out = new java.util.EnumMap<>(PropuestaDatos.Campo.class);
+            campos.forEach((c, f) -> {
+                String ahora = PropuestaDatos.limpio(f.getText());
+                if (ahora != null && !ahora.equals(PropuestaDatos.limpio(inicial.get(c)))) out.put(c, ahora);
+            });
+            return out;
+        }
     }
 
     /** «¿Es de tu área?», the same answer as in «Revisar mis bienes»: «Sí» already chosen

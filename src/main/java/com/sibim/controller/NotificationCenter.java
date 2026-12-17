@@ -131,15 +131,30 @@ class NotificationCenter {
             } catch (Exception e) {
                 log.warn("No se pudo calcular el aviso de transferencias", e);
             }
+            // An área reads why Patrimonio didn't put the marca or the serie it wrote (17-dic-2026). Listed,
+            // not counted: it stays a week and there is nothing to clear.
+            if (!admin) try {
+                int n = new com.sibim.service.SolicitudService().datosNoPuestos(7);
+                if (n > 0) items.add(new Item("mdi2t-tag-text-outline", "warning",
+                    n == 1 ? "Patrimonio no puso 1 dato que escribiste: ve por qué" : "Patrimonio no puso " + n + " datos que escribiste: ve por qué",
+                    "productos:misdatos", 0));
+            } catch (Exception e) {
+                log.warn("No se pudo calcular el aviso de datos no puestos", e);
+            }
             if (admin) try {
                 var solicitudes = new com.sibim.service.SolicitudService();
                 int bajas = solicitudes.countPendientes(com.sibim.model.Solicitud.TIPO_BAJA);
                 int altas = solicitudes.countPendientes(com.sibim.model.Solicitud.TIPO_ALTA);
+                int datos = solicitudes.bienesConDatosPorPoner();
                 int s = solicitudes.countPendientes();   // préstamos and resguardos from before
                 // A secretaría gave de alta a bien (8-dic-2026): Patrimonio looks it over.
                 if (altas > 0) items.add(0, new Item("mdi2p-plus-box-outline", "info",
                     altas == 1 ? "1 bien nuevo de una secretaría por revisar" : altas + " bienes nuevos de las secretarías por revisar",
                     "productos:altas", altas));
+                // An área wrote the marca, modelo, serie or color of a bien it has (17-dic-2026).
+                if (datos > 0) items.add(0, new Item("mdi2t-tag-text-outline", "info",
+                    datos == 1 ? "1 bien con datos que escribió su área" : datos + " bienes con datos que escribieron sus áreas",
+                    "productos:datosareas", datos));
                 if (s > 0) items.add(0, new Item("mdi2t-timer-sand", "warning",
                     s == 1 ? "1 solicitud de préstamo o resguardo" : s + " solicitudes de préstamo o resguardo",
                     "prestamos", s));

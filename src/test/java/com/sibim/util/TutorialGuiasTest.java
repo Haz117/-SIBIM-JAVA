@@ -205,38 +205,40 @@ class TutorialGuiasTest extends ApplicationTest {
      *  16-dic-2026 (1.0.67): the baja from the área's aviso for Patrimonio (with «Sacar a Excel» in the claves SIACOR
      *  step); the ready answers of «No es de mi área» for the áreas; «sin entrega física» goes to the guides.
      *  16-dic-2026 (1.0.68): the labels always with their número, for everybody; «La ficha del bien, por
-     *  secciones» goes to the guides. */
+     *  secciones» goes to the guides.
+     *  17-dic-2026 (1.0.70): the datos the áreas write, the titular who hands over his bienes and who uses the
+     *  administrator's account, for Patrimonio (with 1.0.69, never published); the marca and the serie for the
+     *  áreas. The rest of 1.0.62 and the áreas' maintenance go to the guides. */
     @Test
-    void lasNovedades_de1069_patrimonioYLasAreasVenLoSuyo() {
-        assertEquals("1.0.69", TutorialGuias.VERSION_NOVEDADES);
+    void lasNovedades_de1070_patrimonioYLasAreasVenLoSuyo() {
+        assertEquals("1.0.70", TutorialGuias.VERSION_NOVEDADES);
         entrarComo(Rol.ADMIN);
-        assertEquals(List.of("Varias claves SIACOR en un bien", "El costo corregido, a todos los iguales de su factura",
-                "Las etiquetas, siempre con su número", "Darlo de baja desde el aviso del área", "Claves SIACOR desde su Excel", "Si un bien no se puede transferir, no se pierde",
-                "Más etiquetas en cada hoja", "Las áreas imprimen sus resguardos y etiquetas"),
+        assertEquals(List.of("La marca y la serie que escriben las áreas", "Cuando el titular entrega sus bienes",
+                "Quién usa la cuenta de Patrimonio", "Varias claves SIACOR en un bien", "El costo corregido, a todos los iguales de su factura"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList());
-        assertEquals(List.of("La versión nueva, a la vista", "Una clave SIACOR, un solo bien", "Qué versión tiene cada área",
-                "Busca como te acuerdes", "Los bienes con o sin clave SIACOR", "Avísales a las áreas lo que les toca"),
+        assertEquals(List.of("Las etiquetas, siempre con su número", "Darlo de baja desde el aviso del área", "Claves SIACOR desde su Excel",
+                "Si un bien no se puede transferir, no se pierde", "Más etiquetas en cada hoja", "Las áreas imprimen sus resguardos y etiquetas"),
             TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo())).map(TutorialGuias.Paso::title).toList().subList(0, 6));
         assertTrue(TutorialGuias.novedades().pasos().size() <= 16, "" + TutorialGuias.novedades().pasos().size());
         String texto = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
-        for (String dice : List.of("5110130109I a 5110130148I", "«Lo mismo para la factura»", "ya buscada",
+        for (String dice : List.of("«Ponerlos»", "«Poner los datos»", "«Poner todos»", "«Cambiar titular»", "«Poner a …»",
+                "«Cambiar quién usa la cuenta…»", "5110130109I a 5110130148I", "«Lo mismo para la factura»", "ya buscada",
                 "vuelve solo a «Sin etiqueta»", "«Darlo de baja»", "«Sacar a Excel»", "«Claves SIACOR desde su Excel…»", "«Poner»", "«Deshacer»", "resguardo de antes",
                 "«¿Dónde empiezo?»", "«Seguir en esa hoja»", "«Imprimir etiquetas oficiales (PDF)»", "«Resguardo»",
-                "«Actualizar ahora»", "«Pasársela a este»", "«Clave SIACOR repetida»", "«Errores de equipos»",
-                "«SIACOR: todos»", "«Avisarles»"))
+                "«Actualizar ahora»", "«Pasársela a este»", "«Clave SIACOR repetida»", "«Errores de equipos»"))
             assertTrue(texto.contains(dice), dice);
         String guias = TutorialGuias.disponibles().stream().flatMap(x -> x.pasos().stream()).flatMap(p -> java.util.Arrays.stream(p.bullets()))
             .reduce("", (a, b) -> a + "\n" + b);
         for (String sigue : List.of("«Elegir el archivo de Patrimonio…»", "«Equipos por cuenta»", "«Claves SIACOR desde su Excel…»",
                 "sigue en su resguardo de antes", "«Sin entrega física»", "también sale «Darlo de baja»",
-                "su detalle va por secciones", "«¿Este bien es de tu área?»", "«Actividad reciente»"))
+                "su detalle va por secciones", "«¿Este bien es de tu área?»", "«Actividad reciente»", "«SIACOR: todos»", "«Avisarles»"))
             assertTrue(guias.contains(sigue), "en las guías (F2): " + sigue);
         for (Rol rol : new Rol[]{Rol.SECRETARIO, Rol.DIRECCION}) {
             entrarComo(rol);
+            assertEquals(List.of("Escribe la marca y la serie de tus bienes"),
+                TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList(), rol.name());
             assertEquals(List.of("Las etiquetas, siempre con su número", "«No es de mi área», de un clic", "Imprime el resguardo de cada persona",
                     "Imprime las etiquetas de tus bienes"),
-                TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.NUEVO.equals(p.grupo())).map(TutorialGuias.Paso::title).toList(), rol.name());
-            assertEquals(List.of("La versión nueva, a la vista", "Tu nombre ya está escrito", "Busca como te acuerdes", "Al actualizar un bien, ya queda revisado"),
                 TutorialGuias.novedades().pasos().stream().filter(p -> TutorialGuias.ANTERIOR.equals(p.grupo())).map(TutorialGuias.Paso::title).toList().subList(0, 4), rol.name());
             assertEquals("Desde tu Inicio, de un clic", TutorialGuias.disponibles().stream().filter(x -> x.id().equals("resguardo-persona"))
                 .findFirst().orElseThrow().pasos().get(0).title(), "su guía también empieza por el botón de su Inicio");
@@ -245,9 +247,10 @@ class TutorialGuiasTest extends ApplicationTest {
             assertTrue(String.join("\n", etiquetas.pasos().get(0).bullets()).contains("«Imprimir etiquetas»"), rol.name());
             String deArea = TutorialGuias.novedades().pasos().stream().flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
             for (String noEsSuyo : List.of("«Conexión de esta PC»", "«Equipos por cuenta»", "«Errores de equipos»", "«Marcar las 40 sin entrega»", "«SIACOR: todos»",
-                    "«Avisarles»", "«Pasársela a este»", "«¿Dónde empiezo?»", "«Claves SIACOR desde su Excel…»", "resguardo de antes", "«Darlo de baja»"))
+                    "«Avisarles»", "«Pasársela a este»", "«¿Dónde empiezo?»", "«Claves SIACOR desde su Excel…»", "resguardo de antes", "«Darlo de baja»",
+                    "«Poner todos»", "«Cambiar titular»", "Administrador del Sistema"))
                 assertFalse(deArea.contains(noEsSuyo), rol + ": " + noEsSuyo);
-            assertTrue(deArea.contains("«Agregar mantenimiento»"), rol.name());
+            assertTrue(deArea.contains("«Actualizar datos»") && deArea.contains("le llega a Patrimonio"), rol.name());
             assertTrue(deArea.contains("«Se dio de baja»") && deArea.contains("«No lo encuentro»"), rol.name());
             assertTrue(deArea.contains("la lista de las áreas"), rol.name());
             for (String noEsSuyo : List.of("5110130109I", "«Lo mismo para la factura»"))
@@ -256,6 +259,8 @@ class TutorialGuiasTest extends ApplicationTest {
             String guiasDeArea = TutorialGuias.disponibles().stream().flatMap(x -> x.pasos().stream())
                 .flatMap(p -> java.util.Arrays.stream(p.bullets())).reduce("", (a, b) -> a + "\n" + b);
             assertTrue(guiasDeArea.contains("su detalle va por secciones"), rol + ": la ficha por secciones sigue en sus guías");
+            assertTrue(guiasDeArea.contains("«Agregar mantenimiento»"), rol + ": el mantenimiento sigue en sus guías");
+            assertTrue(guiasDeArea.contains("Patrimonio los pone"), rol + ": «Mantener al día» dice lo de la marca y la serie");
             assertTrue(TutorialGuias.novedades().pasos().size() <= 12, rol + ": " + TutorialGuias.novedades().pasos().size());
         }
     }

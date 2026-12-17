@@ -1500,6 +1500,11 @@ public class CalidadDatosService {
                 + ": papeles, placas, descompuestos o retenidos", "Ver su situación", "reportes", "vehiculos");
         agregar(out, faltanEnConfiguracion(config, com.sibim.config.Areas.getAllAreaNames().size()).size(),
             "dato falta para los formatos", "datos faltan para los formatos", "Completar datos", "configuracion", "formatos");
+        // 17-dic-2026: Reglamentos printed for ten days the director who had handed over his bienes.
+        agregar(out, TitularesArea.yaEntregaron(titularesDe(config), resguardos).size(),
+            "titular de área que ya entregó sus bienes y sigue en los formatos",
+            "titulares de área que ya entregaron sus bienes y siguen en los formatos",
+            "Cambiar titular", "configuracion", "titulares");
         String ultimoRespaldo = config.get(CLAVE_ULTIMO_RESPALDO);
         long sinRespaldo = diasSinRespaldo(ultimoRespaldo, java.time.LocalDate.now());
         if (diasHabilesSinRespaldo(ultimoRespaldo, java.time.LocalDate.now()) > DIAS_SIN_RESPALDO)
